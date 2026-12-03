@@ -82,3 +82,14 @@ describe('backup', () => {
     expect((await allProgress())[0].attempts).toHaveLength(1);
   });
 });
+
+describe('backup with history', () => {
+  it('keeps the history', async () => {
+    const { putHistory, allHistory } = await import('./db');
+    await putHistory({ id: 'h1', modelId: 'A', startedAt: '2026-12-03T10:00:00Z', endedAt: '2026-12-03T10:05:00Z', outcome: 'yes', hintsUsed: 1, timerMin: 5 });
+    const b = await createBackup({}, '1');
+    await deleteAllData();
+    await restoreBackup(b, 'merge');
+    expect((await allHistory()).map((e) => [e.id, e.outcome, e.timerMin])).toEqual([['h1', 'yes', 5]]);
+  });
+});

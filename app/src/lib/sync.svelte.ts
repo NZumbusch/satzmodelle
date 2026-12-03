@@ -1,7 +1,7 @@
 // UI-facing Drive sync: token handling, triggers, status.
 import { DriveAuth, isNative } from './native';
 import { syncProgress, DriveError } from './drive';
-import { allProgress, putProgress } from './db';
+import { allHistory, allProgress, putHistory, putProgress } from './db';
 import { lib, settings, saveSettings, reloadLibrary, t } from './state.svelte';
 import { fullSync, type FullSyncProgress } from './fullsync';
 import { forgetUrls } from './media';
@@ -88,12 +88,12 @@ export async function syncNow(interactive = false) {
     let tk = await getToken(interactive);
     let res;
     try {
-      res = await syncProgress(fetch, tk, await allProgress(), settings.drive.resetAt || undefined);
+      res = await syncProgress(fetch, tk, await allProgress(), settings.drive.resetAt || undefined, await allHistory());
     } catch (e) {
       if (e instanceof DriveError && e.status === 401) {
         token = null;
         tk = await getToken(interactive);
-        res = await syncProgress(fetch, tk, await allProgress(), settings.drive.resetAt || undefined);
+        res = await syncProgress(fetch, tk, await allProgress(), settings.drive.resetAt || undefined, await allHistory());
       } else throw e;
     }
     for (const p of res.merged) {
@@ -105,6 +105,11 @@ export async function syncNow(interactive = false) {
       }
     }
     lib.progress = new Map(lib.progress);
+    const local = new Map((await allHistory()).map((e) => [e.id, e]));
+    for (const e of res.history) {
+      const cur = local.get(e.id);
+      if (!cur || JSON.stringify(cur) !== JSON.stringify(e)) await putHistory(e);
+    }
     syncUi.note = '';
     if (settings.drive.full) {
       if (settings.drive.wifiOnly && onCellular()) syncUi.note = 'wifi';

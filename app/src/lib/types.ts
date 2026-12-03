@@ -114,6 +114,26 @@ export interface Attempt {
   hintsUsed: number; // index of the last revealed ladder step
 }
 
+/** How an opened exercise ended. 'open' = still running (or the app was closed mid-way). */
+export type Outcome = Rating | 'skipped' | 'abandoned' | 'open';
+
+/** One opened exercise, for the history ("Verlauf"). */
+export interface HistoryEntry {
+  id: string;
+  modelId: string;
+  info?: PieceInfo;
+  startedAt: string;
+  endedAt?: string;
+  outcome: Outcome;
+  hintsUsed: number;
+  /** plays of the task recording (counted in exam mode) */
+  plays?: number;
+  /** minimum time in minutes: until startedAt + timerMin the entry hides piece and solution */
+  timerMin?: number;
+  exam?: boolean;
+  srs?: boolean;
+}
+
 export interface Progress {
   id: string;
   attempts: Attempt[];

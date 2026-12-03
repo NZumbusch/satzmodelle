@@ -223,8 +223,9 @@ export function buildSession(models: ModelManifest[], order: Filter['order'], rn
 
 /* ---------------------------------------------------------------- hint ladder */
 
-export type StepId = 'key' | 'start' | 'degrees' | 'skeleton' | 'solution' | 'reveal';
-export const ALL_STEPS: StepId[] = ['key', 'start', 'degrees', 'skeleton', 'solution', 'reveal'];
+// The key is not a hint: it is shown with the task (under "Aufgabe").
+export type StepId = 'start' | 'degrees' | 'skeleton' | 'solution' | 'reveal';
+export const ALL_STEPS: StepId[] = ['start', 'degrees', 'skeleton', 'solution', 'reveal'];
 
 export interface LadderConfig {
   order: StepId[];
@@ -233,7 +234,7 @@ export interface LadderConfig {
 
 export const DEFAULT_LADDER: LadderConfig = {
   order: [...ALL_STEPS],
-  enabled: { key: true, start: true, degrees: true, skeleton: true, solution: true, reveal: true },
+  enabled: { start: true, degrees: true, skeleton: true, solution: true, reveal: true },
 };
 
 export interface LadderStep {
@@ -242,7 +243,6 @@ export interface LadderStep {
   audio: AudioEntry[];
   /** scores to render; 'start' shows only the first measures */
   scores: { entry: ScoreEntry; mode: 'start' | 'full'; play: boolean }[];
-  key?: string;
 }
 
 export function modelKey(m: ModelManifest): string | undefined {
@@ -259,11 +259,6 @@ export function buildLadder(m: ModelManifest, cfg: LadderConfig): LadderStep[] {
     if (!cfg.enabled[id] && id !== 'reveal') continue;
     let step: LadderStep | null = null;
     switch (id) {
-      case 'key': {
-        const key = modelKey(m);
-        if (key) step = { id, notation: [], audio: [], scores: [], key };
-        break;
-      }
       case 'start': {
         const n = notes('start');
         const sheet = notes('task_sheet');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyOverride, buildLadder, buildSession, cleanRel, DEFAULT_FILTER, DEFAULT_LADDER, effectiveDifficulty,
-  matchesFilter, parseManifest, pickVariant, taskAudio, taskPlayables,
+  matchesFilter, modelKey, parseManifest, pickVariant, taskAudio, taskPlayables,
 } from './library';
 import type { Category } from './types';
 
@@ -98,20 +98,21 @@ describe('filter', () => {
 describe('hint ladder', () => {
   it('follows the default order and puts unkeyed degrees first', () => {
     const l = buildLadder(manifest(), DEFAULT_LADDER);
-    expect(l.map((s) => s.id)).toEqual(['key', 'start', 'degrees', 'skeleton', 'solution', 'reveal']);
-    expect(l[2].notation.map((n) => n.role)).toEqual(['degrees', 'degrees_keyed']);
-    expect(l[5].audio.map((a) => a.role)).toEqual(['original']);
+    expect(l.map((s) => s.id)).toEqual(['start', 'degrees', 'skeleton', 'solution', 'reveal']);
+    expect(l[1].notation.map((n) => n.role)).toEqual(['degrees', 'degrees_keyed']);
+    expect(l[4].audio.map((a) => a.role)).toEqual(['original']);
   });
   it('skips missing steps and disabled ones; reveal stays last', () => {
     const m = manifest({ notation: [], audio: [{ file: 't.mp3', role: 'task' }], key: undefined });
     expect(buildLadder(m, DEFAULT_LADDER).map((s) => s.id)).toEqual(['reveal']);
-    const cfg = { order: ['reveal', 'solution', 'key'] as const, enabled: { ...DEFAULT_LADDER.enabled, key: false } };
+    const cfg = { order: ['reveal', 'solution', 'start'] as const, enabled: { ...DEFAULT_LADDER.enabled, degrees: false } };
     const l = buildLadder(manifest(), { order: [...cfg.order], enabled: cfg.enabled });
-    expect(l.map((s) => s.id)).toEqual(['solution', 'start', 'degrees', 'skeleton', 'reveal']);
+    expect(l.map((s) => s.id)).toEqual(['solution', 'start', 'skeleton', 'reveal']);
   });
-  it('uses the task key if the model has none', () => {
+  it('the key is never a hint step; modelKey falls back to the task audio', () => {
     const m = manifest({ key: undefined, audio: [{ file: 't.mp3', role: 'task', key: 'G-Dur' }] });
-    expect(buildLadder(m, DEFAULT_LADDER)[0]).toMatchObject({ id: 'key', key: 'G-Dur' });
+    expect(buildLadder(m, DEFAULT_LADDER).some((s) => (s.id as string) === 'key')).toBe(false);
+    expect(modelKey(m)).toBe('G-Dur');
   });
 });
 
@@ -139,10 +140,10 @@ describe('scores (schema 2)', () => {
   });
   it('ladder: opening from the task score, skeleton playable, solution falls back to the task score', () => {
     const l = buildLadder(scored(), DEFAULT_LADDER);
-    expect(l.map((s) => s.id)).toEqual(['key', 'start', 'skeleton', 'solution', 'reveal']);
-    expect(l[1].scores[0]).toMatchObject({ mode: 'start', play: false });
-    expect(l[2].scores[0]).toMatchObject({ mode: 'full', play: true });
-    expect(l[3].scores[0].entry.role).toBe('task');
+    expect(l.map((s) => s.id)).toEqual(['start', 'skeleton', 'solution', 'reveal']);
+    expect(l[0].scores[0]).toMatchObject({ mode: 'start', play: false });
+    expect(l[1].scores[0]).toMatchObject({ mode: 'full', play: true });
+    expect(l[2].scores[0].entry.role).toBe('task');
   });
   it('recordings come first unless generated audio is preferred; legacy single "score" is accepted', () => {
     const m = manifest({ scores: [{ file: 's.musicxml', role: 'task' }] });

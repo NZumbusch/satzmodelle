@@ -4,7 +4,7 @@
 // Library packs inside are normal library zips, so the material can also be re-imported on its own.
 import { BlobZip } from './zipwriter';
 import { unzipStream } from './importer';
-import { allProgress, deleteAllData, putProgress } from './db';
+import { allHistory, allProgress, deleteAllData, putHistory, putProgress } from './db';
 import { exportUnit, importUnit, listLocalUnits } from './units';
 import { fromFile, mergeFiles, toFile, type ProgressFile } from './progress';
 
@@ -24,7 +24,7 @@ const unitPath = (key: string) => `units/${encodeURIComponent(key)}.zip`;
 
 export async function createBackup(settings: Record<string, unknown>, version: string, onProgress?: (p: BackupProgress) => void): Promise<Blob> {
   const units = await listLocalUnits({ recordings: true });
-  const progress = toFile(await allProgress());
+  const progress = toFile(await allProgress(), undefined, await allHistory());
   const { drive: _drive, ...portable } = settings;
   void _drive;
   const meta: BackupMeta = {
@@ -63,8 +63,9 @@ export async function restoreBackup(blob: Blob, mode: 'merge' | 'replace', onPro
     done++;
   }
   if (!meta) throw new Error('not a Satzmodelle backup');
-  const merged = mergeFiles(toFile(await allProgress()), meta.progress);
+  const merged = mergeFiles(toFile(await allProgress(), undefined, await allHistory()), meta.progress);
   for (const p of fromFile(merged)) await putProgress(p);
+  for (const e of merged.history ?? []) await putHistory(e);
   onProgress?.({ done, total: done, current: '' });
   return meta;
 }

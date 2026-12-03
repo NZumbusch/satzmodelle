@@ -1,17 +1,19 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import Player from './Player.svelte';
   import Notation from './Notation.svelte';
   import ScoreView from './ScoreView.svelte';
   import Recorder from './Recorder.svelte';
-  import { buildLadder, buildSession, modelKey, pickVariant, taskIsOriginal, taskPlayables, type LadderStep } from '../lib/library';
+  import { buildLadder, buildSession, modelKey, pickVariant, taskIsOriginal, taskPlayables, type LadderStep, type StepId } from '../lib/library';
   import { lib, settings, t, back, reloadLibrary } from '../lib/state.svelte';
-  import { putProgress } from '../lib/db';
+  import { putHistory, putProgress } from '../lib/db';
   import { tracksFor, filePath, playableTracks, scoreTracks } from '../lib/labels';
   import { pieceInfo } from '../lib/progress';
   import { scheduleSync } from '../lib/sync.svelte';
+  import { newEntryId } from '../lib/history';
+  import { transposeKey } from '../lib/keys';
   import type { I18nKey } from '../lib/i18n';
-  import type { Rating } from '../lib/types';
+  import type { HistoryEntry, Outcome, Rating } from '../lib/types';
   import { srsPlan } from '../lib/session';
   import { continueSession } from '../lib/srs';
 
@@ -19,10 +21,18 @@
 
   let ids = $state(untrack(() => [...initialIds]));
   let idx = $state(0);
-  let revealed = $state(0);
+  /** hint steps opened so far (shown in ladder order) */
+  let opened = $state<StepId[]>([]);
   let results = $state<Record<string, Rating>>({});
   let finished = $state(false);
   let confirming = $state<LadderStep | null>(null);
+  let semitones = $state(0);
+  let variant = $state(0);
+
+  /** the running exercise in the history; rules are fixed when it starts */
+  let entry = $state<HistoryEntry | null>(null);
+  let rules = $state({ timerMin: 0, timerAllow: 'none' as 'none' | 'skeleton', exam: 0 });
+  let now = $state(Date.now());
 
   const model = $derived(lib.byId.get(ids[idx]));
   const ladder = $derived(model ? buildLadder(model, settings.ladder) : []);
@@ -33,17 +43,78 @@
     const audio = playables.filter((p) => p.kind === 'audio').map((p) => p.entry);
     return pickVariant(audio as never, settings.filter.tempo);
   });
-  let semitones = $state(0);
-  const keyShown = $derived(ladder.slice(0, revealed).some((s) => s.id === 'key' || s.id === 'reveal'));
   const notifTitle = $derived(t('practice.task', { i: idx + 1, n: ids.length }));
   const category = $derived(model ? lib.catMap.get(model.category) : undefined);
-  const nextStep = $derived(ladder[revealed]);
-  const allRevealed = $derived(revealed >= ladder.length);
+
+  // key line under "Aufgabe": the key you hear (follows transposition) and the version
+  const keyText = $derived(model ? (transposeKey(modelKey(model), semitones) ?? modelKey(model) ?? '') : '');
+  const subtitle = $derived([keyText, tracks[variant]?.label].filter(Boolean).join(' · '));
+
+  // minimum time: until it has passed, hints are locked (or all but the skeleton)
+  const lockUntil = $derived(entry && rules.timerMin ? Date.parse(entry.startedAt) + rules.timerMin * 60000 : 0);
+  const locked = $derived(now < lockUntil);
+  const remaining = $derived(Math.max(0, Math.ceil((lockUntil - now) / 1000)));
+  const allowedNow = (id: StepId) => !locked || (rules.timerAllow === 'skeleton' && id === 'skeleton');
+  const shownSteps = $derived(ladder.filter((s) => opened.includes(s.id)));
+  const nextStep = $derived(ladder.find((s) => !opened.includes(s.id) && allowedNow(s.id)));
+  const pendingLocked = $derived(locked && ladder.some((s) => !opened.includes(s.id)));
+  const allRevealed = $derived(ladder.every((s) => opened.includes(s.id)));
   const showModelName = $derived(!settings.blind || allRevealed);
+
+  let tick: number | undefined;
+  $effect(() => {
+    if (!locked) return;
+    tick = window.setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(tick);
+  });
 
   function stepName(id: string) {
     return t(`step.${id}` as I18nKey);
   }
+
+  function fmtRemaining(sec: number) {
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  }
+
+  /* ---------------------------------------------------------------- history */
+
+  // a new history entry whenever a new exercise appears
+  let lastKey = '';
+  $effect(() => {
+    const m = model;
+    const key = `${idx}|${ids[idx]}|${finished}`;
+    if (!m || finished || key === lastKey) return;
+    lastKey = key;
+    untrack(() => begin());
+  });
+
+  function begin() {
+    const m = model;
+    if (!m) return;
+    const p = settings.practice;
+    rules = { timerMin: p.timerMin, timerAllow: p.timerAllow, exam: p.exam ? p.examPlays : 0 };
+    now = Date.now();
+    entry = {
+      id: newEntryId(), modelId: m.id, info: pieceInfo(m, category), startedAt: new Date().toISOString(),
+      outcome: 'open', hintsUsed: 0, plays: 0,
+      ...(rules.timerMin ? { timerMin: rules.timerMin } : {}), ...(rules.exam ? { exam: true } : {}), ...(srs ? { srs: true } : {}),
+    };
+    putHistory($state.snapshot(entry));
+  }
+
+  function finishEntry(outcome: Outcome) {
+    if (!entry || entry.outcome !== 'open') return;
+    entry.outcome = outcome;
+    entry.endedAt = new Date().toISOString();
+    entry.hintsUsed = opened.length;
+    putHistory($state.snapshot(entry));
+    scheduleSync();
+  }
+
+  // leaving the exercise without rating it (back, another tab, settings) counts as abandoned
+  onDestroy(() => finishEntry('abandoned'));
+
+  /* ---------------------------------------------------------------- actions */
 
   function reveal() {
     const s = nextStep;
@@ -53,8 +124,8 @@
       return;
     }
     confirming = null;
-    revealed++;
-    requestAnimationFrame(() => document.getElementById(`step-${revealed - 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    opened = [...opened, s.id];
+    requestAnimationFrame(() => document.getElementById(`step-${s.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
   async function rate(r: Rating) {
@@ -63,43 +134,48 @@
     const p = {
       id: model.id,
       info: pieceInfo(model, category),
-      attempts: [...(prev?.attempts ?? []), { at: new Date().toISOString(), rating: r, hintsUsed: revealed }],
+      attempts: [...(prev?.attempts ?? []), { at: new Date().toISOString(), rating: r, hintsUsed: opened.length }],
     };
     await putProgress(p);
     lib.progress.set(model.id, p);
     results[model.id] = r;
-    scheduleSync();
-    next();
+    finishEntry(r);
+    advance();
   }
 
-  function next() {
+  function skip() {
+    finishEntry('skipped');
+    advance();
+  }
+
+  function advance() {
     confirming = null;
-    revealed = 0;
+    opened = [];
     semitones = 0;
+    entry = null;
     if (idx + 1 >= ids.length) finished = true;
     else idx++;
     window.scrollTo({ top: 0 });
   }
 
-  function again() {
-    ids = buildSession(ids.map((i) => lib.byId.get(i)!).filter(Boolean), settings.filter.order);
+  function restart(newIds: string[]) {
+    ids = newIds;
     idx = 0;
     results = {};
+    opened = [];
     finished = false;
-    revealed = 0;
+    window.scrollTo({ top: 0 });
+  }
+
+  function again() {
+    restart(buildSession(ids.map((i) => lib.byId.get(i)!).filter(Boolean), settings.filter.order));
   }
 
   /** spaced repetition: what "Weiter üben" would bring now (due, then new, then the oldest) */
   const nextSrs = $derived(finished && srs ? continueSession(srsPlan(lib.models, lib.catMap, lib.progress, settings.filter)) : null);
 
   function continueSrs() {
-    if (!nextSrs?.ids.length) return;
-    ids = nextSrs.ids;
-    idx = 0;
-    results = {};
-    revealed = 0;
-    finished = false;
-    window.scrollTo({ top: 0 });
+    if (nextSrs?.ids.length) restart(nextSrs.ids);
   }
 
   async function end() {
@@ -132,25 +208,25 @@
 {:else if model}
   <div class="practice">
     <header class="phead">
-      <span class="count">{t('practice.task', { i: idx + 1, n: ids.length })}</span>
+      <span class="count">{t('practice.task', { i: idx + 1, n: ids.length })}
+        {#if rules.exam}<span class="mode">{t('practice.mode.exam')}</span>{/if}
+        {#if rules.timerMin}<span class="mode">⏱ {t('practice.mode.timer', { n: rules.timerMin })}</span>{/if}</span>
       <span class="cat">{showModelName ? (category?.title ?? model.category) : t('practice.hidden')}</span>
     </header>
 
     {#key model.id}
       <section class="card task">
         <h2>{t('step.task')}</h2>
-        <p class="muted small">{t('practice.instructions')}</p>
+        {#if subtitle}<p class="sub">{subtitle}</p>{/if}
+        <p class="muted small">{rules.exam ? t('practice.instructions.exam', { n: rules.exam }) : t('practice.instructions')}</p>
         {#if taskIsOriginal(model)}<p class="muted small">{t('practice.originalAsTask')}</p>{/if}
-        <Player tracks={tracks} initial={Math.max(0, startVariant)} memoryKey={model.id} bind:semitones
-          baseKey={modelKey(model)} showKey={keyShown} title={notifTitle} />
+        <Player tracks={tracks} initial={Math.max(0, startVariant)} memoryKey={model.id} bind:semitones bind:current={variant}
+          baseKey={modelKey(model)} title={notifTitle} exam={rules.exam} onplay={() => { if (entry) entry.plays = (entry.plays ?? 0) + 1; }} />
       </section>
 
-      {#each ladder.slice(0, revealed) as step, i (step.id)}
-        <section class="card step" id={`step-${i}`}>
+      {#each shownSteps as step, i (step.id)}
+        <section class="card step" id={`step-${step.id}`}>
           <h3><span class="num">{i + 1}</span>{stepName(step.id)}</h3>
-          {#if step.id === 'key'}
-            <p class="key">{step.key}</p>
-          {/if}
           {#each step.scores as sc (sc.entry.file + sc.mode)}
             <div class="note">
               <ScoreView path={filePath(model, sc.entry.file)} measures={sc.mode === 'start' ? (sc.entry.start_measures ?? 2) : 0} {semitones} />
@@ -175,7 +251,7 @@
           {/if}
           {#if step.audio.length}
             <Player tracks={tracksFor(model, step.audio, { showRole: step.id === 'reveal', showKey: true })} compact={step.id !== 'skeleton'} memoryKey={model.id}
-              bind:semitones baseKey={modelKey(model)} showKey={keyShown} title={notifTitle} />
+              bind:semitones baseKey={modelKey(model)} title={notifTitle} />
           {/if}
         </section>
       {/each}
@@ -198,8 +274,13 @@
       {:else if nextStep}
         <button class="slot hint" onclick={reveal}>
           <span class="txt">{t('practice.nextHint', { step: stepName(nextStep.id) })}</span>
-          <span class="steps">{revealed}/{ladder.length}</span>
+          <span class="steps">{#if pendingLocked}{`⏱ ${fmtRemaining(remaining)} · `}{/if}{opened.length}/{ladder.length}</span>
         </button>
+      {:else if pendingLocked}
+        <div class="slot lockedslot" role="timer" aria-live="off">
+          <span class="txt">⏱ {opened.length ? t('practice.locked.more', { t: fmtRemaining(remaining) }) : t('practice.locked', { t: fmtRemaining(remaining) })}</span>
+          <span class="steps">{opened.length}/{ladder.length}</span>
+        </div>
       {:else}
         <div class="slot done">
           <span class="txt">✓ {t('practice.noMoreHints')}</span>
@@ -211,7 +292,7 @@
         <button class="btn yes" onclick={() => rate('yes')}>{t('practice.rate.yes')}</button>
         <button class="btn partly" onclick={() => rate('partly')}>{t('practice.rate.partly')}</button>
         <button class="btn no" onclick={() => rate('no')}>{t('practice.rate.no')}</button>
-        <button class="btn ghost" onclick={next}>{t('practice.skip')}</button>
+        <button class="btn ghost" onclick={skip}>{t('practice.skip')}</button>
       </div>
     </section>
   </div>
@@ -225,7 +306,9 @@
   h2 { margin: 0 0 4px; font-size: 20px; }
   h3 { margin: 0 0 10px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
   .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-size: 13px; }
-  .key { font-size: 28px; font-weight: 600; margin: 4px 0; }
+  .sub { margin: -2px 0 6px; color: var(--accent); font-weight: 500; font-size: 15px; }
+  .mode { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--accent); border: 1px solid var(--accent); border-radius: 10px; padding: 1px 8px; }
+  .lockedslot { color: var(--muted); background: var(--surface); border-style: dashed; padding-right: 16px; }
   .note { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
   .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 12px; }
   .facts dt { color: var(--muted); }

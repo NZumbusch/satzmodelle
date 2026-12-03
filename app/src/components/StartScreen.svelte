@@ -5,6 +5,8 @@
   import UpdateCard from './UpdateCard.svelte';
   import { srsPlan } from '../lib/session';
   import { NEW_PER_SESSION, continueSession, todaysSession } from '../lib/srs';
+  import { allHistory } from '../lib/db';
+  import { avoidFirst, recentlyAbandoned } from '../lib/history';
   import { showBanner } from '../lib/updates.svelte';
   import type { Tempo } from '../lib/types';
 
@@ -38,16 +40,18 @@
     saveSettings();
   }
 
-  function start() {
+  async function start() {
+    // an exercise that was left unfinished (e.g. to change settings) must not simply come back first
+    const avoid = recentlyAbandoned(await allHistory());
     if (srsP) {
       // today's reviews with a few new pieces; if nothing is due: continue with new / oldest
       let ids = todaysSession(srsP);
       if (!ids.length) ids = continueSession(srsP).ids;
-      if (ids.length) go({ name: 'practice', ids, srs: true });
+      if (ids.length) go({ name: 'practice', ids: avoidFirst(ids, avoid), srs: true });
       return;
     }
     const ids = buildSession(matching, f.order);
-    if (ids.length) go({ name: 'practice', ids });
+    if (ids.length) go({ name: 'practice', ids: avoidFirst(ids, avoid) });
   }
 
   function upd() { saveSettings(); }

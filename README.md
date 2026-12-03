@@ -2,8 +2,8 @@
 
 An Android tablet app for ear training with **Satzmodelle** (voice-leading models such as Fauxbourdon,
 Quintfall or Parallelismus). You hear a short *Diminution*, try to play it back by ear, and only then
-ask for help: the key, the opening notes, the scale degrees, the skeleton, finally the score and the
-original recording. The answer never shows up by accident.
+ask for help: the opening notes, the scale degrees, the skeleton, finally the score and the original
+recording. The answer never shows up by accident.
 
 The app ships **without any teaching material**. You import your own library (a folder or zip in a
 [simple format](docs/library-format.md)), or create exercises in the app from MusicXML exported from
@@ -20,8 +20,12 @@ Dorico, MuseScore or Sibelius.
 
 - **Start screen as a filter**: models, difficulty, tempo variant, only new or not yet secure, random order,
   or **spaced repetition** (Anki-style): pieces come back when they are due, new ones are mixed in.
-- **Hint ladder**: key → opening → degrees → skeleton → score → original and piece. Order and steps are
-  configurable; blind mode hides even the model's name until the end.
+- **Hint ladder**: opening → degrees → skeleton → score → original and piece. Order and steps are
+  configurable; blind mode hides even the model's name until the end. The key is shown with the task.
+- **Test conditions**: a minimum time before hints (or before all but the skeleton), and an exam mode
+  with a limited number of plays at fixed tempo, like a teacher playing in a test.
+- **History**: every opened exercise with start, end and outcome; timed exercises stay hidden until
+  their time is over, then link to the solution.
 - **Player for practising by ear**: speed 50–150 % without changing pitch, transposition (exact for
   MusicXML, pitch-shifted for recordings), **markers** you place while listening to split a piece into
   sections, jump to them and repeat one section, optional count-in, background playback with

@@ -8,9 +8,21 @@ follow from that and from feedback while using it on a tablet.
 - **The answer stays hidden.** The practice screen shows "Aufgabe 3 von 12" and the player; the piece,
   composer and (in blind mode, the default) the model name appear only in the last hint step. Choosing
   categories in the filter is a deliberate spoiler; the piece is not.
-- **Hints in a fixed, configurable order**: key, opening, degrees, skeleton, score, original. This is the
+- **The key is not a hint.** It is part of the task, shown quietly under "Aufgabe" ("a-Moll · normal")
+  and follows transposition, so it always names the key you hear.
+- **Hints in a fixed, configurable order**: opening, degrees, skeleton, score, original. This is the
   usual way of working through a play-back dictation: form, model, opening notes, skeleton, diminution,
   comparison with the score. The solution step asks for confirmation.
+- **Test conditions are settings, not modes to pick per session.** A *minimum time* locks the hints
+  (all of them, or all but the skeleton) from the moment an exercise opens; the hint box counts down.
+  *Exam mode* plays like a teacher: a fixed number of plays, each from the start, no tempo,
+  transposition, seeking, markers or version change. Both apply from the next exercise.
+- **No way back to an easier start.** Leaving an exercise without rating it (to change a setting, the
+  filter, anything) records it as abandoned, and the next session does not start with it.
+- **A history of every opened exercise** (Statistik → Verlauf): start, end, outcome, hints, plays. With a
+  minimum time, piece and solution stay hidden there until the time is over; afterwards the entry links
+  to the solution, e.g. to check after a class. The library itself stays open: with enough pieces it does
+  not give the answer away.
 - **Self-rating instead of scoring.** "Geschafft / Teilweise / Noch nicht" is honest and fast; the
   "not yet secure" filter brings weak pieces back.
 - **Spaced repetition is one option of the order, not a separate mode.** The filter chooses the pool;

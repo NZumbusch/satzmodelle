@@ -28,6 +28,7 @@ Everything lives in **IndexedDB** in the WebView's private storage (`lib/db.ts`)
 | `overrides` | the user's edits of a model: title, difficulty, added audio, **markers** |
 | `userfiles` | files the user added (own exercises, added audio) |
 | `recordings` | recorded attempts |
+| `history` | every opened exercise: start, end, outcome, hints, plays, timer/exam (synced with progress, in backups) |
 
 Settings are small and live in `localStorage` (`lib/state.svelte.ts`).
 
@@ -47,6 +48,7 @@ Settings are small and live in `localStorage` (`lib/state.svelte.ts`).
 | `backup.ts`, `zipwriter.ts` | backup of everything; a stored-zip writer that streaming readers can unpack |
 | `updater.ts`, `updates.svelte.ts` | self-update: manifest check, download with SHA-256, install |
 | `srs.ts`, `session.ts` | spaced repetition: schedule from the rating history, today's session (due + new mixed), continue (new, then oldest) (pure, tested) |
+| `history.ts` | history of opened exercises: hidden-until rule, abandoned detection, next session avoids the abandoned piece, merge for sync/backup (pure, tested) |
 | `stats.ts` | statistics: confidence per piece (recent attempts weighted, hints cost a little), per-model summaries, hint histogram, weeks, streak (pure, tested) |
 | `i18n.ts` | all UI strings, German and English |
 

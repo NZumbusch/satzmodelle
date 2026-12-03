@@ -1,6 +1,6 @@
 // Reactive app state (Svelte 5 runes).
 import { translate, type I18nKey, type Lang } from './i18n';
-import { DEFAULT_FILTER, DEFAULT_LADDER, applyOverride, type Filter, type LadderConfig } from './library';
+import { ALL_STEPS, DEFAULT_FILTER, DEFAULT_LADDER, applyOverride, type Filter, type LadderConfig, type StepId } from './library';
 import { allModels, allOverrides, allPacks, allProgress, putProgress, type Pack } from './db';
 import { pieceInfo } from './progress';
 import type { Category, ModelOverride, Progress, StoredModel } from './types';
@@ -18,6 +18,8 @@ export interface Settings {
   filter: Filter;
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
+  /** test conditions: minimum time before hints, and exam mode (fixed playback, limited plays) */
+  practice: { timerMin: number; timerAllow: 'none' | 'skeleton'; exam: boolean; examPlays: number };
   drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
 }
 
@@ -34,6 +36,7 @@ const DEFAULTS: Settings = {
   filter: DEFAULT_FILTER,
   speeds: {},
   updates: { auto: true, dismissed: 0 },
+  practice: { timerMin: 0, timerAllow: 'none', exam: false, examPlays: 3 },
   drive: { enabled: false, email: '', lastSync: '', resetAt: '', full: false, recordings: false, wifiOnly: true },
 };
 
@@ -46,10 +49,17 @@ function load(): Settings {
       const s = JSON.parse(raw);
       return {
         ...DEFAULTS, ...s,
-        ladder: { ...DEFAULT_LADDER, ...s.ladder, enabled: { ...DEFAULT_LADDER.enabled, ...s.ladder?.enabled } },
+        ladder: {
+          order: [
+            ...((s.ladder?.order ?? []) as StepId[]).filter((x) => ALL_STEPS.includes(x)),
+            ...ALL_STEPS.filter((x) => !(s.ladder?.order ?? []).includes(x)),
+          ],
+          enabled: Object.fromEntries(ALL_STEPS.map((x) => [x, s.ladder?.enabled?.[x] ?? true])) as LadderConfig['enabled'],
+        },
         filter: { ...DEFAULT_FILTER, ...s.filter },
         drive: { ...DEFAULTS.drive, ...s.drive },
         updates: { ...DEFAULTS.updates, ...s.updates },
+        practice: { ...DEFAULTS.practice, ...s.practice },
       };
     }
   } catch {

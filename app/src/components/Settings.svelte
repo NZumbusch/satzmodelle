@@ -62,6 +62,7 @@
   async function resetProgress() {
     if (!confirm(t('set.resetProgress.confirm'))) return;
     await (await db()).clear('progress');
+    await (await db()).clear('history');
     // so the synced copy drops the old attempts too
     settings.drive.resetAt = new Date().toISOString();
     saveSettings();
@@ -87,6 +88,44 @@
         <button class="chip" class:on={settings.theme === th} onclick={() => { settings.theme = th; saveSettings(); }}>{t(`set.theme.${th}`)}</button>
       {/each}
     </div>
+  </section>
+
+  <section class="card">
+    <h2>{t('set.cond')}</h2>
+    <p class="muted small">{t('set.cond.desc')}</p>
+    <div class="field">
+      <span class="muted small">{t('set.timer')}</span>
+      <div class="row">
+        {#each [0, 2, 5, 10, 15, 20] as n}
+          <button class="chip" class:on={settings.practice.timerMin === n} onclick={() => { settings.practice.timerMin = n; saveSettings(); }}>
+            {n ? t('set.timer.min', { n }) : t('set.timer.off')}</button>
+        {/each}
+      </div>
+    </div>
+    {#if settings.practice.timerMin}
+      <div class="field">
+        <span class="muted small">{t('set.timerAllow')}</span>
+        <div class="row">
+          {#each ['none', 'skeleton'] as const as a}
+            <button class="chip" class:on={settings.practice.timerAllow === a} onclick={() => { settings.practice.timerAllow = a; saveSettings(); }}>
+              {t(`set.timerAllow.${a}`)}</button>
+          {/each}
+        </div>
+        <span class="muted small">{t('set.timer.desc')}</span>
+      </div>
+    {/if}
+    <label class="check"><input type="checkbox" bind:checked={settings.practice.exam} onchange={saveSettings} />
+      <span class="two">{t('set.exam')}<span class="muted small">{t('set.exam.desc')}</span></span></label>
+    {#if settings.practice.exam}
+      <div class="field">
+        <span class="muted small">{t('set.examPlays')}</span>
+        <div class="row">
+          {#each [1, 2, 3, 4, 5, 6] as n}
+            <button class="chip" class:on={settings.practice.examPlays === n} onclick={() => { settings.practice.examPlays = n; saveSettings(); }}>{n}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
   </section>
 
   <section class="card">
@@ -259,6 +298,8 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
   .check { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 4px 0; }
   .two { display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+  .field .row { margin: 0; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .ladder { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 2px; }
   .ladder li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }

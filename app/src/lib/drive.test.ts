@@ -62,3 +62,13 @@ describe('syncProgress (mock Drive)', () => {
     expect(d.calls.slice(before).every((c) => c.startsWith('GET'))).toBe(true);
   });
 });
+
+describe('history in the progress sync', () => {
+  it('merges history from two devices', async () => {
+    const { mergeFiles, toFile } = await import('./progress');
+    const h = (id: string) => ({ id, modelId: 'A', startedAt: `2026-12-0${id}T10:00:00Z`, outcome: 'yes' as const, hintsUsed: 0 });
+    const m = mergeFiles(toFile([], undefined, [h('1')]), toFile([], undefined, [h('2')]));
+    expect(m.history!.map((e) => e.id)).toEqual(['1', '2']);
+    expect(mergeFiles(toFile([]), toFile([])).history).toBeUndefined();
+  });
+});

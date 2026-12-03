@@ -2,7 +2,7 @@
 // other file in the user's Drive, and the user does not see this file in the Drive UI).
 // Only progress and piece details are synced - never library content.
 import { mergeFiles, toFile, fromFile, type ProgressFile } from './progress';
-import type { Progress } from './types';
+import type { HistoryEntry, Progress } from './types';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -57,14 +57,17 @@ export async function upload(f: Fetch, token: string, id: string | null, data: P
 }
 
 /** One sync round: download, merge with local, upload if anything changed. Returns the merged progress. */
-export async function syncProgress(f: Fetch, token: string, local: Progress[], resetAt?: string): Promise<{ merged: Progress[]; uploaded: boolean; resetAt?: string }> {
+export async function syncProgress(
+  f: Fetch, token: string, local: Progress[], resetAt?: string, history: HistoryEntry[] = [],
+): Promise<{ merged: Progress[]; history: HistoryEntry[]; uploaded: boolean; resetAt?: string }> {
   const id = await findFile(f, token);
   const remote = id ? await download(f, token, id) : null;
-  const mine = toFile(local, resetAt);
+  const mine = toFile(local, resetAt, history);
   const merged = remote ? mergeFiles(mine, remote) : mine;
-  const same = remote && JSON.stringify(remote.entries) === JSON.stringify(merged.entries) && remote.resetAt === merged.resetAt;
+  const same = remote && JSON.stringify(remote.entries) === JSON.stringify(merged.entries) && remote.resetAt === merged.resetAt
+    && JSON.stringify(remote.history ?? []) === JSON.stringify(merged.history ?? []);
   if (!same) await upload(f, token, id, merged);
-  return { merged: fromFile(merged), uploaded: !same, resetAt: merged.resetAt };
+  return { merged: fromFile(merged), history: merged.history ?? [], uploaded: !same, resetAt: merged.resetAt };
 }
 
 /* ---------------------------------------------------------------- generic app-folder files */

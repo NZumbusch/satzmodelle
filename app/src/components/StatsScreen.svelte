@@ -4,6 +4,9 @@
   import type { I18nKey } from '../lib/i18n';
   import { srsPlan } from '../lib/session';
   import { DEFAULT_FILTER } from '../lib/library';
+  import HistoryList from './HistoryList.svelte';
+
+  let view = $state<'overview' | 'history'>('overview');
 
   const s = $derived(computeStats(lib.models, lib.catMap, lib.progress));
   const weak = $derived(weakest(s, 8));
@@ -33,7 +36,15 @@
   }
 </script>
 
-{#if !s.attempts}
+<div class="views" role="tablist" aria-label={t('stats.title')}>
+  {#each ['overview', 'history'] as const as v}
+    <button class="chip" role="tab" aria-selected={view === v} class:on={view === v} onclick={() => (view = v)}>{t(`stats.view.${v}`)}</button>
+  {/each}
+</div>
+
+{#if view === 'history'}
+  <HistoryList />
+{:else if !s.attempts}
   <section class="card empty">
     <h2>{t('stats.title')}</h2>
     <p class="muted">{t('stats.empty')}</p>
@@ -154,6 +165,7 @@
 {/if}
 
 <style>
+  .views { display: flex; gap: 6px; margin-bottom: 14px; }
   .stats { display: flex; flex-direction: column; gap: 14px; }
   /* the remaining cards flow into balanced columns (one column in portrait) */
   .flow { columns: 2 440px; column-gap: 14px; }

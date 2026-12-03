@@ -1,5 +1,6 @@
 // Progress records and the merge rule used for syncing (union of attempts; newest info wins).
-import type { Category, PieceInfo, Progress, StoredModel } from './types';
+import type { Category, HistoryEntry, PieceInfo, Progress, StoredModel } from './types';
+import { mergeHistory } from './history';
 
 export function pieceInfo(m: StoredModel, cat?: Category): PieceInfo {
   return { title: m.title, composer: m.composer, category: m.category, categoryTitle: cat?.title };
@@ -11,12 +12,14 @@ export interface ProgressFile {
   /** attempts at or before this moment were deleted ("reset progress") on some device */
   resetAt?: string;
   entries: Record<string, { info?: PieceInfo; attempts: Progress['attempts'] }>;
+  /** opened exercises (Verlauf); optional so older files stay valid */
+  history?: HistoryEntry[];
 }
 
-export function toFile(list: Progress[], resetAt?: string): ProgressFile {
+export function toFile(list: Progress[], resetAt?: string, history?: HistoryEntry[]): ProgressFile {
   const entries: ProgressFile['entries'] = {};
   for (const p of list) entries[p.id] = { info: p.info, attempts: p.attempts };
-  return { schema: 1, updatedAt: new Date().toISOString(), resetAt, entries };
+  return { schema: 1, updatedAt: new Date().toISOString(), resetAt, entries, ...(history ? { history } : {}) };
 }
 
 /** Merge two progress files. Commutative and idempotent, so syncing in any order converges. */
@@ -36,7 +39,8 @@ export function mergeFiles(a: ProgressFile, b: ProgressFile): ProgressFile {
     const info = (lastB > lastA ? eb?.info ?? ea?.info : ea?.info ?? eb?.info);
     if (attempts.length || info) entries[id] = { info, attempts };
   }
-  return { schema: 1, updatedAt: [a.updatedAt, b.updatedAt].sort().pop()!, resetAt, entries };
+  const history = a.history || b.history ? mergeHistory(a.history ?? [], b.history ?? [], resetAt) : undefined;
+  return { schema: 1, updatedAt: [a.updatedAt, b.updatedAt].sort().pop()!, resetAt, entries, ...(history ? { history } : {}) };
 }
 
 export function fromFile(f: ProgressFile): Progress[] {
