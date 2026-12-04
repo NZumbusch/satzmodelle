@@ -91,44 +91,6 @@
   </section>
 
   <section class="card">
-    <h2>{t('set.cond')}</h2>
-    <p class="muted small">{t('set.cond.desc')}</p>
-    <div class="field">
-      <span class="muted small">{t('set.timer')}</span>
-      <div class="row">
-        {#each [0, 2, 5, 10, 15, 20] as n}
-          <button class="chip" class:on={settings.practice.timerMin === n} onclick={() => { settings.practice.timerMin = n; saveSettings(); }}>
-            {n ? t('set.timer.min', { n }) : t('set.timer.off')}</button>
-        {/each}
-      </div>
-    </div>
-    {#if settings.practice.timerMin}
-      <div class="field">
-        <span class="muted small">{t('set.timerAllow')}</span>
-        <div class="row">
-          {#each ['none', 'skeleton'] as const as a}
-            <button class="chip" class:on={settings.practice.timerAllow === a} onclick={() => { settings.practice.timerAllow = a; saveSettings(); }}>
-              {t(`set.timerAllow.${a}`)}</button>
-          {/each}
-        </div>
-        <span class="muted small">{t('set.timer.desc')}</span>
-      </div>
-    {/if}
-    <label class="check"><input type="checkbox" bind:checked={settings.practice.exam} onchange={saveSettings} />
-      <span class="two">{t('set.exam')}<span class="muted small">{t('set.exam.desc')}</span></span></label>
-    {#if settings.practice.exam}
-      <div class="field">
-        <span class="muted small">{t('set.examPlays')}</span>
-        <div class="row">
-          {#each [1, 2, 3, 4, 5, 6] as n}
-            <button class="chip" class:on={settings.practice.examPlays === n} onclick={() => { settings.practice.examPlays = n; saveSettings(); }}>{n}</button>
-          {/each}
-        </div>
-      </div>
-    {/if}
-  </section>
-
-  <section class="card">
     <h2>{t('set.ladder')}</h2>
     <p class="muted small">{t('set.ladder.desc')}</p>
     <ol class="ladder">

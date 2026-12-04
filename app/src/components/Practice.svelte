@@ -11,7 +11,9 @@
   import { pieceInfo } from '../lib/progress';
   import { scheduleSync } from '../lib/sync.svelte';
   import { newEntryId } from '../lib/history';
-  import { transposeKey } from '../lib/keys';
+  import { parseKey, transposeKey } from '../lib/keys';
+  import { playCadence } from '../lib/cadence';
+  import { pauseActive } from '../lib/playback';
   import type { I18nKey } from '../lib/i18n';
   import type { HistoryEntry, Outcome, Rating } from '../lib/types';
   import { srsPlan } from '../lib/session';
@@ -48,7 +50,12 @@
 
   // key line under "Aufgabe": the key you hear (follows transposition) and the version
   const keyText = $derived(model ? (transposeKey(modelKey(model), semitones) ?? modelKey(model) ?? '') : '');
-  const subtitle = $derived([keyText, tracks[variant]?.label].filter(Boolean).join(' · '));
+  const variantLabel = $derived(tracks[variant]?.label ?? '');
+  const canCadence = $derived(!!parseKey(keyText));
+  function cadenceNow() {
+    pauseActive();
+    playCadence(keyText, settings.synthVoice);
+  }
 
   // minimum time: until it has passed, hints are locked (or all but the skeleton)
   const lockUntil = $derived(entry && rules.timerMin ? Date.parse(entry.startedAt) + rules.timerMin * 60000 : 0);
@@ -217,7 +224,13 @@
     {#key model.id}
       <section class="card task">
         <h2>{t('step.task')}</h2>
-        {#if subtitle}<p class="sub">{subtitle}</p>{/if}
+        {#if keyText || variantLabel}
+          <p class="sub">
+            {#if canCadence}<button class="keybtn" onclick={cadenceNow} title={t('practice.cadence', { key: keyText })}
+              aria-label={t('practice.cadence', { key: keyText })}>{keyText}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+            {:else if keyText}<span>{keyText}</span>{/if}{#if keyText && variantLabel}<span class="sep">·</span>{/if}{#if variantLabel}<span>{variantLabel}</span>{/if}
+          </p>
+        {/if}
         <p class="muted small">{rules.exam ? t('practice.instructions.exam', { n: rules.exam }) : t('practice.instructions')}</p>
         {#if taskIsOriginal(model)}<p class="muted small">{t('practice.originalAsTask')}</p>{/if}
         <Player tracks={tracks} initial={Math.max(0, startVariant)} memoryKey={model.id} bind:semitones bind:current={variant}
@@ -306,7 +319,11 @@
   h2 { margin: 0 0 4px; font-size: 20px; }
   h3 { margin: 0 0 10px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
   .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-size: 13px; }
-  .sub { margin: -2px 0 6px; color: var(--accent); font-weight: 500; font-size: 15px; }
+  .sub { margin: -2px 0 6px; color: var(--accent); font-weight: 500; font-size: 15px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; }
+  .keybtn { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; margin: -6px -4px -6px -8px; padding: 0 4px 0 8px;
+    background: none; border: 0; border-radius: 8px; color: inherit; font: inherit; cursor: pointer; }
+  .keybtn:hover, .keybtn:active { background: var(--surface); }
+  .keybtn svg { width: 16px; height: 16px; fill: currentColor; opacity: 0.7; }
   .mode { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--accent); border: 1px solid var(--accent); border-radius: 10px; padding: 1px 8px; }
   .lockedslot { color: var(--muted); background: var(--surface); border-style: dashed; padding-right: 16px; }
   .note { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }

@@ -1,5 +1,6 @@
 // One player is "active" at a time: it owns the background-playback notification and reacts to its buttons.
 import { Background } from './native';
+import { stopCadence } from './cadence';
 
 interface Active { id: number; toggle: () => void; stop: () => void }
 let active: Active | null = null;
@@ -11,6 +12,7 @@ export function newPlayerId() {
 }
 
 export function playing(a: Active, title: string) {
+  stopCadence();
   if (active && active.id !== a.id) active.stop();
   active = a;
   clearTimeout(stopTimer);
@@ -23,6 +25,11 @@ export function paused(id: number, title: string) {
   // keep the service a little while so the notification's play button still works
   clearTimeout(stopTimer);
   stopTimer = window.setTimeout(() => Background.stop(), 10 * 60 * 1000);
+}
+
+/** Pause whatever is playing (e.g. before the cadence). */
+export function pauseActive() {
+  active?.stop();
 }
 
 export function released(id: number) {

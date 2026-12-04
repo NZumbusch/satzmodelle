@@ -3,7 +3,7 @@ import { beatToSeconds, type Score } from './musicxml';
 
 export type Voice = 'piano' | 'harpsichord' | 'organ';
 
-const HARMONICS: Record<Voice, number[]> = {
+export const HARMONICS: Record<Voice, number[]> = {
   piano: [0, 1, 0.45, 0.22, 0.12, 0.06, 0.03],
   harpsichord: [0, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1],
   organ: [0, 1, 0.6, 0.15, 0.3, 0.05, 0.12],

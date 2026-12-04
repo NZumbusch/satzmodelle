@@ -21,8 +21,9 @@ Dorico, MuseScore or Sibelius.
 - **Start screen as a filter**: models, difficulty, tempo variant, only new or not yet secure, random order,
   or **spaced repetition** (Anki-style): pieces come back when they are due, new ones are mixed in.
 - **Hint ladder**: opening → degrees → skeleton → score → original and piece. Order and steps are
-  configurable; blind mode hides even the model's name until the end. The key is shown with the task.
-- **Test conditions**: a minimum time before hints (or before all but the skeleton), and an exam mode
+  configurable; blind mode hides even the model's name until the end. The key is shown with the task;
+  tap it to hear a cadence in that key.
+- **Test conditions** on the start screen: a minimum time before hints (or before all but the skeleton), and an exam mode
   with a limited number of plays at fixed tempo, like a teacher playing in a test.
 - **History**: every opened exercise with start, end and outcome; timed exercises stay hidden until
   their time is over, then link to the solution.

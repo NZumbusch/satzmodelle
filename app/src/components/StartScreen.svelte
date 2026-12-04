@@ -56,6 +56,14 @@
 
   function upd() { saveSettings(); }
 
+  // test conditions belong to the session: chosen here, folded away when not needed
+  const pr = settings.practice;
+  let condOpen = $state(false);
+  const condSummary = $derived([
+    pr.exam ? t('set.exam.n', { n: pr.examPlays }) : '',
+    pr.timerMin ? `⏱ ${t('set.timer.min', { n: pr.timerMin })}` : '',
+  ].filter(Boolean).join(' · ') || t('set.cond.none'));
+
   const tempos: (Tempo | 'any')[] = ['any', 'slow', 'normal', 'fast'];
 
   function diffRange(catId: string) {
@@ -150,6 +158,41 @@
         {t('filter.warmups')}
       </label>
 
+      <details class="cond" bind:open={condOpen}>
+        <summary>
+          <span class="lbl">{t('set.cond')}</span>
+          <span class="csum" class:on={pr.exam || pr.timerMin}>{condSummary}</span>
+        </summary>
+        <div class="field">
+          <span class="lbl">{t('set.timer.unit')}</span>
+          <div class="row seg">
+            {#each [0, 2, 5, 10, 15, 20] as n}
+              <button class="chip" class:on={pr.timerMin === n} onclick={() => { pr.timerMin = n; upd(); }}>
+                {n || t('set.timer.off')}</button>
+            {/each}
+          </div>
+          {#if pr.timerMin}
+            <div class="row seg">
+              {#each ['none', 'skeleton'] as const as a}
+                <button class="chip" class:on={pr.timerAllow === a} onclick={() => { pr.timerAllow = a; upd(); }}>{t(`set.timerAllow.${a}`)}</button>
+              {/each}
+            </div>
+            <span class="note">{t('set.timer.desc')}</span>
+          {/if}
+        </div>
+        <div class="field">
+          <span class="lbl">{t('set.exam')}</span>
+          <div class="row seg">
+            <button class="chip" class:on={!pr.exam} onclick={() => { pr.exam = false; upd(); }}>{t('set.timer.off')}</button>
+            {#each [1, 2, 3, 4, 5, 6] as n}
+              <button class="chip" class:on={pr.exam && pr.examPlays === n} onclick={() => { pr.exam = true; pr.examPlays = n; upd(); }}
+                aria-label={t('set.exam.n', { n })}>{n}×</button>
+            {/each}
+          </div>
+          <span class="note">{t('set.exam.desc')}</span>
+        </div>
+      </details>
+
       <div class="go">
         {#if srsP}
           <span class="muted">{srsP.due.length || srsNew ? t('filter.srsCount', { due: srsP.due.length, fresh: srsNew }) : t('filter.srsNothing')}</span>
@@ -182,6 +225,16 @@
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .cond { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 14px; }
+  .cond[open] { gap: 14px; }
+  .cond summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; }
+  .cond summary::-webkit-details-marker { display: none; }
+  .cond summary::after { content: '›'; color: var(--muted); font-size: 20px; line-height: 1; transition: transform 0.15s; }
+  .cond[open] summary::after { transform: rotate(90deg); }
+  .csum { margin-left: auto; color: var(--muted); font-size: 14px; text-align: right; }
+  .csum.on { color: var(--accent); font-weight: 500; }
+  .cond .field + .field { margin-top: 14px; }
+  .note { font-size: 13px; color: var(--muted); line-height: 1.35; }
   .go { display: flex; flex-direction: column; gap: 8px; }
   .empty { max-width: 560px; margin: 40px auto; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
   .muted { color: var(--muted); }
