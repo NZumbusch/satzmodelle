@@ -10,6 +10,7 @@
   import { fmtTime } from '../lib/player';
   import { putUserFile, db } from '../lib/db';
   import { onDestroy } from 'svelte';
+  import { ask } from '../lib/dialog.svelte';
   import { scheduleSync } from '../lib/sync.svelte';
 
   let { id }: { id?: string } = $props();
@@ -106,12 +107,11 @@
   });
 
   async function remove() {
-    if (!existing || !confirm(t('editor.delete.confirm'))) return;
+    if (!existing || !(await ask({ text: t('editor.delete.confirm'), ok: 'common.delete', danger: true }))) return;
     await deleteOwn(existing.id);
     await reloadLibrary();
     scheduleSync();
-    back();
-    back();
+    back(2);
   }
 
   const cats = $derived([{ id: OWN_CATEGORY, title: t('own.category') }, ...lib.categories.filter((c) => c.id !== OWN_CATEGORY)]);
@@ -152,7 +152,7 @@
         {#each cats as c (c.id)}<option value={c.id}>{c.id === OWN_CATEGORY ? c.title : `${c.id} ${c.title}`}</option>{/each}
       </select>
     </label>
-    <label>{t('step.key')}<input bind:value={key} placeholder="a-Moll" /></label>
+    <label>{t('editor.key')}<input bind:value={key} placeholder="a-Moll" /></label>
     <label>{t('lib.difficulty')}
       <select bind:value={difficulty}>
         <option value="">–</option>
@@ -192,7 +192,7 @@
 
   <div class="row">
     <button class="btn primary big" type="submit" disabled={!canSave || saving}>{t('lib.save')}</button>
-    <button class="btn" type="button" onclick={back}>{t('lib.cancel')}</button>
+    <button class="btn" type="button" onclick={() => back()}>{t('lib.cancel')}</button>
     {#if existing}<button class="btn bad" type="button" onclick={remove}>{t('editor.delete')}</button>{/if}
   </div>
 </form>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { compareModels, effectiveDifficulty, isPracticable } from '../lib/library';
   import { lib, t, go } from '../lib/state.svelte';
+  import { ratedOnly } from '../lib/attempt';
   import type { I18nKey } from '../lib/i18n';
 
   let unlocked = $state(sessionStorageGet());
@@ -15,8 +16,9 @@
     try { sessionStorage.setItem('lib.unlocked', '1'); } catch { /* ignore */ }
   }
 
-  const missing = $derived([...lib.progress.values()].filter((p) => !lib.byId.has(p.id) && p.attempts.length)
-    .sort((a, b) => a.id.localeCompare(b.id)));
+  /** practised pieces that are not in the library any more */
+  const missing = $derived([...lib.attempts].map(([id, list]) => ({ id, rated: ratedOnly(list), info: list.at(-1)!.info }))
+    .filter((p) => !lib.byId.has(p.id) && p.rated.length).sort((a, b) => a.id.localeCompare(b.id)));
 
   const groups = $derived.by(() => {
     const needle = q.trim().toLowerCase();
@@ -52,7 +54,7 @@
       <h2><span class="muted">{cat}</span> {lib.catMap.get(cat)?.title ?? ''}</h2>
       <ul>
         {#each models as m (m.id)}
-          {@const p = lib.progress.get(m.id)}
+          {@const rated = ratedOnly(lib.attempts.get(m.id))}
           <li>
             <button class="item" onclick={() => go({ name: 'model', id: m.id })}>
               <span class="id">{m.id}</span>
@@ -62,8 +64,8 @@
                 {#if m.status !== 'complete'}<span class="badge warn">{t(`lib.status.${m.status}` as I18nKey)}</span>{/if}
                 {#if !isPracticable(m)}<span class="badge off">{t('lib.notTrainable')}</span>{/if}
                 <span class="badge">★{effectiveDifficulty(m, lib.catMap)}</span>
-                {#if p?.attempts.length}
-                  <span class="dot {p.attempts[p.attempts.length - 1].rating}" title={t('lib.attempts', { n: p.attempts.length })}></span>
+                {#if rated.length}
+                  <span class="dot {rated.at(-1)!.rating}" title={t('lib.attempts', { n: rated.length })}></span>
                 {/if}
               </span>
             </button>
@@ -80,10 +82,10 @@
         {#each missing as p (p.id)}
           <li class="item static">
             <span class="id">{p.id}</span>
-            <span class="title">{p.info ? `${p.info.composer ? p.info.composer + ': ' : ''}${p.info.title}` : '?'}
-              {#if p.info?.categoryTitle}<span class="muted small"> · {p.info.category} {p.info.categoryTitle}</span>{/if}</span>
+            <span class="title">{`${p.info.composer ? p.info.composer + ': ' : ''}${p.info.title}`}
+              {#if p.info.categoryTitle}<span class="muted small"> · {p.info.category} {p.info.categoryTitle}</span>{/if}</span>
             <span class="badges"><span class="badge warn">{t('lib.missing.badge')}</span>
-              <span class="dot {p.attempts.at(-1)?.rating ?? ''}" title={t('lib.attempts', { n: p.attempts.length })}></span></span>
+              <span class="dot {p.rated.at(-1)!.rating}" title={t('lib.attempts', { n: p.rated.length })}></span></span>
           </li>
         {/each}
       </ul>

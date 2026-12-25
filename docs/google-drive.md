@@ -6,7 +6,7 @@ Everything goes into the **hidden app folder** (`appDataFolder`) of your own Goo
 
 | what | when | file(s) |
 |---|---|---|
-| progress (ratings, history, piece id/title/composer/category) | always, once connected | `progress.json` |
+| attempts (rating, hints, times, piece id/title/composer/category) | always, once connected | `attempts.json` |
 | library packs, own exercises, edits | only with **Alles synchronisieren** | `unit-pack:<id>.zip`, `unit-own:<id>.zip`, `unit-ovr:<id>.zip` |
 | recordings | only with **Aufnahmen mitsynchronisieren** | `unit-rec:<id>.zip` |
 | backups | when you press **Sicherung in Google Drive** (last 3 kept) | `backup-<date>.zip` |
@@ -17,7 +17,7 @@ change beats a deletion. "Grosse Übertragungen nur im WLAN" (default on) skips 
 Library packs are stored as ordinary library zips. Uses Drive storage: about the size of the library.
 
 **Backup files** ("Sicherung als Datei speichern") contain everything: library, own exercises, edits,
-recordings, progress and settings. Restore with "Aus Datei wiederherstellen" (or just pick the file under
+recordings, attempts and settings. Restore with "Aus Datei wiederherstellen" (or just pick the file under
 "Bibliothek importieren"): *zusammenführen* keeps what is on the device, *alles ersetzen* wipes it first.
 A backup contains the library. If the material belongs to someone else, keep the backup to yourself.
 

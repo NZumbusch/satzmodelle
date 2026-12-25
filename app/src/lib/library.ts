@@ -1,7 +1,9 @@
 // Pure library logic: no storage, no DOM. Unit-tested in library.test.ts.
 import type {
-  AudioEntry, Category, ModelManifest, ModelOverride, NotationEntry, Progress, ScoreEntry, StoredModel, Tempo,
+  Attempt, AudioEntry, Category, HintId, ModelManifest, ModelOverride, NotationEntry, PieceInfo, ScoreEntry, StoredModel, Tempo,
 } from './types';
+import { ratedOnly } from './attempt';
+import { levelOf } from './mastery';
 
 export const SUPPORTED_SCHEMA = 2;
 export const SCORE_EXT = /\.(musicxml|xml|mxl)$/i;
@@ -132,7 +134,7 @@ export function taskPlayables(m: ModelManifest, prefer: 'recordings' | 'generate
 
 const TEMPO_ORDER: Record<Tempo, number> = { slow: 0, normal: 1, fast: 2 };
 
-function sortAudio(list: AudioEntry[]): AudioEntry[] {
+export function sortAudio(list: AudioEntry[]): AudioEntry[] {
   return [...list].sort(
     (a, b) =>
       (a.order ?? 0) - (b.order ?? 0) ||
@@ -171,9 +173,9 @@ export interface Filter {
   diffMax: number;
   tempo: Tempo | 'any';
   warmups: boolean;
+  /** new = never rated, weak = practised but not secure yet (mastery.ts) */
   practice: 'all' | 'new' | 'weak';
-  /** srs = spaced repetition: due pieces first, new ones mixed in (see srs.ts) */
-  order: 'random' | 'library' | 'srs';
+  order: 'random' | 'library';
 }
 
 export const DEFAULT_FILTER: Filter = {
@@ -190,9 +192,8 @@ export function isPracticable(m: ModelManifest): boolean {
   return m.trainable && m.kind !== 'overview' && (taskAudio(m).length > 0 || scoresOf(m, 'task').length > 0);
 }
 
-/** "weak" = never rated "yes" in the last attempt. "new" = no attempts. */
 export function matchesFilter(
-  m: ModelManifest, f: Filter, cats: Map<string, Category>, progress?: Progress,
+  m: ModelManifest, f: Filter, cats: Map<string, Category>, attempts?: Attempt[],
 ): boolean {
   if (!isPracticable(m)) return false;
   if (!f.warmups && m.kind === 'warmup') return false;
@@ -200,9 +201,8 @@ export function matchesFilter(
   const d = effectiveDifficulty(m, cats);
   if (d < f.diffMin || d > f.diffMax) return false;
   if (f.tempo !== 'any' && !modelTempos(m).has(f.tempo)) return false;
-  const attempts = progress?.attempts ?? [];
-  if (f.practice === 'new' && attempts.length) return false;
-  if (f.practice === 'weak' && attempts.length && attempts[attempts.length - 1].rating === 'yes') return false;
+  if (f.practice === 'new' && ratedOnly(attempts).length) return false;
+  if (f.practice === 'weak' && !['shaky', 'insecure'].includes(levelOf(attempts))) return false;
   return true;
 }
 
@@ -221,88 +221,77 @@ export function buildSession(models: ModelManifest[], order: Filter['order'], rn
   return ids;
 }
 
-/* ---------------------------------------------------------------- hint ladder */
+/* ---------------------------------------------------------------- hints and solution */
 
-// The key is not a hint: it is shown with the task (under "Aufgabe").
-export type StepId = 'start' | 'degrees' | 'skeleton' | 'solution' | 'reveal';
-export const ALL_STEPS: StepId[] = ['start', 'degrees', 'skeleton', 'solution', 'reveal'];
-
-export interface LadderConfig {
-  order: StepId[];
-  enabled: Record<StepId, boolean>;
-}
-
-export const DEFAULT_LADDER: LadderConfig = {
-  order: [...ALL_STEPS],
-  enabled: { start: true, degrees: true, skeleton: true, solution: true, reveal: true },
-};
-
-export interface LadderStep {
-  id: StepId;
+/** Something to look at and listen to: a hint, or the solution. */
+export interface Material {
   notation: NotationEntry[];
   audio: AudioEntry[];
   /** scores to render; 'start' shows only the first measures */
   scores: { entry: ScoreEntry; mode: 'start' | 'full'; play: boolean }[];
+}
+export interface Hint extends Material { id: HintId }
+
+export const ALL_HINTS: HintId[] = ['start', 'degrees', 'skeleton'];
+
+/** Which hints are offered, and the recommended order. They can be opened in any order. */
+export interface HintConfig {
+  order: HintId[];
+  enabled: Record<HintId, boolean>;
+}
+
+export const DEFAULT_HINTS: HintConfig = {
+  order: [...ALL_HINTS],
+  enabled: { start: true, degrees: true, skeleton: true },
+};
+
+/** Complete and valid configuration from whatever was stored. */
+export function normalizeHints(c: { order?: string[]; enabled?: Record<string, boolean> } | undefined): HintConfig {
+  const order = (c?.order ?? []).filter((x): x is HintId => (ALL_HINTS as string[]).includes(x));
+  return {
+    order: [...new Set([...order, ...ALL_HINTS])],
+    enabled: Object.fromEntries(ALL_HINTS.map((x) => [x, c?.enabled?.[x] ?? true])) as HintConfig['enabled'],
+  };
+}
+
+/** Piece details stored with every attempt: readable even after the piece left the library. */
+export function pieceInfo(m: ModelManifest, cat?: Category): PieceInfo {
+  return { title: m.title, ...(m.composer ? { composer: m.composer } : {}), category: m.category, ...(cat ? { categoryTitle: cat.title } : {}) };
 }
 
 export function modelKey(m: ModelManifest): string | undefined {
   return m.key ?? m.audio.find((a) => a.role === 'task' && a.key)?.key;
 }
 
-/** Steps that apply to this model, in configured order. 'reveal' is always last-available. */
-export function buildLadder(m: ModelManifest, cfg: LadderConfig): LadderStep[] {
-  const notes = (...roles: string[]) => m.notation.filter((n) => roles.includes(n.role));
-  const audio = (...roles: string[]) => sortAudio(m.audio.filter((a) => roles.includes(a.role)));
-  const steps: LadderStep[] = [];
-  const order = [...cfg.order.filter((s) => ALL_STEPS.includes(s)), ...ALL_STEPS.filter((s) => !cfg.order.includes(s))];
-  for (const id of order) {
-    if (!cfg.enabled[id] && id !== 'reveal') continue;
-    let step: LadderStep | null = null;
-    switch (id) {
-      case 'start': {
-        const n = notes('start');
-        const sheet = notes('task_sheet');
-        const sc = n.length ? [] : scoresOf(m, 'task').slice(0, 1).map((entry) => ({ entry, mode: 'start' as const, play: false }));
-        if (n.length || sheet.length || sc.length) step = { id, notation: [...n, ...sheet], audio: [], scores: sc };
-        break;
-      }
-      case 'degrees': {
-        const n = notes('degrees', 'degrees_keyed');
-        // unkeyed first: the keyed variant gives the key away
-        n.sort((a, b) => (a.role === 'degrees_keyed' ? 1 : 0) - (b.role === 'degrees_keyed' ? 1 : 0));
-        if (n.length) step = { id, notation: n, audio: [], scores: [] };
-        break;
-      }
-      case 'skeleton': {
-        const a = audio('skeleton');
-        const sc = scoresOf(m, 'skeleton').map((entry) => ({ entry, mode: 'full' as const, play: true }));
-        if (a.length || sc.length) step = { id, notation: [], audio: a, scores: sc };
-        break;
-      }
-      case 'solution': {
-        const n = notes('solution', 'reference');
-        let sc = scoresOf(m, 'solution', 'reference');
-        if (!sc.length) sc = scoresOf(m, 'task');
-        const scs = sc.map((entry) => ({ entry, mode: 'full' as const, play: entry.role !== 'task' }));
-        if (n.length || scs.length) step = { id, notation: n, audio: [], scores: scs };
-        break;
-      }
-      case 'reveal': {
-        const extra = taskIsOriginal(m) ? audio('sample', 'other') : audio('original', 'sample', 'other');
-        step = { id, notation: [], audio: extra, scores: [] };
-        break;
-      }
-    }
-    if (step) steps.push(step);
+const notesOf = (m: ModelManifest, ...roles: string[]) => m.notation.filter((n) => roles.includes(n.role));
+const audioOf = (m: ModelManifest, ...roles: string[]) => sortAudio(m.audio.filter((a) => roles.includes(a.role)));
+
+function hint(m: ModelManifest, id: HintId): Hint | null {
+  let h: Hint;
+  if (id === 'start') {
+    const n = notesOf(m, 'start');
+    const scores = n.length ? [] : scoresOf(m, 'task').slice(0, 1).map((entry) => ({ entry, mode: 'start' as const, play: false }));
+    h = { id, notation: [...n, ...notesOf(m, 'task_sheet')], audio: [], scores };
+  } else if (id === 'degrees') {
+    h = { id, notation: [...notesOf(m, 'degrees'), ...notesOf(m, 'degrees_keyed')], audio: [], scores: [] };
+  } else {
+    h = { id, notation: [], audio: audioOf(m, 'skeleton'), scores: scoresOf(m, 'skeleton').map((entry) => ({ entry, mode: 'full' as const, play: true })) };
   }
-  // reveal always closes the ladder
-  const r = steps.findIndex((s) => s.id === 'reveal');
-  if (r >= 0 && r !== steps.length - 1) steps.push(...steps.splice(r, 1));
-  return steps;
+  return h.notation.length || h.audio.length || h.scores.length ? h : null;
 }
 
-/* ---------------------------------------------------------------- stats */
+/** The hints this piece has material for, in the recommended order. */
+export function hintsFor(m: ModelManifest, cfg: HintConfig = DEFAULT_HINTS): Hint[] {
+  return cfg.order.filter((id) => cfg.enabled[id]).map((id) => hint(m, id)).filter((x): x is Hint => !!x);
+}
 
-export function lastRating(p?: Progress) {
-  return p?.attempts.length ? p.attempts[p.attempts.length - 1].rating : undefined;
+/** Score and recordings to compare with. Always complete: it does not depend on the hint settings. */
+export function solutionFor(m: ModelManifest): Material {
+  let scores = scoresOf(m, 'solution', 'reference');
+  if (!scores.length) scores = scoresOf(m, 'task');
+  return {
+    notation: notesOf(m, 'solution', 'reference'),
+    audio: taskIsOriginal(m) ? audioOf(m, 'sample', 'other') : audioOf(m, 'original', 'sample', 'other'),
+    scores: scores.map((entry) => ({ entry, mode: 'full' as const, play: entry.role !== 'task' })),
+  };
 }

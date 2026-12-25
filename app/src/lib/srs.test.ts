@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { continueSession, interleave, isDue, plan, quality, schedule, todaysSession } from './srs';
-import type { Attempt, Progress } from './types';
+import { attempt } from './testing';
+import type { Attempt } from './types';
 
 const D = (d: number) => new Date(2026, 0, 1 + d, 10).toISOString();
-const att = (d: number, rating: Attempt['rating'], hintsUsed = 0): Attempt => ({ at: D(d), rating, hintsUsed });
+const att = (d: number, rating: NonNullable<Attempt['rating']>, help = 0) => ({ ...attempt(`x${d}`, D(d)), endedAt: D(d), rating, help });
 
 describe('schedule', () => {
   it('maps ratings and hints to quality', () => {
-    expect([quality(att(0, 'yes')), quality(att(0, 'yes', 2)), quality(att(0, 'yes', 4)), quality(att(0, 'partly')), quality(att(0, 'no'))])
+    expect([quality(att(0, 'yes')), quality(att(0, 'yes', 15)), quality(att(0, 'yes', 30)), quality(att(0, 'partly')), quality(att(0, 'no'))])
       .toEqual([5, 4, 3, 3, 1]);
   });
   it('grows the interval with each success: 1, 3, then ×ease', () => {
@@ -39,10 +40,10 @@ describe('schedule', () => {
 describe('sessions', () => {
   const items = ['A', 'B', 'C', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6'].map((id, i) => ({ id, difficulty: id === 'N1' ? 3 : 1, order: i }));
   const now = new Date(2026, 0, 20, 9);
-  const progress = new Map<string, Progress>([
-    ['A', { id: 'A', attempts: [att(0, 'yes')] }],                     // long overdue
-    ['B', { id: 'B', attempts: [att(17, 'no')] }],                     // due tomorrow after day 17 -> overdue
-    ['C', { id: 'C', attempts: [att(18, 'yes'), att(19, 'yes')] }],    // due in 3 days
+  const progress = new Map<string, Attempt[]>([
+    ['A', [att(0, 'yes')]],                     // long overdue
+    ['B', [att(17, 'no')]],                     // due tomorrow after day 17 -> overdue
+    ['C', [att(18, 'yes'), att(19, 'yes')]],    // due in 3 days
   ]);
   const p = plan(items, progress, now);
 

@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { ALL_STEPS, type StepId } from '../lib/library';
+  import { ask } from '../lib/dialog.svelte';
+  import type { HintId } from '../lib/types';
   import { lib, settings, saveSettings, t, reloadLibrary } from '../lib/state.svelte';
   import { runImport } from '../lib/importUi.svelte';
   import { db, deleteAllData, deletePack, estimateStorage } from '../lib/db';
-  import { formatBytes, type I18nKey } from '../lib/i18n';
+  import { formatBytes } from '../lib/i18n';
   import { forgetUrls } from '../lib/media';
   import { syncUi, connect, disconnect, syncNow } from '../lib/sync.svelte';
   import { backupToFile, backupToDrive, driveBackups, restoreFromFile, restoreFromDrive } from '../lib/backupUi.svelte';
   import type { DriveFile } from '../lib/drive';
+  import { clearSession } from '../lib/practice.svelte';
   import UpdateCard from './UpdateCard.svelte';
   import { updates, check } from '../lib/updates.svelte';
 
@@ -16,11 +18,14 @@
   async function showDriveBackups() {
     try { remoteBackups = await driveBackups(); } catch (e) { syncUi.error = e instanceof Error ? e.message : String(e); }
   }
-  function confirmRestore(): boolean {
-    return restoreMode === 'merge' || confirm(t('backup.replace.confirm'));
+  async function confirmRestore(): Promise<boolean> {
+    return restoreMode === 'merge' || ask({ text: t('backup.replace.confirm'), ok: 'backup.mode.replace', danger: true });
   }
-  function toggleFull() {
-    if (!settings.drive.full && !confirm(t('sync.full.confirm'))) return;
+  async function toggleFull(ev: Event) {
+    if (!settings.drive.full && !(await ask({ text: t('sync.full.confirm'), ok: 'common.yes' }))) {
+      (ev.target as HTMLInputElement).checked = false;
+      return;
+    }
     settings.drive.full = !settings.drive.full;
     saveSettings();
     if (settings.drive.full) syncNow(false);
@@ -32,20 +37,17 @@
     estimateStorage().then((e) => (usage = e.usage));
   });
 
-  const order: StepId[] = $derived(settings.ladder.order.filter((s) => s !== 'reveal'));
-
-  function move(id: StepId, dir: -1 | 1) {
-    const o = [...order];
-    const i = o.indexOf(id);
-    const j = i + dir;
+  function move(id: HintId, dir: -1 | 1) {
+    const o = [...settings.hints.order];
+    const i = o.indexOf(id), j = i + dir;
     if (j < 0 || j >= o.length) return;
     [o[i], o[j]] = [o[j], o[i]];
-    settings.ladder.order = [...o, 'reveal'];
+    settings.hints.order = o;
     saveSettings();
   }
 
   async function removePack(id: string) {
-    if (!confirm(t('set.deletePack.confirm'))) return;
+    if (!(await ask({ text: t('set.deletePack.confirm'), ok: 'set.deletePack', danger: true }))) return;
     await deletePack(id);
     forgetUrls();
     await reloadLibrary();
@@ -53,16 +55,17 @@
   }
 
   async function wipe() {
-    if (!confirm(t('set.deleteAll.confirm'))) return;
+    if (!(await ask({ text: t('set.deleteAll.confirm'), ok: 'set.deleteAll', danger: true }))) return;
     await deleteAllData();
+    await clearSession();
     forgetUrls();
     await reloadLibrary();
   }
 
   async function resetProgress() {
-    if (!confirm(t('set.resetProgress.confirm'))) return;
-    await (await db()).clear('progress');
-    await (await db()).clear('history');
+    if (!(await ask({ text: t('set.resetProgress.confirm'), ok: 'set.resetProgress', danger: true }))) return;
+    await (await db()).clear('attempts');
+    await clearSession();
     // so the synced copy drops the old attempts too
     settings.drive.resetAt = new Date().toISOString();
     saveSettings();
@@ -71,7 +74,6 @@
   }
 
   const hasFolderPicker = 'webkitdirectory' in document.createElement('input') && !/Android/i.test(navigator.userAgent);
-  void ALL_STEPS;
 </script>
 
 <div class="settings">
@@ -91,26 +93,24 @@
   </section>
 
   <section class="card">
-    <h2>{t('set.ladder')}</h2>
-    <p class="muted small">{t('set.ladder.desc')}</p>
+    <h2>{t('hint.title')}</h2>
+    <p class="muted small">{t('set.hints.desc')}</p>
     <ol class="ladder">
-      {#each order as id, i (id)}
+      {#each settings.hints.order as id, i (id)}
         <li>
           <label class="check">
-            <input type="checkbox" bind:checked={settings.ladder.enabled[id]} onchange={saveSettings} />
-            <span class="two"><b>{t(`step.${id}` as I18nKey)}</b><span class="muted small">{t(`step.desc.${id}` as I18nKey)}</span></span>
+            <input type="checkbox" bind:checked={settings.hints.enabled[id]} onchange={saveSettings} />
+            <span class="two"><b>{t(`hint.${id}`)}</b><span class="muted small">{t(`hint.desc.${id}`)}</span></span>
           </label>
           <span class="row">
             <button class="chip" disabled={i === 0} onclick={() => move(id, -1)} aria-label={t('set.up')}>↑</button>
-            <button class="chip" disabled={i === order.length - 1} onclick={() => move(id, 1)} aria-label={t('set.down')}>↓</button>
+            <button class="chip" disabled={i === settings.hints.order.length - 1} onclick={() => move(id, 1)} aria-label={t('set.down')}>↓</button>
           </span>
         </li>
       {/each}
-      <li class="fixed"><span class="two"><b>{t('step.reveal')}</b><span class="muted small">{t('step.desc.reveal')}</span></span></li>
     </ol>
     <label class="check"><input type="checkbox" bind:checked={settings.blind} onchange={saveSettings} />
       <span class="two">{t('set.blind')}<span class="muted small">{t('set.blind.desc')}</span></span></label>
-    <label class="check"><input type="checkbox" bind:checked={settings.confirmReveal} onchange={saveSettings} />{t('set.confirmReveal')}</label>
   </section>
 
   <section class="card">
@@ -141,7 +141,7 @@
       <ul class="packs">
         {#each lib.packs as p (p.id)}
           <li>
-            <span><b>{p.name}</b> <span class="muted small">{new Date(p.importedAt).toLocaleDateString()} · {lib.raw.filter((m) => (m as { pack?: string }).pack === p.id).length} · {formatBytes(p.bytes)}</span></span>
+            <span><b>{p.name}</b> <span class="muted small">{new Date(p.importedAt).toLocaleDateString(settings.lang)} · {lib.raw.filter((m) => (m as { pack?: string }).pack === p.id).length} · {formatBytes(p.bytes)}</span></span>
             <button class="chip" onclick={() => removePack(p.id)}>{t('set.deletePack')}</button>
           </li>
         {/each}
@@ -213,7 +213,7 @@
       {/each}
     </div>
     <div class="row">
-      <button class="btn" onclick={() => confirmRestore() && restoreFromFile(restoreMode)}>{t('backup.fromFile')}</button>
+      <button class="btn" onclick={async () => { if (await confirmRestore()) restoreFromFile(restoreMode); }}>{t('backup.fromFile')}</button>
       {#if syncUi.available && settings.drive.enabled}
         <button class="btn" onclick={showDriveBackups}>{t('backup.fromDrive')}</button>
       {/if}
@@ -224,7 +224,7 @@
         {#each remoteBackups as b (b.id)}
           <li>
             <span>{new Date(b.appProperties?.createdAt ?? b.modifiedTime ?? '').toLocaleString()} <span class="muted small">{formatBytes(Number(b.size ?? 0))}</span></span>
-            <button class="chip" onclick={() => confirmRestore() && restoreFromDrive(b.id, restoreMode)}>{t('backup.restoreThis')}</button>
+            <button class="chip" onclick={async () => { if (await confirmRestore()) restoreFromDrive(b.id, restoreMode); }}>{t('backup.restoreThis')}</button>
           </li>
         {/each}
       </ul>
@@ -260,13 +260,10 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
   .check { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 4px 0; }
   .two { display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
-  .field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
-  .field .row { margin: 0; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .ladder { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 2px; }
   .ladder li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
   .ladder .row { flex-wrap: nowrap; flex: none; }
-  .ladder .fixed { min-height: 52px; opacity: 0.7; padding-left: 32px; }
   .packs { list-style: none; padding: 0; margin: 0 0 8px; }
   .packs li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
   .danger { margin-top: 16px; }

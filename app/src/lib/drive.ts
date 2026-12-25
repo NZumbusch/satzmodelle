@@ -1,12 +1,17 @@
-// Progress sync with the hidden Google Drive app folder (scope drive.appdata: the app cannot see any
-// other file in the user's Drive, and the user does not see this file in the Drive UI).
-// Only progress and piece details are synced - never library content.
-import { mergeFiles, toFile, fromFile, type ProgressFile } from './progress';
-import type { HistoryEntry, Progress } from './types';
+// Sync of the attempts with the hidden Google Drive app folder (scope drive.appdata: the app cannot see
+// any other file in the user's Drive, and the user does not see these files in the Drive UI).
+// Only attempts and piece details are in this file - never library content.
+import { mergeFiles, sameAttempt, toFile, type AttemptFile } from './attempt';
+import { convertProgressFile, isLegacyProgressFile } from './legacy';
+import type { Attempt } from './types';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-export const FILE_NAME = 'progress.json';
+export const FILE_NAME = 'attempts.json';
+/** Written by app versions before attempts. Taken over, then renamed; the name must differ from
+    FILE_NAME because an old version replaces a file it does not understand. */
+export const LEGACY_FILE = 'progress.json';
+export const LEGACY_ARCHIVE = 'progress-v1-archive.json';
 
 export type Fetch = typeof fetch;
 
@@ -20,24 +25,36 @@ async function call(f: Fetch, token: string, url: string, init: RequestInit = {}
   return r;
 }
 
-export async function findFile(f: Fetch, token: string): Promise<string | null> {
-  const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
+export async function findFiles(f: Fetch, token: string, name: string): Promise<string[]> {
+  const q = encodeURIComponent(`name='${name}' and trashed=false`);
   const r = await call(f, token, `${API}/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`);
   const j = (await r.json()) as { files?: { id: string }[] };
-  return j.files?.[0]?.id ?? null;
+  return (j.files ?? []).map((x) => x.id);
 }
 
-export async function download(f: Fetch, token: string, id: string): Promise<ProgressFile | null> {
+async function readJson(f: Fetch, token: string, id: string): Promise<unknown> {
   const r = await call(f, token, `${API}/files/${id}?alt=media`);
-  try {
-    const j = await r.json();
-    return j && j.schema === 1 && typeof j.entries === 'object' ? (j as ProgressFile) : null;
-  } catch {
-    return null;
-  }
+  try { return await r.json(); } catch { return null; }
 }
 
-export async function upload(f: Fetch, token: string, id: string | null, data: ProgressFile): Promise<string> {
+async function download(f: Fetch, token: string, id: string): Promise<AttemptFile | null> {
+  const j = (await readJson(f, token, id)) as AttemptFile | null;
+  if (j && typeof j.schema === 'number' && j.schema > 2) throw new NewerFormat();
+  return j && j.schema === 2 && Array.isArray(j.attempts) ? j : null;
+}
+
+/** Another device already uses a newer version of the app: do not touch its data. */
+export class NewerFormat extends Error {
+  constructor() { super('newer format'); }
+}
+
+async function rename(f: Fetch, token: string, id: string, name: string) {
+  await call(f, token, `${API}/files/${id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+  });
+}
+
+async function upload(f: Fetch, token: string, id: string | null, data: AttemptFile): Promise<string> {
   const body = JSON.stringify(data);
   if (id) {
     await call(f, token, `${UPLOAD}/files/${id}?uploadType=media`, {
@@ -56,18 +73,36 @@ export async function upload(f: Fetch, token: string, id: string | null, data: P
   return ((await r.json()) as { id: string }).id;
 }
 
-/** One sync round: download, merge with local, upload if anything changed. Returns the merged progress. */
-export async function syncProgress(
-  f: Fetch, token: string, local: Progress[], resetAt?: string, history: HistoryEntry[] = [],
-): Promise<{ merged: Progress[]; history: HistoryEntry[]; uploaded: boolean; resetAt?: string }> {
-  const id = await findFile(f, token);
+const same = (a: AttemptFile, b: AttemptFile) =>
+  a.resetAt === b.resetAt && a.attempts.length === b.attempts.length && a.attempts.every((x, i) => sameAttempt(x, b.attempts[i]));
+
+export interface SyncResult { attempts: Attempt[]; resetAt?: string; uploaded: boolean; converted: boolean }
+
+/** One sync round: download, merge with local, upload if anything changed. Returns the merged attempts. */
+export async function syncAttempts(f: Fetch, token: string, local: Attempt[], resetAt?: string): Promise<SyncResult> {
+  const [id, ...extra] = await findFiles(f, token, FILE_NAME);
   const remote = id ? await download(f, token, id) : null;
-  const mine = toFile(local, resetAt, history);
-  const merged = remote ? mergeFiles(mine, remote) : mine;
-  const same = remote && JSON.stringify(remote.entries) === JSON.stringify(merged.entries) && remote.resetAt === merged.resetAt
-    && JSON.stringify(remote.history ?? []) === JSON.stringify(merged.history ?? []);
-  if (!same) await upload(f, token, id, merged);
-  return { merged: fromFile(merged), history: merged.history ?? [], uploaded: !same, resetAt: merged.resetAt };
+  let merged = toFile(local, resetAt);
+  if (remote) merged = mergeFiles(merged, remote);
+  // two devices may have created the file at the same moment
+  for (const x of extra) {
+    const other = await download(f, token, x);
+    if (other) merged = mergeFiles(merged, other);
+  }
+  // data of an app version before attempts, also if such a device is still in use
+  const old: string[] = [];
+  for (const x of await findFiles(f, token, LEGACY_FILE)) {
+    const j = await readJson(f, token, x);
+    if (!isLegacyProgressFile(j)) continue;
+    merged = mergeFiles(merged, { schema: 2, updatedAt: j.updatedAt ?? '', resetAt: j.resetAt, attempts: convertProgressFile(j) });
+    old.push(x);
+  }
+  const uploaded = !remote || !same(remote, merged);
+  if (uploaded) await upload(f, token, id ?? null, merged);
+  // only now that everything is safely in the new file
+  for (const x of extra) await deleteFile(f, token, x);
+  for (const x of old) await rename(f, token, x, LEGACY_ARCHIVE);
+  return { attempts: merged.attempts, resetAt: merged.resetAt, uploaded, converted: old.length > 0 };
 }
 
 /* ---------------------------------------------------------------- generic app-folder files */

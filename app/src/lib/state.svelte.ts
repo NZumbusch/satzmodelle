@@ -1,25 +1,28 @@
 // Reactive app state (Svelte 5 runes).
 import { translate, type I18nKey, type Lang } from './i18n';
-import { ALL_STEPS, DEFAULT_FILTER, DEFAULT_LADDER, applyOverride, type Filter, type LadderConfig, type StepId } from './library';
-import { allModels, allOverrides, allPacks, allProgress, putProgress, type Pack } from './db';
-import { pieceInfo } from './progress';
-import type { Category, ModelOverride, Progress, StoredModel } from './types';
+import { DEFAULT_FILTER, DEFAULT_HINTS, applyOverride, normalizeHints, type Filter, type HintConfig } from './library';
+import { allAttempts, allModels, allOverrides, allPacks, type Pack } from './db';
+import { byModel } from './attempt';
+import { convertSettings } from './legacy';
+import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
 
 export interface Settings {
   lang: Lang;
   theme: 'system' | 'light' | 'dark';
   blind: boolean;
-  confirmReveal: boolean;
-  ladder: LadderConfig;
+  /** which hints are offered, in the recommended order */
+  hints: HintConfig;
   defaultSpeed: number;
   rememberSpeed: boolean;
   audioSource: 'recordings' | 'generated';
   synthVoice: 'piano' | 'harpsichord' | 'organ';
+  /** the start screen: last way to start, selection, size of a session (0 = all), exam conditions */
+  start: SessionKind;
   filter: Filter;
+  sessionSize: number;
+  exam: Conditions;
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
-  /** test conditions: minimum time before hints, and exam mode (fixed playback, limited plays) */
-  practice: { timerMin: number; timerAllow: 'none' | 'skeleton'; exam: boolean; examPlays: number };
   drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
 }
 
@@ -27,40 +30,45 @@ const DEFAULTS: Settings = {
   lang: 'de',
   theme: 'system',
   blind: true,
-  confirmReveal: true,
-  ladder: DEFAULT_LADDER,
+  hints: DEFAULT_HINTS,
   defaultSpeed: 1,
   rememberSpeed: true,
   audioSource: 'recordings',
   synthVoice: 'piano',
+  start: 'today',
   filter: DEFAULT_FILTER,
+  sessionSize: 10,
+  exam: { plays: 3, timerMin: 0, timerAllow: 'none' },
   speeds: {},
   updates: { auto: true, dismissed: 0 },
-  practice: { timerMin: 0, timerAllow: 'none', exam: false, examPlays: 3 },
   drive: { enabled: false, email: '', lastSync: '', resetAt: '', full: false, recordings: false, wifiOnly: true },
 };
 
-const KEY = 'satzmodelle.settings.v1';
+const KEY = 'satzmodelle.settings.v2';
+const KEY_V1 = 'satzmodelle.settings.v1';
+
+/** Stored settings on top of the defaults: only known keys, nested objects completed. */
+function complete(s: Partial<Settings>, base: Settings = DEFAULTS): Settings {
+  const out = structuredClone(base) as unknown as Record<string, unknown>;
+  for (const k of Object.keys(DEFAULTS) as (keyof Settings)[]) {
+    const v = s[k];
+    if (v === undefined) continue;
+    out[k] = v && typeof v === 'object' ? { ...(out[k] as object), ...(v as object) } : v;
+  }
+  out.hints = normalizeHints(s.hints ?? base.hints);
+  return out as unknown as Settings;
+}
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const s = JSON.parse(raw);
-      return {
-        ...DEFAULTS, ...s,
-        ladder: {
-          order: [
-            ...((s.ladder?.order ?? []) as StepId[]).filter((x) => ALL_STEPS.includes(x)),
-            ...ALL_STEPS.filter((x) => !(s.ladder?.order ?? []).includes(x)),
-          ],
-          enabled: Object.fromEntries(ALL_STEPS.map((x) => [x, s.ladder?.enabled?.[x] ?? true])) as LadderConfig['enabled'],
-        },
-        filter: { ...DEFAULT_FILTER, ...s.filter },
-        drive: { ...DEFAULTS.drive, ...s.drive },
-        updates: { ...DEFAULTS.updates, ...s.updates },
-        practice: { ...DEFAULTS.practice, ...s.practice },
-      };
+    if (raw) return complete(JSON.parse(raw));
+    const v1 = localStorage.getItem(KEY_V1);
+    if (v1) {
+      const s = complete(convertSettings(JSON.parse(v1)));
+      localStorage.setItem(KEY, JSON.stringify(s));
+      localStorage.removeItem(KEY_V1);
+      return s;
     }
   } catch {
     /* storage unavailable: defaults */
@@ -78,6 +86,15 @@ export function saveSettings() {
   }
 }
 
+/** Settings from a backup. The Drive connection belongs to the device; its own speeds win. */
+export function applySettings(s: Record<string, unknown>) {
+  const { drive: _drive, speeds, ...rest } = s as Partial<Settings>;
+  void _drive;
+  Object.assign(settings, complete(rest, $state.snapshot(settings) as Settings));
+  settings.speeds = { ...speeds, ...settings.speeds };
+  saveSettings();
+}
+
 export function t(key: I18nKey, vars?: Record<string, string | number>) {
   return translate(settings.lang, key, vars);
 }
@@ -86,18 +103,29 @@ export function t(key: I18nKey, vars?: Record<string, string | number>) {
 
 export const lib = $state({
   loaded: false,
+  /** the database could not be opened or converted; nothing was changed */
+  error: '',
   raw: [] as StoredModel[],
   models: [] as StoredModel[],
   byId: new Map<string, StoredModel>(),
   categories: [] as Category[],
   catMap: new Map<string, Category>(),
   packs: [] as Pack[],
-  progress: new Map<string, Progress>(),
+  /** every attempt, oldest first, per piece */
+  attempts: new Map<string, Attempt[]>(),
   overrides: new Map<string, ModelOverride>(),
 });
 
 export async function reloadLibrary() {
-  const [raw, packs, progress, overrides] = await Promise.all([allModels(), allPacks(), allProgress(), allOverrides()]);
+  let loaded;
+  try {
+    loaded = await Promise.all([allModels(), allPacks(), allAttempts(), allOverrides()]);
+  } catch (e) {
+    lib.error = e instanceof Error ? e.message || e.name : String(e);
+    return;
+  }
+  const [raw, packs, attempts, overrides] = loaded;
+  lib.error = '';
   const ov = new Map(overrides.map((o) => [o.id, o]));
   const models = raw.map((m) => applyOverride(m, ov.get(m.id)));
   const cats = new Map<string, Category>();
@@ -112,17 +140,7 @@ export async function reloadLibrary() {
   lib.categories = [...cats.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
   lib.catMap = cats;
   lib.packs = packs;
-  // keep piece details with the progress, so removed pieces can still be named
-  for (const p of progress) {
-    const m = lib.byId.get(p.id);
-    if (!m) continue;
-    const info = pieceInfo(m, cats.get(m.category));
-    if (JSON.stringify(info) !== JSON.stringify(p.info)) {
-      p.info = info;
-      putProgress(p).catch(() => {});
-    }
-  }
-  lib.progress = new Map(progress.map((p) => [p.id, p]));
+  lib.attempts = byModel(attempts);
   lib.overrides = ov;
   lib.loaded = true;
 }
@@ -131,29 +149,46 @@ export async function reloadLibrary() {
 
 export type Route =
   | { name: 'start' }
-  | { name: 'practice'; ids: string[]; srs?: boolean }
+  | { name: 'practice' }
   | { name: 'library' }
   | { name: 'model'; id: string }
+  | { name: 'attempt'; id: string }
   | { name: 'settings' }
-  | { name: 'stats' }
+  | { name: 'stats'; view?: 'overview' | 'history' }
   | { name: 'editor'; id?: string };
 
 export const nav = $state({ stack: [{ name: 'start' }] as Route[] });
 
+/** Asked before leaving a screen; false = stay. Set by the practice screen. */
+let guard: (() => Promise<boolean>) | null = null;
+export function setGuard(g: typeof guard) { guard = g; }
+
+let asking = false;
+async function leave(then: () => void) {
+  if (asking) return;
+  if (guard) {
+    asking = true;
+    try { if (!(await guard())) return; } finally { asking = false; }
+    guard = null;
+  }
+  then();
+}
+
 export function go(r: Route) {
-  nav.stack.push(r);
+  return leave(() => nav.stack.push(r));
 }
 export function replace(r: Route) {
-  nav.stack[nav.stack.length - 1] = r;
+  return leave(() => (nav.stack[nav.stack.length - 1] = r));
 }
 export function home(name: 'start' | 'library' | 'stats' | 'settings' = 'start') {
-  nav.stack = [{ name: 'start' }];
-  if (name !== 'start') nav.stack.push({ name });
+  return leave(() => {
+    nav.stack = [{ name: 'start' }];
+    if (name !== 'start') nav.stack.push({ name });
+  });
 }
-export function back(): boolean {
-  if (nav.stack.length > 1) {
-    nav.stack.pop();
-    return true;
-  }
-  return false;
+/** false if there is nothing to go back to */
+export function back(steps = 1): boolean {
+  if (nav.stack.length <= 1) return false;
+  leave(() => { nav.stack = nav.stack.slice(0, Math.max(1, nav.stack.length - steps)); });
+  return true;
 }

@@ -1,20 +1,22 @@
 // A backup of everything in one zip:
-//   backup.json            meta, settings, progress
+//   backup.json            meta, settings, attempts
 //   units/<key>.zip        every unit (library packs, own exercises, edits, recordings), see units.ts
 // Library packs inside are normal library zips, so the material can also be re-imported on its own.
 import { BlobZip } from './zipwriter';
-import { unzipStream } from './importer';
-import { allHistory, allProgress, deleteAllData, putHistory, putProgress } from './db';
+import { unzipStream, zipEntryNames } from './importer';
+import { allAttempts, allRecordings, deleteAllData, mergeStoredAttempts } from './db';
 import { exportUnit, importUnit, listLocalUnits } from './units';
-import { fromFile, mergeFiles, toFile, type ProgressFile } from './progress';
+import { toFile, type AttemptFile } from './attempt';
+import { convertProgressFile, convertSettings, linkRecordings, type LegacyProgressFile } from './legacy';
+import type { Attempt } from './types';
 
 export interface BackupMeta {
-  schema: 1;
+  schema: 2;
   app: 'satzmodelle';
   version: string;
   createdAt: string;
   units: { key: string; name: string; updatedAt: string }[];
-  progress: ProgressFile;
+  attempts: AttemptFile;
   settings: Record<string, unknown>;
 }
 
@@ -24,12 +26,12 @@ const unitPath = (key: string) => `units/${encodeURIComponent(key)}.zip`;
 
 export async function createBackup(settings: Record<string, unknown>, version: string, onProgress?: (p: BackupProgress) => void): Promise<Blob> {
   const units = await listLocalUnits({ recordings: true });
-  const progress = toFile(await allProgress(), undefined, await allHistory());
   const { drive: _drive, ...portable } = settings;
   void _drive;
   const meta: BackupMeta = {
-    schema: 1, app: 'satzmodelle', version, createdAt: new Date().toISOString(),
-    units: units.map((u) => ({ key: u.key, name: u.name, updatedAt: u.updatedAt })), progress, settings: portable,
+    schema: 2, app: 'satzmodelle', version, createdAt: new Date().toISOString(),
+    units: units.map((u) => ({ key: u.key, name: u.name, updatedAt: u.updatedAt })),
+    attempts: toFile(await allAttempts()), settings: portable,
   };
   const z = new BlobZip();
   await z.add('backup.json', JSON.stringify(meta), true);
@@ -41,31 +43,53 @@ export async function createBackup(settings: Record<string, unknown>, version: s
   return z.finish();
 }
 
+export class BackupError extends Error {
+  constructor(public code: 'notBackup' | 'newer' | 'incomplete') { super(code); }
+}
+
+/** Read and check the whole table of contents before anything is changed on the device. */
+async function readMeta(blob: Blob): Promise<{ meta: BackupMeta; converted: boolean }> {
+  const names = new Set(await zipEntryNames(blob).catch(() => { throw new BackupError('notBackup'); }));
+  if (!names.has('backup.json')) throw new BackupError('notBackup');
+  let raw: Record<string, unknown> | null = null;
+  for await (const e of unzipStream(blob)) {
+    if (e.path !== 'backup.json') continue;
+    raw = JSON.parse(await e.data.text());
+    break;
+  }
+  if (raw?.app !== 'satzmodelle') throw new BackupError('notBackup');
+  let meta: BackupMeta, converted = false;
+  if (raw.schema === 2) meta = raw as unknown as BackupMeta;
+  else if (raw.schema === 1) {
+    const { progress, ...rest } = raw as unknown as { progress: LegacyProgressFile } & Omit<BackupMeta, 'attempts' | 'schema'>;
+    meta = { ...rest, schema: 2, attempts: toFile(convertProgressFile(progress)), settings: convertSettings(rest.settings ?? {}) };
+    converted = true;
+  } else throw new BackupError('newer');
+  if (meta.units.some((u) => !names.has(unitPath(u.key)))) throw new BackupError('incomplete');
+  return { meta, converted };
+}
+
 /**
  * Restore a backup. 'merge' keeps what is on the device (units in the backup replace the same ones,
- * progress is merged); 'replace' deletes everything first. Returns the backup's settings.
+ * attempts are merged); 'replace' deletes everything first. Returns the backup's settings.
  */
-export async function restoreBackup(blob: Blob, mode: 'merge' | 'replace', onProgress?: (p: BackupProgress) => void): Promise<BackupMeta> {
+export async function restoreBackup(blob: Blob, mode: 'merge' | 'replace', onProgress?: (p: BackupProgress) => void, resetAt?: string): Promise<BackupMeta> {
+  const { meta, converted } = await readMeta(blob);
   if (mode === 'replace') await deleteAllData();
-  let meta: BackupMeta | null = null;
   let done = 0;
   for await (const e of unzipStream(blob)) {
-    if (e.path === 'backup.json') {
-      meta = JSON.parse(await e.data.text()) as BackupMeta;
-      if (meta.app !== 'satzmodelle' || meta.schema !== 1) throw new Error('not a Satzmodelle backup');
-      continue;
-    }
     const m = e.path.match(/^units\/(.+)\.zip$/);
     if (!m) continue;
     const key = decodeURIComponent(m[1]);
-    onProgress?.({ done, total: meta?.units.length ?? 0, current: meta?.units.find((u) => u.key === key)?.name ?? key });
+    onProgress?.({ done, total: meta.units.length, current: meta.units.find((u) => u.key === key)?.name ?? key });
     await importUnit(key, e.data);
     done++;
   }
-  if (!meta) throw new Error('not a Satzmodelle backup');
-  const merged = mergeFiles(toFile(await allProgress(), undefined, await allHistory()), meta.progress);
-  for (const p of fromFile(merged)) await putProgress(p);
-  for (const e of merged.history ?? []) await putHistory(e);
+  // restored on purpose: an earlier "reset progress" must not delete them again with the next sync
+  const now = new Date().toISOString();
+  const attempts: Attempt[] = meta.attempts.attempts.map((a) => (resetAt && a.updatedAt <= resetAt ? { ...a, updatedAt: now } : a));
+  await mergeStoredAttempts(attempts);
+  if (converted) await mergeStoredAttempts(linkRecordings(await allAttempts(), await allRecordings()));
   onProgress?.({ done, total: done, current: '' });
   return meta;
 }

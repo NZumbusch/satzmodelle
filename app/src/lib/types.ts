@@ -108,34 +108,78 @@ export interface PieceInfo {
   categoryTitle?: string;
 }
 
-export interface Attempt {
-  at: string; // ISO date
-  rating: Rating;
-  hintsUsed: number; // index of the last revealed ladder step
+/** Help while practising. The solution (score, original, piece) is not a hint: it opens after submitting. */
+export type HintId = 'start' | 'degrees' | 'skeleton';
+
+/** today = spaced repetition, free = own selection, exam = with conditions */
+export type SessionKind = 'today' | 'free' | 'exam';
+
+/** Fixed when a session starts; every attempt keeps a copy. */
+export interface Conditions {
+  /** plays of the task allowed; 0 = no limit */
+  plays: number;
+  /** minutes before hints open and giving up is possible; 0 = none */
+  timerMin: number;
+  /** hint that stays available during the minimum time */
+  timerAllow: 'none' | 'skeleton';
 }
 
-/** How an opened exercise ended. 'open' = still running (or the app was closed mid-way). */
-export type Outcome = Rating | 'skipped' | 'abandoned' | 'open';
+/**
+ * practising -> submitted (recording handed in, or given up) -> rated
+ *            -> skipped | abandoned
+ */
+export type AttemptState = 'practising' | 'submitted' | 'rated' | 'skipped' | 'abandoned';
 
-/** One opened exercise, for the history ("Verlauf"). */
-export interface HistoryEntry {
+/** One opened exercise, from start to rating: the single record behind history, statistics and repetition. */
+export interface Attempt {
   id: string;
   modelId: string;
-  info?: PieceInfo;
-  startedAt: string;
+  info: PieceInfo;
+  startedAt: string; // ISO date
+  /** end of the practising phase; statistics and repetition count from here */
   endedAt?: string;
-  outcome: Outcome;
-  hintsUsed: number;
-  /** plays of the task recording (counted in exam mode) */
-  plays?: number;
-  /** minimum time in minutes: until startedAt + timerMin the entry hides piece and solution */
-  timerMin?: number;
-  exam?: boolean;
-  srs?: boolean;
+  state: AttemptState;
+  rating?: Rating;
+  /** ended without a submission, straight to the solution; the rating is always "no" */
+  gaveUp?: boolean;
+  /** submitted without a recording because there was no microphone */
+  withoutRecording?: boolean;
+  /** hints opened, in that order; null = only the number is known */
+  hints: HintId[] | null;
+  hintCount: number;
+  /** help used, in points of 100 (see HINT_POINTS); what statistics and repetition look at */
+  help: number;
+  playCount: number;
+  /** recordings started, including discarded ones */
+  takeCount: number;
+  /** stored recordings of this attempt (the submitted one) */
+  recordingIds: string[];
+  conditions: Conditions;
+  kind: SessionKind;
+  updatedAt: string;
 }
 
-export interface Progress {
+/** A recording. It does not know its attempt: attempts point to their recordings. */
+export interface Recording {
   id: string;
-  attempts: Attempt[];
-  info?: PieceInfo;
+  /** piece it was recorded for; for recordings of an attempt the attempt decides */
+  modelId: string;
+  at: string;
+  mime: string;
+  duration: number;
+  blob: Blob;
+}
+
+/** The running session, kept on the device so that it can be continued. */
+export interface PracticeSession {
+  kind: SessionKind;
+  conditions: Conditions;
+  tempo: Tempo | 'any';
+  ids: string[];
+  /** index of the current exercise */
+  pos: number;
+  /** attempts finished in this session, in order */
+  done: string[];
+  /** running or submitted attempt at `pos` */
+  current: string | null;
 }

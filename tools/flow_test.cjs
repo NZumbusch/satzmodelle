@@ -1,0 +1,337 @@
+// End-to-end test of the practice flow in a real browser, with the SYNTHETIC demo library and a simulated microphone.
+// Usage: (cd app && npx vite build)
+//        python3 -I tools/make_demo_library.py /tmp/demo --zip /tmp/demo.zip
+//        node tools/flow_test.cjs app/dist /tmp/demo.zip [part of a test name]   (needs Playwright)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+
+const [dir, zip, only] = [path.resolve(process.argv[2]), path.resolve(process.argv[3]), process.argv[4]];
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const server = http.createServer((q, r) => {
+  const f = path.join(dir, q.url === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0]));
+  if (!f.startsWith(dir) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] ?? 'application/octet-stream' });
+  r.end(fs.readFileSync(f));
+});
+
+// count open microphones; "document.hidden" can be switched
+const INIT = () => {
+  window.__mics = 0; window.__asked = 0;
+  const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (c) => {
+    window.__asked++;
+    if (window.__noMic) throw new DOMException('', 'NotAllowedError');
+    const s = await get(c);
+    window.__mics++;
+    for (const t of s.getTracks()) { const stop = t.stop.bind(t); t.stop = () => { if (t.readyState === 'live') window.__mics--; stop(); }; }
+    return s;
+  };
+};
+const button = (p, name, exact = true) => p.getByRole('button', { name, exact });
+const attempts = (p) => p.evaluate(() => new Promise((res) => {
+  const o = indexedDB.open('satzmodelle');
+  o.onsuccess = () => { const q = o.result.transaction('attempts').objectStore('attempts').getAll(); q.onsuccess = () => { o.result.close(); res(q.result.sort((a, b) => a.startedAt.localeCompare(b.startedAt))); }; };
+}));
+const recordings = (p) => p.evaluate(() => new Promise((res) => {
+  const o = indexedDB.open('satzmodelle');
+  o.onsuccess = () => { const q = o.result.transaction('recordings').objectStore('recordings').getAll(); q.onsuccess = () => { o.result.close(); res(q.result.map((r) => ({ id: r.id, modelId: r.modelId, size: r.blob.size, duration: r.duration }))); }; };
+}));
+const settings = (p, change) => p.evaluate((c) => {
+  const k = 'satzmodelle.settings.v2', s = JSON.parse(localStorage.getItem(k) ?? '{}');
+  localStorage.setItem(k, JSON.stringify({ ...s, ...c }));
+}, change).then(() => p.reload());
+const ready = (p) => p.locator('.task .icon.big').waitFor();
+const loaded = (p) => p.locator('.task .icon.big:not([disabled])').waitFor();
+async function record(p, ms = 700) {
+  await p.locator('.takes .rec').click();
+  await p.locator('.takes .live').waitFor();
+  await p.waitForTimeout(ms);
+  await p.locator('.takes .live').click();
+  await p.locator('.takes li.on').waitFor();
+}
+const submit = async (p) => { await button(p, 'Abgeben').click(); await p.getByRole('heading', { name: 'Vergleichen' }).waitFor(); };
+const next = async (p) => { await p.locator('.nextbar .go').click(); };
+async function start(p, kind = 'Frei üben') {
+  await button(p, 'Üben').click();
+  await p.getByRole('radio', { name: new RegExp('^' + kind) }).click();
+  await p.locator('.go .btn.big').click();
+  await ready(p);
+}
+async function openPiece(p, title) {
+  await button(p, 'Bibliothek').click();
+  const gate = button(p, 'Trotzdem anzeigen');
+  await gate.or(p.getByRole('searchbox')).first().waitFor();
+  if (await gate.count()) await gate.click();
+  await p.locator('.item', { hasText: title }).first().click();
+}
+const practisePiece = async (p, title) => { await openPiece(p, title); await button(p, 'Dieses Modell üben').click(); await ready(p); };
+const dialog = (p) => p.locator('dialog[open]');
+const library = { filter: { order: 'library' } };
+
+const tests = {
+  async 'practise, submit one take, compare, rate, summary, history'(p) {
+    await settings(p, library);
+    await start(p);
+    assert.equal(await p.locator('.practice').getByText('Demo-Kadenzen').count(), 0, 'category is hidden');
+    assert.equal(await button(p, 'Abgeben').isDisabled(), true);
+    await record(p); await record(p); await record(p);
+    await button(p, 'Aufnahme 3 verwerfen').click();
+    await p.getByRole('radio', { name: /Aufnahme 1/ }).click();
+    await submit(p);
+    const [r] = await recordings(p);
+    assert.equal((await recordings(p)).length, 1);
+    assert.ok(r.size > 0);
+    let [a] = await attempts(p);
+    assert.deepEqual([a.state, a.takeCount, a.recordingIds, r.modelId], ['submitted', 3, [r.id], a.modelId]);
+    assert.equal(await p.locator('.nextbar .go').isDisabled(), true, 'next needs a rating');
+    await button(p, 'Geschafft').click(); await button(p, 'Teilweise').click();
+    await p.locator('.nextbar .go:not([disabled])').waitFor();
+    [a] = await attempts(p);
+    assert.deepEqual([a.state, a.rating], ['rated', 'partly']);
+    await next(p); await ready(p);
+    assert.equal(await p.locator('.takes li').count(), 0, 'no earlier recordings');
+    while (await p.locator('.task').count()) {
+      const title = await p.locator('.count').innerText();
+      await button(p, 'Überspringen').click();
+      await p.waitForFunction((x) => document.querySelector('.count')?.innerText !== x, title);
+    }
+    await p.getByText('0 geschafft, 1 teilweise, 0 noch nicht').waitFor();
+    await p.locator('.arow').first().click();
+    await p.getByRole('heading', { name: 'Vergleichen' }).waitFor();
+    await button(p, 'Zurück').click();
+    await p.getByText('Sitzung beendet').waitFor();
+    await button(p, 'Statistik').click(); await p.getByRole('tab', { name: 'Verlauf' }).click();
+    assert.equal(await p.locator('.arow').count(), (await attempts(p)).length);
+  },
+
+  async 'own recording plays at 100 %, whatever the default speed'(p) {
+    await settings(p, { defaultSpeed: 0.7, ...library });
+    await start(p); await loaded(p);
+    await p.locator('.task .badge', { hasText: '70 %' }).waitFor();
+    await record(p);
+    assert.equal(await p.locator('.takes .player .badge').count(), 0);
+    await submit(p);
+    await p.getByRole('tab', { name: 'Meine Aufnahme' }).waitFor();
+    assert.equal(await p.locator('.left .player .badge', { hasText: '%' }).count(), 0);
+  },
+
+  async 'nothing plays while recording, and recording stops playback'(p) {
+    await practisePiece(p, 'Kleine Kadenz'); await loaded(p);
+    await p.locator('.task .icon.big').click();
+    await p.locator('.task').getByRole('button', { name: 'Pause' }).waitFor();
+    await p.locator('.takes .rec').click(); await p.locator('.takes .live').waitFor();
+    await p.locator('.task').getByRole('button', { name: 'Abspielen' }).waitFor();
+    assert.equal(await p.locator('.task .icon.big').isDisabled(), true);
+    assert.equal(await p.locator('.keybtn').isDisabled(), true);
+    await p.locator('body').press('Space');
+    await p.waitForTimeout(150);
+    assert.equal(await p.locator('.task').getByRole('button', { name: 'Pause' }).count(), 0);
+    assert.equal(await button(p, 'Abgeben').isDisabled(), true, 'cannot submit while recording');
+  },
+
+  async 'double tap opens one microphone and releases it'(p) {
+    await start(p);
+    await p.locator('.takes .rec').evaluate((b) => { b.click(); b.click(); });
+    await p.locator('.takes .live').waitFor();
+    assert.equal(await p.evaluate(() => window.__asked), 1);
+    await p.waitForTimeout(400);
+    await p.locator('.takes .live').click(); await p.locator('.takes li.on').waitFor();
+    assert.equal(await p.evaluate(() => window.__mics), 0);
+  },
+
+  async 'going to the background stops and keeps the take'(p) {
+    await start(p);
+    await p.locator('.takes .rec').click(); await p.locator('.takes .live').waitFor();
+    await p.waitForTimeout(500);
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await p.locator('.takes li.on').waitFor();
+    assert.equal(await p.evaluate(() => window.__mics), 0);
+  },
+
+  async 'leaving with takes asks; the rest of the session can be continued'(p) {
+    await settings(p, library);
+    await start(p);
+    const first = (await attempts(p))[0].modelId;
+    await p.locator('.takes .rec').click(); await p.locator('.takes .live').waitFor();
+    await button(p, 'Statistik').click();
+    await dialog(p).getByRole('button', { name: 'Weiter üben' }).click();
+    assert.equal(await p.locator('.takes .live').count(), 1);
+    await button(p, 'Statistik').click();
+    await dialog(p).getByRole('button', { name: 'Verlassen' }).click();
+    await p.getByRole('tab', { name: 'Verlauf' }).waitFor();
+    await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => window.__mics), 0);
+    assert.deepEqual((await attempts(p)).map((a) => a.state), ['abandoned']);
+    assert.equal((await recordings(p)).length, 0);
+    await button(p, 'Üben').click();
+    await button(p, 'Fortsetzen').click(); await ready(p);
+    const list = await attempts(p);
+    assert.equal(list.length, 2);
+    assert.notEqual(list[1].modelId, first);
+    await p.reload(); // the app is closed in the middle of an exercise
+    await button(p, 'Fortsetzen').click(); await ready(p);
+    assert.deepEqual((await attempts(p)).map((a) => a.state), ['abandoned', 'abandoned', 'practising']);
+  },
+
+  async 'leaving while comparing: rate later from the history'(p) {
+    await start(p); await record(p); await submit(p);
+    await button(p, 'Statistik').click(); await p.getByRole('tab', { name: 'Verlauf' }).click();
+    await p.locator('.arow', { hasText: 'Nicht bewertet' }).click();
+    await p.getByText('Noch nicht bewertet.').waitFor();
+    await p.getByRole('tab', { name: 'Meine Aufnahme' }).waitFor();
+    await button(p, 'Geschafft').click();
+    await p.locator('dd.yes').waitFor();
+    assert.equal((await attempts(p))[0].rating, 'yes');
+    await button(p, 'Zurück').click();
+    await p.locator('.arow').waitFor(); // back in the history, not in the overview
+  },
+
+  async 'repeating a session with one exercise starts a new attempt with its conditions'(p) {
+    await settings(p, { filter: { order: 'library', warmups: false }, sessionSize: 1, exam: { plays: 1, timerMin: 5, timerAllow: 'none' } });
+    await start(p, 'Prüfung');
+    await button(p, 'Überspringen').click();
+    await button(p, 'Neuer Durchgang').click(); await ready(p);
+    const a = (await attempts(p)).at(-1);
+    assert.equal((await attempts(p)).length, 2);
+    assert.deepEqual([a.state, a.kind, a.conditions.timerMin, a.conditions.plays], ['practising', 'exam', 5, 1]);
+    await p.getByText(/Hilfen in 4:5\d/).waitFor();
+  },
+
+  async 'exam: limited plays, locked hints and giving up, tally of recordings'(p) {
+    await settings(p, { exam: { plays: 1, timerMin: 5, timerAllow: 'skeleton' }, filter: { order: 'library', warmups: false } });
+    await start(p, 'Prüfung'); await loaded(p);
+    assert.equal(await p.getByRole('button', { name: /^Aufgeben/ }).isDisabled(), true);
+    assert.equal(await button(p, 'Anfang zeigen').isDisabled(), true);
+    await button(p, 'Gerüst zeigen').click();
+    await p.locator('[data-hint=skeleton] .player').waitFor();
+    await p.locator('.task .icon.big').click(); await p.waitForTimeout(200); await p.locator('.task .icon.big').click();
+    await p.getByText('Keine Durchgänge mehr').waitFor();
+    assert.equal(await p.locator('.task .icon.big').isDisabled(), true);
+    await record(p, 400); await button(p, 'Aufnahme 1 verwerfen').click(); await record(p, 400);
+    assert.equal(await p.locator('.tally i').count(), 2, 'discarded recordings stay counted');
+    await submit(p);
+    const [a] = await attempts(p);
+    assert.deepEqual([a.playCount, a.takeCount, a.hints, a.help], [1, 2, ['skeleton'], 15]);
+  },
+
+  async 'exam conditions do not apply when practising from the library'(p) {
+    await settings(p, { start: 'exam', exam: { plays: 1, timerMin: 20, timerAllow: 'none' } });
+    await practisePiece(p, 'Kleine Kadenz');
+    assert.equal(await button(p, 'Anfang zeigen').isDisabled(), false);
+    const [a] = await attempts(p);
+    assert.deepEqual([a.kind, a.conditions.plays, a.conditions.timerMin], ['free', 0, 0]);
+  },
+
+  async 'hints in any order, fixed places; the solution does not depend on the settings'(p) {
+    await settings(p, { hints: { order: ['start', 'degrees', 'skeleton'], enabled: { start: false, degrees: true, skeleton: true } } });
+    await practisePiece(p, 'Kleine Kadenz');
+    const order = () => p.locator('[data-hint]').evaluateAll((x) => x.map((e) => e.dataset.hint));
+    assert.deepEqual(await order(), ['degrees', 'skeleton']);
+    await button(p, 'Gerüst zeigen').click();
+    await p.locator('[data-hint=skeleton] .player').waitFor();
+    assert.deepEqual(await order(), ['degrees', 'skeleton']);
+    assert.equal(await p.getByText('Partitur').count(), 0);
+    await button(p, 'Aufgeben').click();
+    await dialog(p).getByRole('button', { name: 'Aufgeben' }).click();
+    await p.getByRole('heading', { name: 'Partitur' }).waitFor();
+    await p.locator('dd', { hasText: 'Kleine Kadenz' }).waitFor();
+    const [a] = await attempts(p);
+    assert.deepEqual([a.rating, a.gaveUp], ['no', true]);
+    assert.equal(await button(p, 'Geschafft').count(), 0, 'rating is fixed');
+  },
+
+  async 'all hints and "geschafft" is not secure'(p) {
+    for (let i = 0; i < 2; i++) {
+      await practisePiece(p, 'Kleine Kadenz');
+      for (const h of ['Anfang', 'Stufen', 'Gerüst']) await button(p, `${h} zeigen`).click();
+      await record(p, 300); await submit(p); await button(p, 'Geschafft').click(); await p.locator('.nextbar .go:not([disabled])').click();
+    }
+    await button(p, 'Statistik').click();
+    const tile = p.locator('.tile', { hasText: 'sicher' });
+    assert.match(await tile.innerText(), /^0/);
+  },
+
+  async 'space plays the exercise, not the skeleton'(p) {
+    await practisePiece(p, 'Kleine Kadenz'); await loaded(p);
+    await button(p, 'Gerüst zeigen').click();
+    await p.locator('[data-hint=skeleton] .icon.big:not([disabled])').waitFor();
+    await p.locator('body').press('Space');
+    await p.locator('.task').getByRole('button', { name: 'Pause' }).waitFor();
+    assert.equal(await p.locator('[data-hint=skeleton]').getByRole('button', { name: 'Pause' }).count(), 0);
+  },
+
+  async 'transposing: pictures of notes say which key they are in'(p) {
+    await practisePiece(p, 'Kleine Kadenz'); await loaded(p);
+    await button(p, 'Anfang zeigen').click();
+    assert.equal(await p.getByText(/^Noten in .*, du hörst/).count(), 0);
+    await p.locator('.task').getByRole('button', { name: 'Wiedergabe-Optionen' }).click();
+    await p.locator('.task').getByRole('button', { name: 'Höher' }).click();
+    await p.getByText(/^Noten in .*, du hörst/).first().waitFor();
+  },
+
+  async 'without a microphone the exercise can still be submitted'(p) {
+    await start(p);
+    assert.equal(await button(p, 'Ohne Aufnahme abgeben').count(), 0);
+    await p.evaluate(() => { window.__noMic = true; });
+    await p.locator('.takes .rec').click();
+    await button(p, 'Ohne Aufnahme abgeben').click();
+    await dialog(p).getByRole('button', { name: 'Ohne Aufnahme abgeben' }).click();
+    await p.getByText('Ohne Aufnahme abgegeben.').waitFor();
+    assert.equal((await attempts(p))[0].withoutRecording, true);
+  },
+
+  async 'backup, reset, restore'(p) {
+    await start(p); await record(p); await submit(p); await button(p, 'Geschafft').click(); await next(p); await ready(p);
+    await button(p, 'Einstellungen').click();
+    const before = (await attempts(p)).filter((a) => a.state === 'rated');
+    const [d] = await Promise.all([p.waitForEvent('download'), button(p, 'Sicherung als Datei speichern').click()]);
+    const file = path.join(require('os').tmpdir(), `flow-${process.pid}-${Date.now()}.zip`);
+    await d.saveAs(file);
+    await button(p, 'OK').click();
+    await button(p, 'Alle Daten löschen').click(); await dialog(p).getByRole('button', { name: 'Alle Daten löschen' }).click();
+    await p.waitForTimeout(300);
+    assert.equal((await attempts(p)).length + (await recordings(p)).length, 0);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Aus Datei wiederherstellen').click()]);
+    await fc.setFiles(file);
+    await button(p, 'OK').click();
+    fs.rmSync(file);
+    assert.deepEqual((await attempts(p)).filter((a) => a.state === 'rated'), before);
+    assert.equal((await recordings(p)).length, 1);
+  },
+};
+
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://localhost:${server.address().port}/`;
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  let failed = 0;
+  const run = async ([name, f]) => {
+    const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'], acceptDownloads: true });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('dialog', (d) => { errors.push(`native dialog: ${d.message()}`); d.accept(); });
+    try {
+      await p.addInitScript(INIT);
+      await p.goto(url);
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Bibliothek importieren').click()]);
+      await fc.setFiles(zip);
+      await button(p, 'OK').click();
+      await f(p);
+      assert.deepEqual(errors, []);
+      console.log(`ok    ${name}`);
+    } catch (e) {
+      failed++;
+      console.log(`FAIL  ${name}\n      ${String(e.message).split('\n').slice(0, 12).join('\n      ')}${errors.length ? `\n      page: ${errors}` : ''}`);
+      if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `fail-${failed}.png`) }).catch(() => {});
+    }
+    await ctx.close();
+  };
+  const queue = Object.entries(tests).filter(([n]) => !only || n.includes(only));
+  await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await run(queue.shift()); }));
+  await b.close();
+  server.close();
+  console.log(failed ? `${failed} failed` : 'all passed');
+  process.exit(failed ? 1 : 0);
+})();

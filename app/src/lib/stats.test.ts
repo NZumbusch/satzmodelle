@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { attemptValue, computeStats, confidence, level, weakest } from './stats';
+import { computeStats, weakest } from './stats';
+import { attemptValue, confidence, level } from './mastery';
+import { attempt } from './testing';
 import { parseManifest } from './library';
-import type { Attempt, Category, Progress } from './types';
+import type { Attempt, Category } from './types';
 
 const model = (id: string, category: string) => parseManifest({
   schema: 1, id, category, kind: 'model', title: `T ${id}`, status: 'complete', trainable: true, difficulty: null,
   audio: [{ file: 'a.mp3', role: 'task' }], notation: [],
 }, '');
-const att = (at: string, rating: Attempt['rating'], hintsUsed = 0): Attempt => ({ at, rating, hintsUsed });
+const att = (at: string, rating: NonNullable<Attempt['rating']>, hints = 0) =>
+  ({ ...attempt(`${at}${rating}`, new Date(at).toISOString()), endedAt: new Date(at).toISOString(), rating, hintCount: hints, help: hints * 6 });
 
 describe('confidence', () => {
   it('weights recent attempts and charges for hints', () => {
-    expect(attemptValue(att('x', 'yes'))).toBe(1);
-    expect(attemptValue(att('x', 'yes', 5))).toBeCloseTo(0.7);
-    expect(attemptValue(att('x', 'no', 3))).toBe(0);
+    expect(attemptValue(att('2026-01-01', 'yes'))).toBe(1);
+    expect(attemptValue(att('2026-01-01', 'yes', 5))).toBeCloseTo(0.7);
+    expect(attemptValue(att('2026-01-01', 'no', 3))).toBe(0);
     expect(confidence([])).toBeNull();
     // newest "no" after old "yes" -> low
     const c = confidence([att('2026-01-01', 'yes'), att('2026-01-02', 'yes'), att('2026-01-03', 'no')])!;
@@ -28,10 +31,10 @@ describe('computeStats', () => {
   const models = [model('A', '01.1'), model('B', '01.1'), model('C', '02.1'), model('D', '02.1')];
   const cats = new Map<string, Category>([['01.1', { id: '01.1', title: 'Eins', difficulty_default: 1 }], ['02.1', { id: '02.1', title: 'Zwei', difficulty_default: 3 }]]);
   const now = new Date(2026, 10, 26, 12);  // Thu 26 Nov 2026
-  const progress = new Map<string, Progress>([
-    ['A', { id: 'A', attempts: [att(new Date(2026, 10, 24, 10).toISOString(), 'yes'), att(new Date(2026, 10, 25, 10).toISOString(), 'yes', 1)] }],
-    ['C', { id: 'C', attempts: [att(new Date(2026, 10, 26, 9).toISOString(), 'no', 4)] }],
-    ['X', { id: 'X', attempts: [att(new Date(2026, 10, 26, 9).toISOString(), 'yes')] }], // not in the library: ignored here
+  const progress = new Map<string, Attempt[]>([
+    ['A', [att(new Date(2026, 10, 24, 10).toISOString(), 'yes'), att(new Date(2026, 10, 25, 10).toISOString(), 'yes', 1)]],
+    ['C', [att(new Date(2026, 10, 26, 9).toISOString(), 'no', 4)]],
+    ['X', [att(new Date(2026, 10, 26, 9).toISOString(), 'yes')]], // not in the library: ignored here
   ]);
   const s = computeStats(models, cats, progress, now);
 

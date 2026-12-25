@@ -24,3 +24,9 @@ jobs:
       - name: App checks and tests
         working-directory: app
         run: npm ci && npm run check && npm test && npx vite build
+      - name: Practice flow in a browser (demo library, simulated microphone)
+        run: |
+          python3 -I tools/make_demo_library.py /tmp/demo-flow --zip /tmp/demo.zip
+          mkdir -p /tmp/pw && npm install --prefix /tmp/pw --no-save --no-package-lock playwright@1
+          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
+          NODE_PATH=/tmp/pw/node_modules node tools/flow_test.cjs app/dist /tmp/demo.zip

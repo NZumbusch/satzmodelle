@@ -1,12 +1,11 @@
 // Backup / restore actions for the settings screen.
-import { backupFileName, createBackup, restoreBackup, type BackupMeta } from './backup';
+import { BackupError, backupFileName, createBackup, restoreBackup, type BackupMeta } from './backup';
 import { saveFile } from './native';
-import { reloadLibrary, settings, saveSettings, t } from './state.svelte';
+import { applySettings, reloadLibrary, settings, t } from './state.svelte';
 import { forgetUrls } from './media';
 import { forgetScores } from './sources';
 import { deleteFile, downloadBlob, listFiles, uploadBlob, type DriveFile } from './drive';
 import { getAccessToken, scheduleSync } from './sync.svelte';
-import { isBackupZip } from './importer';
 
 export const busy = $state({ open: false, running: false, label: '', done: 0, total: 0, message: '', error: '' });
 const KEEP_DRIVE_BACKUPS = 3;
@@ -15,7 +14,7 @@ function start(label: string) {
   Object.assign(busy, { open: true, running: true, label, done: 0, total: 0, message: '', error: '' });
 }
 function fail(e: unknown) {
-  busy.error = e instanceof Error ? e.message : String(e);
+  busy.error = e instanceof BackupError ? t(`backup.${e.code}`) : e instanceof Error ? e.message : String(e);
 }
 
 async function make(): Promise<Blob> {
@@ -61,12 +60,8 @@ export async function driveBackups(): Promise<DriveFile[]> {
 
 async function apply(blob: Blob, mode: 'merge' | 'replace') {
   busy.label = t('backup.restoring');
-  const meta: BackupMeta = await restoreBackup(blob, mode, (p) => { busy.done = p.done; busy.total = p.total; });
-  const { drive: _d, speeds, ...rest } = meta.settings as Record<string, unknown> & { speeds?: Record<string, number> };
-  void _d;
-  Object.assign(settings, rest);
-  if (speeds) settings.speeds = { ...speeds, ...settings.speeds };
-  saveSettings();
+  const meta: BackupMeta = await restoreBackup(blob, mode, (p) => { busy.done = p.done; busy.total = p.total; }, settings.drive.resetAt || undefined);
+  applySettings(meta.settings);
   forgetUrls();
   forgetScores();
   await reloadLibrary();
@@ -88,7 +83,6 @@ export async function restoreFromFile(mode: 'merge' | 'replace', file?: File) {
   if (!file) return;
   start(t('backup.restoring'));
   try {
-    if (!(await isBackupZip(file))) throw new Error(t('backup.notBackup'));
     await apply(file, mode);
   } catch (e) { fail(e); } finally { busy.running = false; }
 }

@@ -1,0 +1,446 @@
+{
+ "version": 3,
+ "progress": [
+  {
+   "id": "D900100-01",
+   "info": {
+    "title": "Vorübung Kadenz",
+    "category": "90.1",
+    "categoryTitle": "Demo-Kadenzen"
+   },
+   "attempts": [
+    {
+     "at": "2026-12-25T16:09:04.781Z",
+     "rating": "yes",
+     "hintsUsed": 0
+    }
+   ]
+  },
+  {
+   "id": "D900101",
+   "info": {
+    "title": "Kleine Kadenz",
+    "composer": "Demo",
+    "category": "90.1",
+    "categoryTitle": "Demo-Kadenzen"
+   },
+   "attempts": [
+    {
+     "at": "2026-11-20T09:00:00.000Z",
+     "rating": "no",
+     "hintsUsed": 5
+    },
+    {
+     "at": "2026-11-22T09:00:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 3
+    },
+    {
+     "at": "2026-11-25T09:00:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 1
+    },
+    {
+     "at": "2026-12-25T16:09:07.115Z",
+     "rating": "partly",
+     "hintsUsed": 2
+    }
+   ]
+  },
+  {
+   "id": "D900201",
+   "info": {
+    "title": "Quintfall-Sequenz",
+    "composer": "Demo",
+    "category": "90.2",
+    "categoryTitle": "Demo-Sequenzen"
+   },
+   "attempts": [
+    {
+     "at": "2026-11-21T09:00:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 0
+    },
+    {
+     "at": "2026-11-23T09:00:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 0
+    },
+    {
+     "at": "2026-12-25T16:09:08.198Z",
+     "rating": "no",
+     "hintsUsed": 0
+    }
+   ]
+  },
+  {
+   "id": "GONE1",
+   "attempts": [
+    {
+     "at": "2026-11-21T10:00:00.000Z",
+     "rating": "partly",
+     "hintsUsed": 2
+    }
+   ],
+   "info": {
+    "title": "Entferntes Stück",
+    "category": "90.1",
+    "categoryTitle": "Demo-Kadenzen"
+   }
+  },
+  {
+   "id": "Z1",
+   "info": {
+    "title": "Z1",
+    "category": "90.1"
+   },
+   "attempts": [
+    {
+     "at": "2026-10-02T08:01:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 0
+    },
+    {
+     "at": "2026-10-05T08:01:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 1
+    },
+    {
+     "at": "2026-10-08T08:01:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 2
+    },
+    {
+     "at": "2026-10-11T08:01:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 3
+    }
+   ]
+  },
+  {
+   "id": "Z2",
+   "info": {
+    "title": "Z2",
+    "category": "90.1"
+   },
+   "attempts": [
+    {
+     "at": "2026-10-03T08:02:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 5
+    },
+    {
+     "at": "2026-10-06T08:02:00.000Z",
+     "rating": "partly",
+     "hintsUsed": 1
+    },
+    {
+     "at": "2026-10-09T08:02:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 0
+    }
+   ]
+  },
+  {
+   "id": "Z3",
+   "info": {
+    "title": "Z3",
+    "category": "90.1"
+   },
+   "attempts": [
+    {
+     "at": "2026-10-04T08:03:00.000Z",
+     "rating": "no",
+     "hintsUsed": 0
+    },
+    {
+     "at": "2026-10-07T08:03:00.000Z",
+     "rating": "no",
+     "hintsUsed": 3
+    },
+    {
+     "at": "2026-10-10T08:03:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 2
+    },
+    {
+     "at": "2026-10-13T08:03:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 2
+    },
+    {
+     "at": "2026-10-16T08:03:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 4
+    },
+    {
+     "at": "2026-10-19T08:03:00.000Z",
+     "rating": "partly",
+     "hintsUsed": 0
+    }
+   ]
+  },
+  {
+   "id": "Z4",
+   "info": {
+    "title": "Z4",
+    "category": "90.1"
+   },
+   "attempts": [
+    {
+     "at": "2026-10-05T08:04:00.000Z",
+     "rating": "partly",
+     "hintsUsed": 2
+    },
+    {
+     "at": "2026-10-08T08:04:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 1
+    }
+   ]
+  },
+  {
+   "id": "Z5",
+   "info": {
+    "title": "Z5",
+    "category": "90.1"
+   },
+   "attempts": [
+    {
+     "at": "2026-10-06T08:05:00.000Z",
+     "rating": "yes",
+     "hintsUsed": 3
+    }
+   ]
+  }
+ ],
+ "history": [
+  {
+   "id": "my36qxmd-93rwn",
+   "modelId": "D900100-01",
+   "info": {
+    "title": "Vorübung Kadenz",
+    "category": "90.1",
+    "categoryTitle": "Demo-Kadenzen"
+   },
+   "startedAt": "2026-12-25T16:09:02.389Z",
+   "outcome": "yes",
+   "hintsUsed": 0,
+   "plays": 0,
+   "endedAt": "2026-12-25T16:09:04.792Z"
+  },
+  {
+   "id": "my36qzjb-vdm55",
+   "modelId": "D900101",
+   "info": {
+    "title": "Kleine Kadenz",
+    "composer": "Demo",
+    "category": "90.1",
+    "categoryTitle": "Demo-Kadenzen"
+   },
+   "startedAt": "2026-12-25T16:09:04.871Z",
+   "outcome": "partly",
+   "hintsUsed": 2,
+   "plays": 0,
+   "endedAt": "2026-12-25T16:09:07.125Z"
+  },
+  {
+   "id": "my36r1ck-xp05h",
+   "modelId": "D900102",
+   "info": {
+    "title": "Kadenz mit Varianten",
+    "composer": "Demo",
+    "category": "90.1",
+    "categoryTitle": "Demo-Kadenzen"
+   },
+   "startedAt": "2026-12-25T16:09:07.220Z",
+   "outcome": "skipped",
+   "hintsUsed": 0,
+   "plays": 0,
+   "endedAt": "2026-12-25T16:09:08.081Z"
+  },
+  {
+   "id": "my36r222-9szyc",
+   "modelId": "D900201",
+   "info": {
+    "title": "Quintfall-Sequenz",
+    "composer": "Demo",
+    "category": "90.2",
+    "categoryTitle": "Demo-Sequenzen"
+   },
+   "startedAt": "2026-12-25T16:09:08.138Z",
+   "outcome": "no",
+   "hintsUsed": 0,
+   "plays": 0,
+   "endedAt": "2026-12-25T16:09:08.208Z"
+  },
+  {
+   "id": "my36r266-c3e2x",
+   "modelId": "D900202",
+   "info": {
+    "title": "Nur Original",
+    "composer": "Demo",
+    "category": "90.2",
+    "categoryTitle": "Demo-Sequenzen"
+   },
+   "startedAt": "2026-12-25T16:09:08.286Z",
+   "outcome": "abandoned",
+   "hintsUsed": 0,
+   "plays": 0,
+   "endedAt": "2026-12-25T16:09:08.360Z"
+  },
+  {
+   "id": "stale1",
+   "modelId": "D900202",
+   "info": {
+    "title": "Nur Original",
+    "category": "90.2"
+   },
+   "startedAt": "2026-12-10T10:00:00.000Z",
+   "outcome": "open",
+   "hintsUsed": 0,
+   "plays": 1,
+   "exam": true,
+   "timerMin": 5
+  }
+ ],
+ "recordings": [
+  {
+   "id": "D900100-01-1798214944159",
+   "modelId": "D900100-01",
+   "at": "2026-12-25T16:09:04.159Z",
+   "mime": "audio/webm;codecs=opus",
+   "duration": 1.528
+  },
+  {
+   "id": "D900101-old",
+   "modelId": "D900101",
+   "at": "2026-11-22T09:01:00.000Z",
+   "mime": "audio/webm",
+   "duration": 3
+  },
+  {
+   "id": "D900102-1798214947227",
+   "modelId": "D900102",
+   "at": "2026-12-25T16:09:07.227Z",
+   "mime": "audio/webm;codecs=opus",
+   "duration": 1.649
+  }
+ ],
+ "overrides": [
+  {
+   "id": "D900101",
+   "markers": {
+    "a:audio/task.wav": [
+     {
+      "t": 1.44,
+      "label": "1"
+     }
+    ]
+   },
+   "updatedAt": "2026-12-25T16:09:09.013Z"
+  }
+ ],
+ "settings": {
+  "lang": "de",
+  "theme": "system",
+  "blind": true,
+  "confirmReveal": true,
+  "ladder": {
+   "order": [
+    "degrees",
+    "start",
+    "skeleton",
+    "solution",
+    "reveal"
+   ],
+   "enabled": {
+    "start": true,
+    "degrees": true,
+    "skeleton": true,
+    "solution": true,
+    "reveal": true
+   }
+  },
+  "defaultSpeed": 0.8,
+  "rememberSpeed": true,
+  "audioSource": "recordings",
+  "synthVoice": "piano",
+  "filter": {
+   "categories": [],
+   "diffMin": 1,
+   "diffMax": 5,
+   "tempo": "any",
+   "warmups": true,
+   "practice": "all",
+   "order": "library"
+  },
+  "speeds": {},
+  "updates": {
+   "auto": true,
+   "dismissed": 0
+  },
+  "practice": {
+   "timerMin": 0,
+   "timerAllow": "none",
+   "exam": false,
+   "examPlays": 3
+  }
+ },
+ "expected": {
+  "D900100-01": {
+   "confidence": 1,
+   "due": "2026-12-26T16:09:04.781Z",
+   "intervalDays": 1,
+   "ease": 2.6
+  },
+  "D900101": {
+   "confidence": 0.5684403669724769,
+   "due": "2026-12-29T06:33:07.115Z",
+   "intervalDays": 3.5999999999999996,
+   "ease": 1.6800000000000002
+  },
+  "D900201": {
+   "confidence": 0.4897959183673469,
+   "due": "2026-12-26T16:09:08.198Z",
+   "intervalDays": 1,
+   "ease": 2.16
+  },
+  "GONE1": {
+   "confidence": 0.38,
+   "due": "2026-11-22T10:00:00.000Z",
+   "intervalDays": 1,
+   "ease": 2.36
+  },
+  "Z1": {
+   "confidence": 0.8744954128440366,
+   "due": "2026-10-19T03:13:00.000Z",
+   "intervalDays": 7.800000000000001,
+   "ease": 2.46
+  },
+  "Z2": {
+   "confidence": 0.7734693877551021,
+   "due": "2026-10-12T08:02:00.000Z",
+   "intervalDays": 3,
+   "ease": 2.32
+  },
+  "Z3": {
+   "confidence": 0.6348051948051947,
+   "due": "2026-10-23T16:20:05.280Z",
+   "intervalDays": 4.345199999999999,
+   "ease": 1.3
+  },
+  "Z4": {
+   "confidence": 0.7299999999999999,
+   "due": "2026-10-09T08:04:00.000Z",
+   "intervalDays": 1,
+   "ease": 2.36
+  },
+  "Z5": {
+   "confidence": 0.8200000000000001,
+   "due": "2026-10-07T08:05:00.000Z",
+   "intervalDays": 1,
+   "ease": 2.36
+  }
+ }
+}

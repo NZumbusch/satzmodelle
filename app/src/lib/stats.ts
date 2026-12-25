@@ -1,34 +1,8 @@
-// Practice statistics, computed from the progress records. Pure functions, unit-tested.
+// Practice statistics, computed from the attempts. Pure functions, unit-tested.
+import { ratedOnly } from './attempt';
 import { effectiveDifficulty, isPracticable } from './library';
-import type { Attempt, Category, Progress, StoredModel } from './types';
-
-export type Level = 'secure' | 'shaky' | 'insecure' | 'new';
-
-const RATING_VALUE = { yes: 1, partly: 0.5, no: 0 } as const;
-/** a hint costs a little: a "got it" after the full solution is not the same as without help */
-const HINT_COST = 0.06;
-/** the last attempts count most */
-const RECENCY = [1, 0.6, 0.36, 0.22, 0.13];
-
-export function attemptValue(a: Attempt): number {
-  return Math.max(0, Math.min(1, RATING_VALUE[a.rating] - HINT_COST * (a.hintsUsed || 0)));
-}
-
-/** 0..1, or null without attempts: weighted mean of the last five attempts, newest first. */
-export function confidence(attempts: Attempt[]): number | null {
-  if (!attempts.length) return null;
-  const recent = [...attempts].sort((x, y) => y.at.localeCompare(x.at)).slice(0, RECENCY.length);
-  let sum = 0, w = 0;
-  recent.forEach((a, i) => { sum += attemptValue(a) * RECENCY[i]; w += RECENCY[i]; });
-  return sum / w;
-}
-
-export function level(c: number | null): Level {
-  if (c === null) return 'new';
-  if (c >= 0.75) return 'secure';
-  if (c >= 0.4) return 'shaky';
-  return 'insecure';
-}
+import { confidence, level, type Level } from './mastery';
+import type { Attempt, Category, StoredModel } from './types';
 
 export interface PieceStat {
   id: string;
@@ -90,27 +64,28 @@ function mondayOf(d: Date) {
 }
 
 export function computeStats(
-  models: StoredModel[], cats: Map<string, Category>, progress: Map<string, Progress>, now = new Date(), weeks = 12,
+  models: StoredModel[], cats: Map<string, Category>, attempts: Map<string, Attempt[]>, now = new Date(), weeks = 12,
 ): Stats {
   const practicable = models.filter(isPracticable);
+  const ratedOf = new Map(practicable.map((m) => [m.id, ratedOnly(attempts.get(m.id))]));
   const perPiece: PieceStat[] = practicable.map((m) => {
-    const attempts = progress.get(m.id)?.attempts ?? [];
-    const c = confidence(attempts);
+    const rated = ratedOf.get(m.id)!;
+    const c = confidence(rated);
     return {
       id: m.id, title: m.title, composer: m.composer, category: m.category,
       difficulty: effectiveDifficulty(m, cats),
-      attempts: attempts.length, confidence: c, level: level(c),
-      avgHints: mean(attempts.map((a) => a.hintsUsed || 0)),
-      lastAt: attempts.map((a) => a.at).sort().at(-1),
+      attempts: rated.length, confidence: c, level: level(c),
+      avgHints: mean(rated.map((a) => a.hintCount)),
+      lastAt: rated.map((a) => a.endedAt).sort().at(-1),
     };
   });
-  const all = practicable.flatMap((m) => progress.get(m.id)?.attempts ?? []);
+  const all = practicable.flatMap((m) => ratedOf.get(m.id)!);
   const ratings = { yes: 0, partly: 0, no: 0 };
   for (const a of all) ratings[a.rating]++;
   const levels = emptyLevels();
   for (const p of perPiece) levels[p.level]++;
-  const maxHints = Math.max(0, ...all.map((a) => a.hintsUsed || 0));
-  const hintHistogram = Array.from({ length: maxHints + 1 }, (_, h) => all.filter((a) => (a.hintsUsed || 0) === h).length);
+  const maxHints = Math.max(0, ...all.map((a) => a.hintCount));
+  const hintHistogram = Array.from({ length: maxHints + 1 }, (_, h) => all.filter((a) => a.hintCount === h).length);
 
   // weeks
   const thisMonday = mondayOf(now);
@@ -120,13 +95,13 @@ export function computeStats(
     return { start: dayKey(d), yes: 0, partly: 0, no: 0 };
   });
   for (const a of all) {
-    const k = dayKey(mondayOf(new Date(a.at)));
+    const k = dayKey(mondayOf(new Date(a.endedAt)));
     const w = weekList.find((x) => x.start === k);
     if (w) w[a.rating]++;
   }
 
   // days
-  const days = new Set(all.map((a) => dayKey(new Date(a.at))));
+  const days = new Set(all.map((a) => dayKey(new Date(a.endedAt))));
   let streak = 0;
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1); // today not practised yet: streak can still continue
@@ -136,7 +111,7 @@ export function computeStats(
   const byCat = new Map<string, PieceStat[]>();
   for (const p of perPiece) byCat.set(p.category, [...(byCat.get(p.category) ?? []), p]);
   const categories: CategoryStat[] = [...byCat.entries()].map(([id, ps]) => {
-    const att = ps.flatMap((p) => progress.get(p.id)?.attempts ?? []);
+    const att = ps.flatMap((p) => ratedOf.get(p.id)!);
     const lv = emptyLevels();
     for (const p of ps) lv[p.level]++;
     return {
@@ -144,7 +119,7 @@ export function computeStats(
       practised: ps.filter((p) => p.attempts > 0).length, attempts: att.length,
       successRate: att.length ? att.filter((a) => a.rating === 'yes').length / att.length : null,
       confidence: mean(ps.filter((p) => p.confidence !== null).map((p) => p.confidence!)),
-      avgHints: mean(att.map((a) => a.hintsUsed || 0)),
+      avgHints: mean(att.map((a) => a.hintCount)),
       levels: lv,
     };
   }).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
@@ -155,8 +130,8 @@ export function computeStats(
     attempts: all.length,
     ratings,
     successRate: all.length ? ratings.yes / all.length : null,
-    withoutHints: all.length ? all.filter((a) => !a.hintsUsed).length / all.length : null,
-    avgHints: mean(all.map((a) => a.hintsUsed || 0)),
+    withoutHints: all.length ? all.filter((a) => !a.hintCount).length / all.length : null,
+    avgHints: mean(all.map((a) => a.hintCount)),
     levels,
     hintHistogram,
     weeks: weekList,

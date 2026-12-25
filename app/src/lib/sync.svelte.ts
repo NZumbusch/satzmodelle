@@ -1,8 +1,10 @@
 // UI-facing Drive sync: token handling, triggers, status.
 import { DriveAuth, isNative } from './native';
-import { syncProgress, DriveError } from './drive';
-import { allHistory, allProgress, putHistory, putProgress } from './db';
-import { lib, settings, saveSettings, reloadLibrary, t } from './state.svelte';
+import { syncAttempts, DriveError, NewerFormat } from './drive';
+import { allAttempts, allRecordings } from './db';
+import { linkRecordings } from './legacy';
+import { mergeIn } from './attempts.svelte';
+import { settings, saveSettings, reloadLibrary, t } from './state.svelte';
 import { fullSync, type FullSyncProgress } from './fullsync';
 import { forgetUrls } from './media';
 import { forgetScores } from './sources';
@@ -44,6 +46,7 @@ async function getToken(interactive: boolean): Promise<string> {
 
 /** Turn a plugin/Drive error into something the user can act on. */
 async function explain(e: unknown): Promise<string> {
+  if (e instanceof NewerFormat) return t('sync.err.newer');
   const code = (e as { code?: string })?.code ?? '';
   const msg = e instanceof Error ? e.message : String(e);
   if (code === 'status_10' || code === 'cancelled' || /DEVELOPER_ERROR|access_denied|403/.test(msg)) {
@@ -88,28 +91,16 @@ export async function syncNow(interactive = false) {
     let tk = await getToken(interactive);
     let res;
     try {
-      res = await syncProgress(fetch, tk, await allProgress(), settings.drive.resetAt || undefined, await allHistory());
+      res = await syncAttempts(fetch, tk, await allAttempts(), settings.drive.resetAt || undefined);
     } catch (e) {
       if (e instanceof DriveError && e.status === 401) {
         token = null;
         tk = await getToken(interactive);
-        res = await syncProgress(fetch, tk, await allProgress(), settings.drive.resetAt || undefined, await allHistory());
+        res = await syncAttempts(fetch, tk, await allAttempts(), settings.drive.resetAt || undefined);
       } else throw e;
     }
-    for (const p of res.merged) {
-      const cur = lib.progress.get(p.id);
-      if (JSON.stringify(cur?.attempts) !== JSON.stringify(p.attempts) || (!cur?.info && p.info)) {
-        const next = { ...p, info: cur?.info ?? p.info };
-        await putProgress(next);
-        lib.progress.set(p.id, next);
-      }
-    }
-    lib.progress = new Map(lib.progress);
-    const local = new Map((await allHistory()).map((e) => [e.id, e]));
-    for (const e of res.history) {
-      const cur = local.get(e.id);
-      if (!cur || JSON.stringify(cur) !== JSON.stringify(e)) await putHistory(e);
-    }
+    await mergeIn(res.attempts, res.resetAt);
+    if (res.resetAt) settings.drive.resetAt = res.resetAt;
     syncUi.note = '';
     if (settings.drive.full) {
       if (settings.drive.wifiOnly && onCellular()) syncUi.note = 'wifi';
@@ -126,8 +117,9 @@ export async function syncNow(interactive = false) {
         }
       }
     }
+    // attempts from an old progress.json do not know their recordings yet
+    if (res.converted) await mergeIn(linkRecordings(await allAttempts(), await allRecordings()));
     settings.drive.lastSync = new Date().toISOString();
-    if (res.resetAt) settings.drive.resetAt = res.resetAt;
     saveSettings();
   } catch (e) {
     syncUi.error = await explain(e);
@@ -138,7 +130,7 @@ export async function syncNow(interactive = false) {
 }
 
 let timer: number | undefined;
-/** Debounced sync after a change (e.g. a rating). */
+/** Debounced sync after a change (e.g. a submission). */
 export function scheduleSync() {
   if (!settings.drive.enabled) return;
   clearTimeout(timer);

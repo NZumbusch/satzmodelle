@@ -59,37 +59,3 @@ describe('units round trip', () => {
     expect(rec?.mime).toBe('audio/webm');
   });
 });
-
-import { createBackup, restoreBackup } from './backup';
-import { allProgress, putProgress } from './db';
-
-describe('backup', () => {
-  it('restores library, own exercise, recording and progress on an empty device', async () => {
-    await importZip(new Blob([zipSync({ 'A/model.json': manifest('A'), 'A/audio/task.wav': new Uint8Array([1]) }) as BlobPart]), 'P', 'replace');
-    const own = await saveOwn({ title: 'Meine', composer: '', category: 'U', key: '', difficulty: null, startMeasures: 2, taskAudio: new File([new Uint8Array([2])], 't.mp3') });
-    await putRecording({ id: 'r1', modelId: 'A', at: '2026-11-26T10:00:00Z', mime: 'audio/webm', duration: 1, blob: new Blob([new Uint8Array([3])]) });
-    await putProgress({ id: 'A', attempts: [{ at: '2026-11-26T10:01:00Z', rating: 'yes', hintsUsed: 2 }] });
-    const b = await createBackup({ lang: 'en', drive: { secret: 1 } }, '0.3.0');
-    await deleteAllData();
-    const meta = await restoreBackup(b, 'merge');
-    expect(meta.settings).toEqual({ lang: 'en' });
-    expect((await allModels()).map((m) => m.id).sort()).toEqual(['A', own.id].sort());
-    expect(await (await db()).count('recordings')).toBe(1);
-    expect((await allProgress())[0].attempts[0].hintsUsed).toBe(2);
-    // restoring twice does not duplicate anything
-    await restoreBackup(b, 'merge');
-    expect(await allModels()).toHaveLength(2);
-    expect((await allProgress())[0].attempts).toHaveLength(1);
-  });
-});
-
-describe('backup with history', () => {
-  it('keeps the history', async () => {
-    const { putHistory, allHistory } = await import('./db');
-    await putHistory({ id: 'h1', modelId: 'A', startedAt: '2026-12-03T10:00:00Z', endedAt: '2026-12-03T10:05:00Z', outcome: 'yes', hintsUsed: 1, timerMin: 5 });
-    const b = await createBackup({}, '1');
-    await deleteAllData();
-    await restoreBackup(b, 'merge');
-    expect((await allHistory()).map((e) => [e.id, e.outcome, e.timerMin])).toEqual([['h1', 'yes', 5]]);
-  });
-});

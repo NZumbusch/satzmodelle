@@ -1,7 +1,9 @@
 // App-private storage. IndexedDB lives in the WebView's private data directory on Android
 // (not visible to the gallery, file managers or other apps; backups are disabled in the manifest).
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Category, HistoryEntry, ModelOverride, Progress, StoredModel } from './types';
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
+import { mergeAttempts, sameAttempt } from './attempt';
+import { checkConversion, convertAttempts, linkRecordings, type LegacyHistory, type LegacyProgress } from './legacy';
+import type { Attempt, Category, ModelOverride, PracticeSession, Recording, StoredModel } from './types';
 
 export interface Pack {
   id: string; // also the path prefix of its files
@@ -16,45 +18,69 @@ interface Schema extends DBSchema {
   files: { key: string; value: Blob };
   models: { key: string; value: StoredModel & { pack: string } };
   packs: { key: string; value: Pack };
-  progress: { key: string; value: Progress };
   overrides: { key: string; value: ModelOverride };
   userfiles: { key: string; value: Blob };
   recordings: { key: string; value: Recording; indexes: { model: string } };
-  history: { key: string; value: HistoryEntry };
+  attempts: { key: string; value: Attempt; indexes: { model: string } };
+  /** one entry, key 'current' */
+  session: { key: string; value: PracticeSession };
 }
 
-export interface Recording {
-  id: string;
-  modelId: string;
-  at: string;
-  mime: string;
-  duration: number;
-  blob: Blob;
-}
+export type { Recording };
 
 let dbp: Promise<IDBPDatabase<Schema>> | null = null;
 export const DB_NAME = 'satzmodelle';
 
+type Upgrade = IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>;
+
 export function db() {
-  dbp ??= openDB<Schema>(DB_NAME, 3, {
-    upgrade(d, oldVersion) {
-      if (oldVersion < 1) {
-        d.createObjectStore('files');
-        d.createObjectStore('models', { keyPath: 'id' });
-        d.createObjectStore('packs', { keyPath: 'id' });
-        d.createObjectStore('progress', { keyPath: 'id' });
-        d.createObjectStore('overrides', { keyPath: 'id' });
-        d.createObjectStore('userfiles');
-      }
-      if (oldVersion < 2) {
-        d.createObjectStore('recordings', { keyPath: 'id' }).createIndex('model', 'modelId');
-      }
-      if (oldVersion < 3) {
-        d.createObjectStore('history', { keyPath: 'id' });
-      }
-    },
-  });
+  dbp ??= open();
   return dbp;
+}
+
+async function open(): Promise<IDBPDatabase<Schema>> {
+  let failure: unknown;
+  try {
+    return await openDB<Schema>(DB_NAME, 4, {
+      async upgrade(d, _old, _new, tx) {
+        try {
+          const has = (name: string) => (d.objectStoreNames as unknown as DOMStringList).contains(name);
+          if (!has('files')) d.createObjectStore('files');
+          if (!has('models')) d.createObjectStore('models', { keyPath: 'id' });
+          if (!has('packs')) d.createObjectStore('packs', { keyPath: 'id' });
+          if (!has('overrides')) d.createObjectStore('overrides', { keyPath: 'id' });
+          if (!has('userfiles')) d.createObjectStore('userfiles');
+          if (!has('recordings')) d.createObjectStore('recordings', { keyPath: 'id' }).createIndex('model', 'modelId');
+          d.createObjectStore('attempts', { keyPath: 'id' }).createIndex('model', 'modelId');
+          d.createObjectStore('session');
+          if (has('progress')) await convert(d, tx as Upgrade, has('history'));
+        } catch (e) {
+          // all or nothing: the old database stays exactly as it was
+          failure = e;
+          try { tx.abort(); } catch { /* already aborted */ }
+          tx.done.catch(() => {});
+        }
+      },
+    });
+  } catch (e) {
+    dbp = null;
+    throw failure ?? e;
+  }
+}
+
+/** Databases before version 4 had "progress" and "history" instead of attempts (see legacy.ts). */
+async function convert(d: IDBPDatabase<Schema>, tx: Upgrade, hasHistory: boolean) {
+  const old = (name: string) => (tx as unknown as { objectStore(n: string): { getAll(): Promise<unknown[]> } }).objectStore(name);
+  const progress = (await old('progress').getAll()) as LegacyProgress[];
+  const history = hasHistory ? ((await old('history').getAll()) as LegacyHistory[]) : [];
+  const recordings = await tx.objectStore('recordings').getAll();
+  const attempts = linkRecordings(convertAttempts(progress, history), recordings);
+  checkConversion(progress, history, attempts);
+  for (const a of attempts) await tx.objectStore('attempts').put(a);
+  if ((await tx.objectStore('attempts').count()) !== attempts.length) throw new Error('conversion: not everything was stored');
+  const drop = (name: string) => (d as unknown as { deleteObjectStore(n: string): void }).deleteObjectStore(name);
+  drop('progress');
+  if (hasHistory) drop('history');
 }
 
 /** For tests. */
@@ -77,24 +103,52 @@ export async function allPacks() {
   return (await db()).getAll('packs');
 }
 
-export async function allProgress() {
-  return (await db()).getAll('progress');
-}
-
 export async function allOverrides() {
   return (await db()).getAll('overrides');
 }
 
-export async function allHistory(): Promise<HistoryEntry[]> {
-  return (await db()).getAll('history');
+export async function allAttempts(): Promise<Attempt[]> {
+  return (await db()).getAll('attempts');
 }
 
-export async function putHistory(e: HistoryEntry) {
-  await (await db()).put('history', e);
+export async function putAttempts(list: Attempt[]) {
+  const tx = (await db()).transaction('attempts', 'readwrite');
+  for (const a of list) tx.store.put(a);
+  await tx.done;
 }
 
-export async function putProgress(p: Progress) {
-  await (await db()).put('progress', p);
+/**
+ * Merge attempts from elsewhere (sync, backup) with the stored ones in one transaction: the newer state
+ * wins, attempts from before a reset are removed. Returns whether anything changed.
+ */
+export async function mergeStoredAttempts(incoming: Attempt[], resetAt?: string): Promise<boolean> {
+  const tx = (await db()).transaction('attempts', 'readwrite');
+  const before = new Map((await tx.store.getAll()).map((a) => [a.id, a]));
+  const after = mergeAttempts([...before.values()], incoming, resetAt);
+  const ids = new Set(after.map((a) => a.id));
+  let changed = false;
+  for (const id of before.keys()) if (!ids.has(id)) { tx.store.delete(id); changed = true; }
+  for (const a of after) if (!sameAttempt(a, before.get(a.id))) { tx.store.put(a); changed = true; }
+  await tx.done;
+  return changed;
+}
+
+/** The submission: attempt and recording are stored together or not at all. */
+export async function putSubmission(a: Attempt, r: Recording) {
+  const tx = (await db()).transaction(['attempts', 'recordings'], 'readwrite');
+  tx.objectStore('recordings').put(r);
+  tx.objectStore('attempts').put(a);
+  await tx.done;
+}
+
+export async function getSession(): Promise<PracticeSession | undefined> {
+  return (await db()).get('session', 'current');
+}
+
+export async function putSession(s: PracticeSession | null) {
+  const d = await db();
+  if (s) await d.put('session', s, 'current');
+  else await d.delete('session', 'current');
 }
 
 export async function putOverride(o: ModelOverride, keepDate = false) {
@@ -108,6 +162,14 @@ export async function putUserFile(path: string, blob: Blob) {
 export async function recordingsFor(modelId: string): Promise<Recording[]> {
   const list = await (await db()).getAllFromIndex('recordings', 'model', modelId);
   return list.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export async function allRecordings(): Promise<Recording[]> {
+  return (await db()).getAll('recordings');
+}
+
+export async function getRecording(id: string): Promise<Recording | undefined> {
+  return (await db()).get('recordings', id);
 }
 
 export async function putRecording(r: Recording) {
@@ -143,10 +205,10 @@ export async function gcPacks() {
   for (const p of await d.getAll('packs')) if (!used.has(p.id)) await deletePack(p.id);
 }
 
-/** Wipe everything: library, progress, overrides, user files. */
+/** Wipe everything: library, attempts, edits, user files, recordings. */
 export async function deleteAllData() {
   const d = await db();
-  const stores = ['files', 'models', 'packs', 'progress', 'overrides', 'userfiles', 'recordings', 'history'] as const;
+  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings'] as const;
   const tx = d.transaction([...stores], 'readwrite');
   await Promise.all(stores.map((s) => tx.objectStore(s).clear()));
   await tx.done;

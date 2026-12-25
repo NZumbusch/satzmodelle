@@ -33,7 +33,7 @@ carry no meaning. That is what makes "any folder set up in this way" work, inclu
   "kind": "model",              // model | warmup (Vorübung) | overview (not practised)
   "title": "Beispielstück, T. 1-8",
   "composer": "Beispiel",       // optional
-  "key": "C-Dur",               // key of the task audio (shown as hint 1)
+  "key": "C-Dur",               // key of the task audio (shown with the task)
   "status": "complete",         // complete | original-only | skeleton-only | notation-only | sources-only
   "trainable": true,            // has task or original audio
   "difficulty": null,           // 1-5, null = inherit difficulty_default of the category
@@ -75,16 +75,18 @@ for numbered clip series, `duration_s` (approximate).
 | `solution`      | full score / *Lösung*                                    |
 | `reference`     | other score or lead sheet for reference                  |
 
-## Default hint ladder
+## Hints and solution
 
-1. **Aufgabe** - task audio only (title, composer, model name hidden in blind mode)
-2. **Tonart** - `key`
-3. **Anfang** - `start` notation, or `task_sheet`
-4. **Stufen** - `degrees` / `degrees_keyed`
-5. **Gerüst** - `skeleton` audio
-6. **Lösung** - `solution` notation, then `original` / `sample` audio and title, composer, model name
+The key is shown with the task. Hints can be opened in any order; this is the recommended one:
 
-The ladder is configuration in the app, not part of the data.
+1. **Anfang** - `start`, `task_sheet`, or the first bars of the `task` score
+2. **Stufen** - `degrees`, `degrees_keyed`
+3. **Gerüst** - `skeleton` audio or score
+
+After submitting, everything else is shown: `solution`, `reference`, `original`, `sample`, title,
+composer and model.
+
+Order and selection of the hints are configuration in the app, not part of the data.
 
 ## Adding new material
 

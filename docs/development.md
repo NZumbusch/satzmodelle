@@ -28,6 +28,7 @@ Then *Bibliothek importieren* and pick `/tmp/demo.zip`.
 | `build_library.py` | raw archive (zip or folder) → library; rules below |
 | `test_build_library.py` | tests for the build rules on a synthetic archive |
 | `privacy_check.py` | fails if git tracks media, scores, archives, keys or a library folder |
+| `flow_test.cjs` | browser test of the whole practice flow with a simulated microphone (needs Playwright; runs in CI) |
 | `layout_screenshots.cjs` | screenshots of every screen at eight tablet sizes (demo library only) |
 
 ### Building a library from a raw archive

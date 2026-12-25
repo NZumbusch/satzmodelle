@@ -2,36 +2,37 @@
 
 An Android tablet app for ear training with **Satzmodelle** (voice-leading models such as Fauxbourdon,
 Quintfall or Parallelismus). You hear a short *Diminution*, try to play it back by ear, and only then
-ask for help: the opening notes, the scale degrees, the skeleton, finally the score and the original
-recording. The answer never shows up by accident.
+ask for help: the opening notes, the scale degrees, the skeleton. You record yourself, submit the
+recording, and then compare it with the score and the original. The answer never shows up by accident.
 
 The app ships **without any teaching material**. You import your own library (a folder or zip in a
 [simple format](docs/library-format.md)), or create exercises in the app from MusicXML exported from
 Dorico, MuseScore or Sibelius.
 
 <p>
-  <img src="docs/images/practice.png" alt="Practice screen with player, markers and hint ladder" width="49%">
-  <img src="docs/images/start.png" alt="Start screen: choose models, difficulty and tempo" width="49%">
+  <img src="docs/images/practice.png" alt="Practice screen with player, own recordings and hints" width="49%">
+  <img src="docs/images/compare.png" alt="After submitting: own recording and original in one player, with the score" width="49%">
 </p>
 
 *(Screenshots use the synthetic demo library.)*
 
 ## Features
 
-- **Start screen as a filter**: models, difficulty, tempo variant, only new or not yet secure, random order,
-  or **spaced repetition** (Anki-style): pieces come back when they are due, new ones are mixed in.
-- **Hint ladder**: opening → degrees → skeleton → score → original and piece. Order and steps are
-  configurable; blind mode hides even the model's name until the end. The key is shown with the task;
-  tap it to hear a cadence in that key.
-- **Test conditions** on the start screen: a minimum time before hints (or before all but the skeleton), and an exam mode
-  with a limited number of plays at fixed tempo, like a teacher playing in a test.
-- **History**: every opened exercise with start, end and outcome; timed exercises stay hidden until
-  their time is over, then link to the solution.
+- **Practise, submit, compare, rate**: record yourself, hand in the take you like, then hear it next to the
+  diminution and the original with the score in view, and rate it yourself.
+- **Three ways to start**: *today* (Anki-style spaced repetition with new pieces mixed in), *free practice*
+  (models, difficulty, tempo, only new or not yet secure) and *exam*. An interrupted session can be continued.
+- **Hints of your choice**: opening, degrees, skeleton. The more a hint gives away, the more it counts.
+  Blind mode hides even the model's name until you submit. The key is shown with the task; tap it to
+  hear a cadence in that key.
+- **Exam**: a limited number of plays at fixed tempo, like a teacher playing in a test, a minimum time
+  before hints, and a tally of every recording you start.
+- **History**: every opened exercise with its recording, hints and outcome; timed exercises you did not
+  submit stay hidden until their time is over.
 - **Player for practising by ear**: speed 50–150 % without changing pitch, transposition (exact for
   MusicXML, pitch-shifted for recordings), **markers** you place while listening to split a piece into
   sections, jump to them and repeat one section, optional count-in, background playback with
   lock-screen controls.
-- **Record your attempts** and listen back next to the original.
 - **Own exercises from MusicXML**: rendered as a score, synthesised (piano, harpsichord, organ), so any
   tempo and key works.
 - **Progress and statistics**: self-rating per exercise, history, "not yet secure" filter; a statistics

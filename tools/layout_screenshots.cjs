@@ -7,20 +7,25 @@ const { chromium } = require('playwright');
 const S = process.argv[2], OUT = process.argv[3];
 const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,820x1180,1366x1024,1024x1366').split(',');
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   for (const sz of sizes) {
     const [w, h] = sz.split('x').map(Number);
-    const ctx = await b.newContext({ viewport: { width: w, height: h } });
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, permissions: ['microphone'] });
     const p = await ctx.newPage();
-    p.on('dialog', d => d.accept());
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto('http://localhost:4173/');
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Bibliothek importieren' }).click()]);
     await fc.setFiles(S + '/demo.zip');
     await p.getByRole('button', { name: 'OK' }).click();
-    const shot = (n) => p.screenshot({ path: `${OUT}/${n}-${sz}.png`, fullPage: true });
+    const shot = async (n, fullPage = true) => {
+      await p.screenshot({ path: `${OUT}/${n}-${sz}.png`, fullPage });
+      const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (over > 0) errs.push(`${n}: ${over} px too wide`);
+    };
     await shot('1start');
-    // practice: model with everything, all hints revealed, one marker
+    await p.getByRole('radio', { name: /^Prüfung/ }).click();
+    await shot('1start-exam');
+    // practice: model with everything, two markers, two takes, all hints; then compare
     await p.getByRole('button', { name: 'Bibliothek' }).first().click();
     await p.getByRole('button', { name: 'Trotzdem anzeigen' }).click();
     await shot('3library');
@@ -34,14 +39,33 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.mouse.click(box.x + box.width * 0.4, box.y + 30);
     await p.mouse.click(box.x + box.width * 0.7, box.y + 30);
     await p.locator('.task').getByRole('button', { name: /Marker setzen/ }).click();
-    await shot('2practice-top');
-    for (let i = 0; i < 8; i++) {
-      const hint = p.locator('.slot.hint'); if (!(await hint.count())) break;
-      await hint.click(); const yes = p.getByRole('button', { name: 'Ja' }); if (await yes.count()) await yes.click();
-      await p.waitForTimeout(200);
+    await shot('2practice', false);
+    for (let i = 0; i < 2; i++) {
+      await p.locator('.takes .rec').click();
+      await p.locator('.takes .live').waitFor();
+      await p.waitForTimeout(400);
+      await p.locator('.takes .live').click();
+      await p.locator('.takes li.on').waitFor();
     }
-    await p.waitForTimeout(800);
-    await shot('2practice-all');
+    for (const h of ['Anfang', 'Stufen', 'Gerüst']) await p.getByRole('button', { name: `${h} zeigen` }).click();
+    await p.waitForTimeout(600);
+    await shot('2practice-hints');
+    await p.getByRole('button', { name: 'Abgeben' }).click();
+    await p.getByRole('tab', { name: 'Meine Aufnahme' }).waitFor();
+    await p.getByRole('button', { name: 'Teilweise' }).click();
+    await p.waitForTimeout(600);
+    await shot('3compare', false);
+    await p.locator('.nextbar .go').click();
+    await p.locator('.arow').waitFor();
+    await shot('3summary');
+    await p.locator('.arow').click();
+    await p.getByRole('tab', { name: 'Meine Aufnahme' }).waitFor();
+    await p.waitForTimeout(400);
+    await shot('3attempt');
+    await p.getByRole('button', { name: 'Statistik' }).click();
+    await shot('7stats');
+    await p.getByRole('tab', { name: 'Verlauf' }).click();
+    await shot('7history');
     await p.getByRole('button', { name: 'Bibliothek' }).first().click();
     await p.getByRole('button', { name: 'Eigene Übung erstellen' }).click();
     await shot('5editor');

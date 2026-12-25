@@ -1,6 +1,7 @@
 // Native integration (Android via Capacitor). Everything degrades to no-ops in a browser.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { App } from '@capacitor/app';
+import { answer } from './dialog.svelte';
 import { back } from './state.svelte';
 
 interface BackgroundPlugin {
@@ -79,7 +80,7 @@ export function isNative() {
 export async function initNative() {
   if (!native) return;
   App.addListener('backButton', () => {
-    if (!back()) App.minimizeApp();
+    if (!answer(false) && !back()) App.minimizeApp();
   });
   const { handleRemote } = await import('./playback');
   bg?.addListener('action', (e) => handleRemote(e.action));

@@ -1,6 +1,7 @@
 // Spaced repetition (in the spirit of SM-2, as used by Anki). The schedule is derived entirely from the
-// existing practice history (ratings + hints), so nothing new has to be stored, synced or backed up.
-import type { Attempt, Progress } from './types';
+// attempts (ratings + help used), so nothing new has to be stored, synced or backed up.
+import { ratedOnly, type RatedAttempt } from './attempt';
+import type { Attempt } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const START_EASE = 2.5;
@@ -16,20 +17,19 @@ export interface Schedule {
   lastAt: Date | null;
 }
 
-/** SM-2 quality 0..5 from our rating and the number of hints used. */
-export function quality(a: Attempt): number {
+/** SM-2 quality 0..5 from the rating and the help used (points, see HINT_POINTS). */
+export function quality(a: Pick<RatedAttempt, 'rating' | 'help'>): number {
   if (a.rating === 'no') return 1;
   if (a.rating === 'partly') return 3;
-  const h = a.hintsUsed || 0;
-  return h === 0 ? 5 : h <= 2 ? 4 : 3;
+  return a.help === 0 ? 5 : a.help <= 15 ? 4 : 3;
 }
 
-export function schedule(attempts: Attempt[]): Schedule {
-  const list = [...attempts].sort((x, y) => x.at.localeCompare(y.at));
+export function schedule(attempts: Attempt[] | undefined): Schedule {
+  const list = ratedOnly(attempts).sort((x, y) => x.endedAt.localeCompare(y.endedAt));
   let reps = 0, ease = START_EASE, interval = 0;
   let last: Date | null = null;
   for (const a of list) {
-    const at = new Date(a.at);
+    const at = new Date(a.endedAt);
     const elapsed = last ? (at.getTime() - last.getTime()) / DAY : Infinity;
     const q = quality(a);
     if (a.rating === 'no') {
@@ -72,8 +72,8 @@ export interface SrsPlan {
   practised: string[]; // practised, not due, longest ago first
 }
 
-export function plan(items: Item[], progress: Map<string, Progress>, now = new Date()): SrsPlan {
-  const withS = items.map((it) => ({ it, s: schedule(progress.get(it.id)?.attempts ?? []) }));
+export function plan(items: Item[], attempts: Map<string, Attempt[]>, now = new Date()): SrsPlan {
+  const withS = items.map((it) => ({ it, s: schedule(attempts.get(it.id)) }));
   const due = withS.filter((x) => isDue(x.s, now)).sort((a, b) => overdueRatio(b.s, now) - overdueRatio(a.s, now));
   const fresh = withS.filter((x) => !x.s.due).sort((a, b) => a.it.difficulty - b.it.difficulty || a.it.order - b.it.order);
   const practised = withS.filter((x) => x.s.due && !isDue(x.s, now))

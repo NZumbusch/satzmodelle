@@ -1,70 +1,63 @@
 <script lang="ts">
-  import { buildSession, effectiveDifficulty, isPracticable, matchesFilter } from '../lib/library';
-  import { lib, settings, saveSettings, t, go } from '../lib/state.svelte';
-  import { runImport } from '../lib/importUi.svelte';
+  // Three ways to start (today, own selection, exam) and the session that can be continued.
   import UpdateCard from './UpdateCard.svelte';
-  import { srsPlan } from '../lib/session';
+  import { effectiveDifficulty, isPracticable, matchesFilter } from '../lib/library';
+  import { attemptList } from '../lib/attempts.svelte';
+  import { runImport } from '../lib/importUi.svelte';
+  import { canResume, practice, startSession } from '../lib/practice.svelte';
+  import { pickSession, recentlyAbandoned, remaining, srsPlan } from '../lib/session';
   import { NEW_PER_SESSION, continueSession, todaysSession } from '../lib/srs';
-  import { allHistory } from '../lib/db';
-  import { avoidFirst, recentlyAbandoned } from '../lib/history';
+  import { lib, settings, saveSettings as save, t, go } from '../lib/state.svelte';
   import { showBanner } from '../lib/updates.svelte';
-  import type { Tempo } from '../lib/types';
+  import type { SessionKind, Tempo } from '../lib/types';
 
   const f = settings.filter;
+  const ex = settings.exam;
+  const KINDS: SessionKind[] = ['today', 'free', 'exam'];
+  const TEMPOS: (Tempo | 'any')[] = ['any', 'slow', 'normal', 'fast'];
 
   const practicable = $derived(lib.models.filter(isPracticable));
   const perCategory = $derived.by(() => {
     const m = new Map<string, number>();
-    for (const x of practicable) if (settings.filter.warmups || x.kind !== 'warmup') m.set(x.category, (m.get(x.category) ?? 0) + 1);
+    for (const x of practicable) if (f.warmups || x.kind !== 'warmup') m.set(x.category, (m.get(x.category) ?? 0) + 1);
     return m;
   });
   const cats = $derived(lib.categories.filter((c) => perCategory.has(c.id)));
-  const srs = $derived(settings.filter.order === 'srs');
-  const matching = $derived(lib.models.filter((m) =>
-    matchesFilter(m, srs ? { ...settings.filter, practice: 'all' } : settings.filter, lib.catMap, lib.progress.get(m.id))));
-  const srsP = $derived(srs ? srsPlan(lib.models, lib.catMap, lib.progress, settings.filter) : null);
-  const srsNew = $derived(srsP ? Math.min(srsP.fresh.length, NEW_PER_SESSION) : 0);
+  const today = $derived(settings.start === 'today');
 
+  const plan = $derived(srsPlan(lib.models, lib.catMap, lib.attempts, f));
+  const fresh = $derived(Math.min(plan.fresh.length, NEW_PER_SESSION));
+  const matching = $derived(lib.models.filter((m) => matchesFilter(m, f, lib.catMap, lib.attempts.get(m.id))));
+  const count = $derived(today
+    ? plan.due.length + plan.fresh.length + plan.practised.length
+    : settings.sessionSize ? Math.min(settings.sessionSize, matching.length) : matching.length);
+
+  const isOn = (id: string) => !f.categories.length || f.categories.includes(id);
   function toggleCat(id: string) {
     const all = cats.map((c) => c.id);
     const sel = new Set(all.filter(isOn));
     if (sel.has(id)) sel.delete(id);
     else sel.add(id);
     f.categories = sel.size === all.length ? [] : sel.size ? [...sel] : ['__none__'];
-    saveSettings();
+    save();
   }
-  const isOn = (id: string) => !f.categories.length || f.categories.includes(id);
-
   function setAll(on: boolean) {
     f.categories = on ? [] : ['__none__'];
-    saveSettings();
+    save();
   }
 
   async function start() {
-    // an exercise that was left unfinished (e.g. to change settings) must not simply come back first
-    const avoid = recentlyAbandoned(await allHistory());
-    if (srsP) {
+    const kind = settings.start;
+    let ids: string[];
+    if (today) {
       // today's reviews with a few new pieces; if nothing is due: continue with new / oldest
-      let ids = todaysSession(srsP);
-      if (!ids.length) ids = continueSession(srsP).ids;
-      if (ids.length) go({ name: 'practice', ids: avoidFirst(ids, avoid), srs: true });
-      return;
-    }
-    const ids = buildSession(matching, f.order);
-    if (ids.length) go({ name: 'practice', ids: avoidFirst(ids, avoid) });
+      ids = todaysSession(plan);
+      if (!ids.length) ids = continueSession(plan).ids;
+    } else ids = pickSession(matching, f.order, settings.sessionSize, recentlyAbandoned(attemptList()));
+    if (!ids.length) return;
+    await startSession({ kind, ids, tempo: f.tempo, ...(kind === 'exam' ? { conditions: $state.snapshot(ex) } : {}) });
+    go({ name: 'practice' });
   }
-
-  function upd() { saveSettings(); }
-
-  // test conditions belong to the session: chosen here, folded away when not needed
-  const pr = settings.practice;
-  let condOpen = $state(false);
-  const condSummary = $derived([
-    pr.exam ? t('set.exam.n', { n: pr.examPlays }) : '',
-    pr.timerMin ? `⏱ ${t('set.timer.min', { n: pr.timerMin })}` : '',
-  ].filter(Boolean).join(' · ') || t('set.cond.none'));
-
-  const tempos: (Tempo | 'any')[] = ['any', 'slow', 'normal', 'fast'];
 
   function diffRange(catId: string) {
     const ds = practicable.filter((m) => m.category === catId).map((m) => effectiveDifficulty(m, lib.catMap));
@@ -82,6 +75,27 @@
     <button class="btn primary" onclick={() => runImport('replace')}>{t('empty.import')}</button>
   </section>
 {:else if lib.loaded}
+  {#if canResume()}
+    {@const s = practice.session!}
+    {@const n = remaining(s)}
+    <section class="card resume">
+      <div>
+        <h2>{t('start.resume.title')}</h2>
+        <p class="muted">{t(`kind.${s.kind}`)} · {n === 1 ? t('start.resume.n1') : t('start.resume.n', { n })}</p>
+      </div>
+      <button class="btn primary" onclick={() => go({ name: 'practice' })}>{t('start.resume')}</button>
+    </section>
+  {/if}
+
+  <div class="kinds" role="radiogroup" aria-label={t('filter.title')}>
+    {#each KINDS as k}
+      <button class="card kind" role="radio" aria-checked={settings.start === k} class:on={settings.start === k} onclick={() => { settings.start = k; save(); }}>
+        <span class="kt">{t(`kind.${k}`)}</span>
+        <span class="muted small">{t(`start.${k}.desc`)}</span>
+      </button>
+    {/each}
+  </div>
+
   <div class="grid">
     <section class="card cats">
       <div class="head">
@@ -106,17 +120,17 @@
     </section>
 
     <section class="card opts">
-      <h2>{t('filter.title')}</h2>
+      <h2>{t(`kind.${settings.start}`)}</h2>
 
       <div class="field">
         <span class="lbl">{t('filter.difficulty')}</span>
         <div class="row">
           <span class="muted">{t('filter.from')}</span>
-          <select bind:value={f.diffMin} onchange={() => { if (f.diffMax < f.diffMin) f.diffMax = f.diffMin; upd(); }}>
+          <select bind:value={f.diffMin} aria-label={t('filter.from')} onchange={() => { if (f.diffMax < f.diffMin) f.diffMax = f.diffMin; save(); }}>
             {#each [1, 2, 3, 4, 5] as d}<option value={d}>{d}</option>{/each}
           </select>
           <span class="muted">{t('filter.to')}</span>
-          <select bind:value={f.diffMax} onchange={() => { if (f.diffMin > f.diffMax) f.diffMin = f.diffMax; upd(); }}>
+          <select bind:value={f.diffMax} aria-label={t('filter.to')} onchange={() => { if (f.diffMin > f.diffMax) f.diffMin = f.diffMax; save(); }}>
             {#each [1, 2, 3, 4, 5] as d}<option value={d}>{d}</option>{/each}
           </select>
         </div>
@@ -124,88 +138,101 @@
 
       <div class="field">
         <span class="lbl">{t('filter.tempo')}</span>
-        <div class="row seg">
-          {#each tempos as tp}
-            <button class="chip" class:on={f.tempo === tp} onclick={() => { f.tempo = tp; upd(); }}>
+        <div class="row">
+          {#each TEMPOS as tp}
+            <button class="chip" class:on={f.tempo === tp} onclick={() => { f.tempo = tp; save(); }}>
               {tp === 'any' ? t('filter.tempo.any') : t(`tempo.${tp}`)}
             </button>
           {/each}
         </div>
       </div>
 
-      {#if !srs}
-      <div class="field">
-        <span class="lbl">{t('filter.practice')}</span>
-        <div class="row seg">
-          {#each ['all', 'new', 'weak'] as const as p}
-            <button class="chip" class:on={f.practice === p} onclick={() => { f.practice = p; upd(); }}>{t(`filter.practice.${p}`)}</button>
-          {/each}
+      {#if !today}
+        <div class="field">
+          <span class="lbl">{t('filter.practice')}</span>
+          <div class="row">
+            {#each ['all', 'new', 'weak'] as const as p}
+              <button class="chip" class:on={f.practice === p} onclick={() => { f.practice = p; save(); }}>{t(`filter.practice.${p}`)}</button>
+            {/each}
+          </div>
         </div>
-      </div>
+
+        <div class="field">
+          <span class="lbl">{t('filter.order')}</span>
+          <div class="row">
+            {#each ['random', 'library'] as const as o}
+              <button class="chip" class:on={f.order === o} onclick={() => { f.order = o; save(); }}>{t(`filter.order.${o}`)}</button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="lbl">{t('start.size')}</span>
+          <div class="row">
+            {#each [5, 10, 20, 0] as n}
+              <button class="chip" class:on={settings.sessionSize === n} onclick={() => { settings.sessionSize = n; save(); }}>{n || t('start.size.all')}</button>
+            {/each}
+          </div>
+        </div>
       {/if}
 
-      <div class="field">
-        <span class="lbl">{t('filter.order')}</span>
-        <div class="row seg">
-          {#each ['srs', 'random', 'library'] as const as o}
-            <button class="chip" class:on={f.order === o} onclick={() => { f.order = o; upd(); }}>{t(`filter.order.${o}`)}</button>
-          {/each}
-        </div>
-      </div>
-
       <label class="check">
-        <input type="checkbox" bind:checked={f.warmups} onchange={upd} />
+        <input type="checkbox" bind:checked={f.warmups} onchange={save} />
         {t('filter.warmups')}
       </label>
 
-      <details class="cond" bind:open={condOpen}>
-        <summary>
-          <span class="lbl">{t('set.cond')}</span>
-          <span class="csum" class:on={pr.exam || pr.timerMin}>{condSummary}</span>
-        </summary>
-        <div class="field">
-          <span class="lbl">{t('set.timer.unit')}</span>
-          <div class="row seg">
-            {#each [0, 2, 5, 10, 15, 20] as n}
-              <button class="chip" class:on={pr.timerMin === n} onclick={() => { pr.timerMin = n; upd(); }}>
-                {n || t('set.timer.off')}</button>
-            {/each}
+      {#if settings.start === 'exam'}
+        <div class="cond">
+          <div class="field">
+            <span class="lbl">{t('exam.plays')}</span>
+            <div class="row">
+              {#each [1, 2, 3, 4, 5, 6] as n}
+                <button class="chip" class:on={ex.plays === n} onclick={() => { ex.plays = n; save(); }}>{n}×</button>
+              {/each}
+              <button class="chip" class:on={!ex.plays} onclick={() => { ex.plays = 0; save(); }}>{t('exam.plays.any')}</button>
+            </div>
+            {#if ex.plays}<span class="note">{t('exam.plays.desc')}</span>{/if}
           </div>
-          {#if pr.timerMin}
-            <div class="row seg">
-              {#each ['none', 'skeleton'] as const as a}
-                <button class="chip" class:on={pr.timerAllow === a} onclick={() => { pr.timerAllow = a; upd(); }}>{t(`set.timerAllow.${a}`)}</button>
+          <div class="field">
+            <span class="lbl">{t('exam.timer')}</span>
+            <div class="row">
+              {#each [0, 2, 5, 10, 15, 20] as n}
+                <button class="chip" class:on={ex.timerMin === n} onclick={() => { ex.timerMin = n; save(); }}>{n || t('exam.timer.none')}</button>
               {/each}
             </div>
-            <span class="note">{t('set.timer.desc')}</span>
-          {/if}
-        </div>
-        <div class="field">
-          <span class="lbl">{t('set.exam')}</span>
-          <div class="row seg">
-            <button class="chip" class:on={!pr.exam} onclick={() => { pr.exam = false; upd(); }}>{t('set.timer.off')}</button>
-            {#each [1, 2, 3, 4, 5, 6] as n}
-              <button class="chip" class:on={pr.exam && pr.examPlays === n} onclick={() => { pr.exam = true; pr.examPlays = n; upd(); }}
-                aria-label={t('set.exam.n', { n })}>{n}×</button>
-            {/each}
+            {#if ex.timerMin}
+              <div class="row">
+                {#each ['none', 'skeleton'] as const as a}
+                  <button class="chip" class:on={ex.timerAllow === a} onclick={() => { ex.timerAllow = a; save(); }}>{t(`exam.timerAllow.${a}`)}</button>
+                {/each}
+              </div>
+              <span class="note">{t('exam.timer.desc')}</span>
+            {/if}
           </div>
-          <span class="note">{t('set.exam.desc')}</span>
         </div>
-      </details>
+      {/if}
 
       <div class="go">
-        {#if srsP}
-          <span class="muted">{srsP.due.length || srsNew ? t('filter.srsCount', { due: srsP.due.length, fresh: srsNew }) : t('filter.srsNothing')}</span>
-        {:else}
-          <span class="muted">{matching.length === 1 ? t('filter.count1') : t('filter.count', { n: matching.length })}</span>
-        {/if}
-        <button class="btn primary big" disabled={!matching.length} onclick={start}>{t('filter.start')}</button>
+        <span class="muted">
+          {#if today}{plan.due.length || fresh ? t('filter.srsCount', { due: plan.due.length, fresh }) : t('filter.srsNothing')}
+          {:else}{matching.length === 1 ? t('filter.count1') : t('filter.count', { n: matching.length })}{/if}
+        </span>
+        <button class="btn primary big" disabled={!count} onclick={start}>{settings.start === 'exam' ? t('start.go.exam') : t('filter.start')}</button>
       </div>
     </section>
   </div>
 {/if}
 
 <style>
+  .resume { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; border-color: var(--accent); }
+  .resume p { margin: 2px 0 0; }
+  .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kind { display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .kind.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .kind.on .kt { color: var(--accent); }
+  .kt { font-weight: 600; font-size: 17px; }
+  .small { font-size: 13px; line-height: 1.35; }
+  @media (max-width: 520px) { .kinds { grid-template-columns: 1fr; gap: 6px; } .kind { padding: 10px 14px; } }
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
   @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .opts { order: -1; } }
   h2 { margin: 0; font-size: 18px; }
@@ -226,14 +253,6 @@
   .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); }
   .cond { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 14px; }
-  .cond[open] { gap: 14px; }
-  .cond summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; }
-  .cond summary::-webkit-details-marker { display: none; }
-  .cond summary::after { content: '›'; color: var(--muted); font-size: 20px; line-height: 1; transition: transform 0.15s; }
-  .cond[open] summary::after { transform: rotate(90deg); }
-  .csum { margin-left: auto; color: var(--muted); font-size: 14px; text-align: right; }
-  .csum.on { color: var(--accent); font-weight: 500; }
-  .cond .field + .field { margin-top: 14px; }
   .note { font-size: 13px; color: var(--muted); line-height: 1.35; }
   .go { display: flex; flex-direction: column; gap: 8px; }
   .empty { max-width: 560px; margin: 40px auto; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }

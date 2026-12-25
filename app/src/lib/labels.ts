@@ -1,6 +1,6 @@
 import { joinPath, tempoOf, type Playable } from './library';
-import { t } from './state.svelte';
-import type { AudioEntry, ScoreEntry, StoredModel } from './types';
+import { lib, t } from './state.svelte';
+import type { Attempt, AudioEntry, ScoreEntry, StoredModel } from './types';
 import type { I18nKey } from './i18n';
 import type { Track } from './sources';
 
@@ -49,4 +49,15 @@ export function playableTracks(m: StoredModel, list: Playable[], opts: { showRol
 
 export function scoreTracks(m: StoredModel, list: ScoreEntry[], opts: { showRole?: boolean } = {}): Track[] {
   return dedupe(list.map((x) => ({ id: `s:${x.file}`, label: scoreLabel(x, opts), source: { kind: 'score', path: filePath(m, x.file) } })));
+}
+
+/** "Composer: title" of an attempt; also for pieces that left the library. */
+export function pieceName(a: Attempt): string {
+  const x = lib.byId.get(a.modelId) ?? a.info;
+  return `${x.composer ? `${x.composer}: ` : ''}${x.title}`;
+}
+
+export function categoryName(a: Attempt): string {
+  const c = lib.byId.get(a.modelId)?.category ?? a.info.category;
+  return lib.catMap.get(c)?.title ?? a.info.categoryTitle ?? c;
 }

@@ -6,19 +6,28 @@
   import { transposeKey } from '../lib/keys';
   import { newPlayerId, paused, playing, released } from '../lib/playback';
   import { getMarkers, saveMarkers, sectionAt, nextLabel } from '../lib/markers';
+  import { mic } from '../lib/recorder.svelte';
+  import { askText } from '../lib/dialog.svelte';
   import type { Marker } from '../lib/types';
 
   let {
     tracks, initial = 0, memoryKey = '', compact = false, baseKey, showKey = false, title = '',
-    semitones = $bindable(0), current = $bindable(0), exam = 0, onplay,
+    semitones = $bindable(0), current = $bindable(0), main = false, remember = true, limit = 0, played = 0, onplay,
   }: {
     tracks: Track[]; initial?: number; memoryKey?: string; compact?: boolean;
     baseKey?: string; showKey?: boolean; title?: string; semitones?: number;
     /** index of the selected version (read by the caller) */
     current?: number;
-    /** exam mode: number of plays allowed (0 = off). Every play starts from the beginning, no tempo,
+    /** the one player of the screen that reacts to the space bar */
+    main?: boolean;
+    /** use and store the speed of this piece; without it the player starts at 100 % */
+    remember?: boolean;
+    /** exam: number of plays allowed (0 = no limit). Every play starts from the beginning, no tempo,
         key, seeking, markers or version changes - like a teacher playing in a test. */
-    exam?: number;
+    limit?: number;
+    /** plays so far, counted by the caller through onplay */
+    played?: number;
+    /** called whenever playing starts */
     onplay?: () => void;
   } = $props();
 
@@ -53,9 +62,10 @@
   const isScore = $derived(tracks[index]?.source.kind === 'score');
   const keyLabel = $derived(showKey && baseKey ? transposeKey(baseKey, semitones) : null);
 
-  speed = untrack(() => (exam ? 1 : (settings.rememberSpeed && memoryKey && settings.speeds[memoryKey]) || settings.defaultSpeed));
-  let plays = $state(0);
-  const playsLeft = $derived(exam - plays);
+  speed = untrack(() => (limit || !remember ? 1 : (settings.rememberSpeed && memoryKey && settings.speeds[memoryKey]) || settings.defaultSpeed));
+  const playsLeft = $derived(limit - played);
+  /** own recordings are never transposed */
+  const fixedPitch = $derived(tracks[index]?.source.kind === 'blob');
   $effect(() => { current = index; });
 
   $effect(() => {
@@ -84,7 +94,7 @@
       bakedSemis = semis;
       const e = new Engine(buf);
       e.speed = speed;
-      e.semitones = semitones - bakedSemis;
+      e.semitones = track.source.kind === 'blob' ? 0 : semitones - bakedSemis;
       e.volume = volume;
       e.countIn = countIn;
       e.onChange = () => sync(e);
@@ -112,7 +122,7 @@
     if (e.state === 'playing') tick();
     if (was !== playState) {
       const ttl = title || t('app.title');
-      if (playState === 'playing') playing({ id: pid, toggle: () => engine?.toggle(), stop: () => engine?.pause() }, ttl);
+      if (playState === 'playing') playing({ id: pid, toggle: togglePlay, stop: () => engine?.pause() }, ttl);
       else if (playState === 'stopped') paused(pid, ttl);
     }
   }
@@ -139,7 +149,7 @@
   $effect(() => {
     const s = semitones;
     untrack(() => {
-      if (!engine) return;
+      if (!engine || fixedPitch) return;
       if (isScore) {
         if (s === bakedSemis) return;
         clearTimeout(renderTimer);
@@ -150,7 +160,7 @@
 
   function setSpeed(v: number) {
     speed = Math.round(Math.min(1.5, Math.max(0.5, v)) * 100) / 100;
-    if (settings.rememberSpeed && memoryKey) {
+    if (remember && settings.rememberSpeed && memoryKey) {
       settings.speeds[memoryKey] = speed;
       saveSettings();
     }
@@ -189,10 +199,10 @@
     if (engine) applySection(engine.position);
   }
 
-  function renameMarker(m: Marker) {
-    const name = prompt(t('marker.rename'), m.label);
+  async function renameMarker(m: Marker) {
+    const name = await askText({ text: t('marker.rename'), ok: 'lib.save', input: m.label });
     if (name === null) return;
-    markers = markers.map((x) => (x === m ? { ...x, label: name.trim() || x.label } : x));
+    markers = markers.map((x) => (x.t === m.t ? { ...x, label: name.trim() || x.label } : x));
     persist();
   }
 
@@ -208,7 +218,7 @@
     if (!engine) return;
     engine.seek(time);
     applySection(time);
-    if (play && engine.state === 'stopped') await engine.play();
+    if (play && engine.state === 'stopped' && !mic.busy) { onplay?.(); await engine.play(); }
   }
 
   function toggleSectionLoop() {
@@ -228,7 +238,7 @@
   }
 
   function onWavePointer(ev: PointerEvent) {
-    if (!engine || !canvas || exam) return;
+    if (!engine || !canvas || limit) return;
     const { time, x, w } = timeAt(ev);
     const near = markerNear(x, w);
     if (editing) {
@@ -240,7 +250,7 @@
   }
 
   function onWaveMove(ev: PointerEvent) {
-    if (!ev.buttons || editing || !engine || !canvas || exam) return;
+    if (!ev.buttons || editing || !engine || !canvas || limit) return;
     const { time } = timeAt(ev);
     engine.seek(time);
   }
@@ -298,15 +308,18 @@
     }
   });
 
-  /** play button: in exam mode every play starts at the beginning and counts; stopping ends that play */
+  /** play button; with a limited number of plays every play starts at the beginning and stopping ends it */
   function togglePlay() {
     if (!engine) return;
-    if (!exam) { engine.toggle(); return; }
-    if (engine.state !== 'stopped') { engine.pause(); engine.seek(0); return; }
-    if (playsLeft <= 0) return;
-    plays++;
+    if (engine.state !== 'stopped') {
+      engine.pause();
+      if (limit) engine.seek(0);
+      return;
+    }
+    // nothing may play into a recording
+    if (mic.busy || (limit && playsLeft <= 0)) return;
     onplay?.();
-    engine.seek(0);
+    if (limit) engine.seek(0);
     engine.play();
   }
 
@@ -316,10 +329,10 @@
 
   function onKey(ev: KeyboardEvent) {
     if (ev.key === 'Escape' && optsOpen) { optsOpen = false; return; }
-    if (exam && ev.code === 'Space') { ev.preventDefault(); togglePlay(); return; }
-    if (compact) return;
+    if (!main || ev.code !== 'Space' || document.querySelector('dialog[open]')) return;
     if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement || ev.target instanceof HTMLTextAreaElement) return;
-    if (ev.code === 'Space') { ev.preventDefault(); engine?.toggle(); }
+    ev.preventDefault();
+    if (!ev.repeat) togglePlay();
   }
 
   const speeds = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
@@ -328,7 +341,7 @@
 <svelte:window onkeydown={onKey} onpointerdown={onWindowPointer} />
 
 <div class="player" class:compact>
-  {#if tracks.length > 1 && !exam}
+  {#if tracks.length > 1 && !limit}
     <div class="variants" role="tablist" aria-label={t('player.variant')}>
       {#each tracks as tr, i}
         <button role="tab" class="chip" aria-selected={i === index} class:on={i === index} onclick={() => (index = i)}>{tr.label}</button>
@@ -342,7 +355,7 @@
     <p class="muted">{t('player.error')}</p>
   {:else}
     <div class="transport">
-      <button class="icon big" disabled={status !== 'ready' || (!!exam && playState === 'stopped' && playsLeft <= 0)} onclick={togglePlay}
+      <button class="icon big" disabled={status !== 'ready' || (playState === 'stopped' && (mic.busy || (!!limit && playsLeft <= 0)))} onclick={togglePlay}
         aria-label={playState === 'stopped' ? t('player.play') : t('player.pause')}>
         {#if playState === 'stopped'}
           <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
@@ -350,9 +363,9 @@
           <svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
         {/if}
       </button>
-      {#if exam}
-        <span class="exam" aria-live="polite">{plays === 0 ? t('player.exam.ready', { max: exam })
-          : playsLeft > 0 || playState !== 'stopped' ? t('player.exam.plays', { n: plays, max: exam }) : t('player.exam.none')}</span>
+      {#if limit}
+        <span class="exam" aria-live="polite">{played === 0 ? t('player.exam.ready', { max: limit })
+          : playsLeft > 0 || playState !== 'stopped' ? t('player.exam.plays', { n: played, max: limit }) : t('player.exam.none')}</span>
       {:else}
       <button class="icon" disabled={status !== 'ready'} onclick={() => jump(loopA ?? 0, false)} aria-label={t('player.stop')}>
         <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z" /></svg>
@@ -364,14 +377,14 @@
       {#if speed !== 1}
         <span class="badge key">{Math.round(speed * 100)} %</span>
       {/if}
-      {#if semitones !== 0}
+      {#if semitones !== 0 && !fixedPitch}
         <span class="badge key">{keyLabel ?? t('player.semitones', { n: (semitones > 0 ? '+' : '') + semitones })}</span>
       {/if}
       <div class="time" aria-live="off">
         {#if status === 'loading'}{t('player.loading')}{:else}{fmtTime(pos)} / {fmtTime(engine?.duration ?? 0)}{/if}
         {#if playState === 'counting'}<span class="counting">●</span>{/if}
       </div>
-        {#if !exam}
+        {#if !limit}
         <div class="opts" bind:this={optsEl}>
           <button class="icon optbtn" class:on={optsOpen || speed !== 1 || semitones !== 0 || countIn > 0 || volume !== 1} onclick={() => (optsOpen = !optsOpen)}
             aria-expanded={optsOpen} aria-haspopup="true" aria-label={t('player.options')} title={t('player.options')}>
@@ -392,6 +405,7 @@
                   <button class="chip" onclick={() => setSpeed(speed + 0.05)} aria-label={t('player.faster')}>+</button>
                 </div>
               </div>
+              {#if !fixedPitch}
               <div class="prow">
                 <span class="phead">{t('player.transpose')}
                   {#if semitones !== 0}<button class="linkbtn" onclick={() => setSemis(0)}>{t('player.reset')}</button>{/if}</span>
@@ -401,6 +415,7 @@
                   <button class="chip" onclick={() => setSemis(semitones + 1)} aria-label={t('player.up')}>+</button>
                 </div>
               </div>
+              {/if}
               <label class="prow">
                 <span>{t('player.countIn')}</span>
                 <select bind:value={countIn}>
@@ -420,7 +435,7 @@
 
     <canvas bind:this={canvas} class="wave" class:editing onpointerdown={onWavePointer} onpointermove={onWaveMove}></canvas>
 
-    {#if !exam && (!compact || markers.length)}
+    {#if !limit && (!compact || markers.length)}
       <div class="markers">
         {#if !compact}
           <button class="chip" class:on={editing} disabled={status !== 'ready'} onclick={() => (editing = !editing)}

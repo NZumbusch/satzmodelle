@@ -5,8 +5,10 @@ app/
 ├── src/
 │   ├── App.svelte              shell: header, tabs, routing (a small stack in state.svelte.ts)
 │   ├── components/             screens and widgets
-│   │   ├── StartScreen         filter -> session
-│   │   ├── Practice            task player, hint ladder, recorder, rating
+│   │   ├── StartScreen         today / free / exam, continue a session
+│   │   ├── practice/           Practice (session), Exercise, Hints, Takes, Compare, Rating, Summary
+│   │   ├── AttemptDetail, HistoryList, AttemptRow, Recordings
+│   │   ├── Dialog              the one dialog; replaces confirm() and prompt()
 │   │   ├── Player              waveform, markers, speed, transposition (one per track list)
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
 │   │   ├── StatsScreen         statistics page (plain CSS bar charts, no chart library; tap readouts)
@@ -24,32 +26,45 @@ Everything lives in **IndexedDB** in the WebView's private storage (`lib/db.ts`)
 | `files` | library files, keyed `<packId>/<path>` |
 | `models` | parsed `model.json` per id, with the pack it came from (`user` = own exercises) |
 | `packs` | one entry per import (name, date, categories) |
-| `progress` | attempts per model id, plus piece details so removed pieces can still be named |
+| `attempts` | every opened exercise: hints, plays, recordings, conditions, rating, plus piece details so removed pieces can still be named |
+| `session` | the running session, only on this device |
 | `overrides` | the user's edits of a model: title, difficulty, added audio, **markers** |
 | `userfiles` | files the user added (own exercises, added audio) |
-| `recordings` | recorded attempts |
-| `history` | every opened exercise: start, end, outcome, hints, plays, timer/exam (synced with progress, in backups) |
+| `recordings` | submitted recordings; the attempt points to them (`recordingIds`) |
 
 Settings are small and live in `localStorage` (`lib/state.svelte.ts`).
+
+An attempt goes through `practising → submitted → rated`, or ends as `skipped` or `abandoned`
+(`lib/attempt.ts`, pure functions). Takes stay in memory until one is submitted; attempt and recording
+are then stored in one transaction. Running attempts are neither synced nor backed up.
+
+Databases before version 4 had `progress` and `history` instead of `attempts`. The upgrade converts and
+checks everything inside the version-change transaction: if anything fails, the old database stays as it
+was and the app says so. Ids of converted attempts are derived from the old data, so two devices or a
+backup imported twice give the same attempts.
 
 ## Main modules (`app/src/lib`)
 
 | module | does |
 |---|---|
-| `library.ts` | manifest parsing, filter, hint ladder, task/score selection (pure, tested) |
+| `library.ts` | manifest parsing, filter, hints, solution, task/score selection (pure, tested) |
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline synthesiser |
 | `markers.ts` | markers per track, sections between markers |
 | `own.ts` | exercises made in the app |
-| `progress.ts`, `drive.ts`, `sync.svelte.ts` | progress merge (conflict-free), Drive REST, sync triggers |
+| `attempt.ts` | one attempt as a state machine, hint points, lists, merge (newer state wins, conflict-free) (pure, tested) |
+| `attempts.svelte.ts`, `practice.svelte.ts` | attempts in memory and database; the running session and its steps |
+| `recorder.svelte.ts`, `compare.ts` | microphone and takes of one attempt; tracks to compare after submitting |
+| `mastery.ts` | how secure a piece is: the one definition for filter and statistics (pure, tested) |
+| `legacy.ts` | conversion of old databases, backups, `progress.json` and settings; nothing else knows them (pure, tested) |
+| `drive.ts`, `sync.svelte.ts` | Drive REST, sync of the attempts, sync triggers |
 | `units.ts`, `syncplan.ts`, `fullsync.ts` | full sync: packs, own exercises, edits, recordings as zip units; plan with tombstones |
 | `backup.ts`, `zipwriter.ts` | backup of everything; a stored-zip writer that streaming readers can unpack |
 | `updater.ts`, `updates.svelte.ts` | self-update: manifest check, download with SHA-256, install |
-| `srs.ts`, `session.ts` | spaced repetition: schedule from the rating history, today's session (due + new mixed), continue (new, then oldest) (pure, tested) |
-| `history.ts` | history of opened exercises: hidden-until rule, abandoned detection, next session avoids the abandoned piece, merge for sync/backup (pure, tested) |
-| `stats.ts` | statistics: confidence per piece (recent attempts weighted, hints cost a little), per-model summaries, hint histogram, weeks, streak (pure, tested) |
+| `srs.ts`, `session.ts` | spaced repetition: schedule from the attempts, today's session (due + new mixed), continue (new, then oldest), order of a running session (pure, tested) |
+| `stats.ts` | statistics: per-model summaries, hint histogram, weeks, streak (pure, tested) |
 | `i18n.ts` | all UI strings, German and English |
 
 ## Native plugins (Java, `android/app/src/main/java/…`)
@@ -71,4 +86,6 @@ kept in seconds of the original, so markers stay valid at any speed.
 ## Tests
 
 `vitest` runs the logic tests in Node (fake IndexedDB, happy-dom for the XML parser). Python tests cover
-the library tools with synthetic data. See [development.md](development.md).
+the library tools with synthetic data. `tools/flow_test.cjs` runs the whole practice flow in a browser
+with the demo library and a simulated microphone. `lib/fixtures/database-v3.json` is a database of the
+last version before attempts, with the values that version computed. See [development.md](development.md).

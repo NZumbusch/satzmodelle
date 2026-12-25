@@ -1,19 +1,26 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import StartScreen from './components/StartScreen.svelte';
-  import Practice from './components/Practice.svelte';
+  import Practice from './components/practice/Practice.svelte';
   import LibraryBrowser from './components/LibraryBrowser.svelte';
   import ModelDetail from './components/ModelDetail.svelte';
   import Settings from './components/Settings.svelte';
   import ImportOverlay from './components/ImportOverlay.svelte';
   import ExerciseEditor from './components/ExerciseEditor.svelte';
   import BusyOverlay from './components/BusyOverlay.svelte';
+  import AttemptDetail from './components/AttemptDetail.svelte';
+  import Dialog from './components/Dialog.svelte';
+  import UpdateCard from './components/UpdateCard.svelte';
   import StatsScreen from './components/StatsScreen.svelte';
-  import { nav, back, home, reloadLibrary, settings, t } from './lib/state.svelte';
+  import { nav, back, home, lib, reloadLibrary, settings, t } from './lib/state.svelte';
   import { initNative } from './lib/native';
+  import { onAttemptsChanged } from './lib/attempts.svelte';
+  import { answer } from './lib/dialog.svelte';
+  import { restoreSession } from './lib/practice.svelte';
+  import { scheduleSync } from './lib/sync.svelte';
 
   const route = $derived(nav.stack[nav.stack.length - 1]);
-  const tab = $derived(nav.stack.some((r) => r.name === 'stats') ? 'stats' : nav.stack.some((r) => r.name === 'settings') ? 'settings' : nav.stack.some((r) => r.name === 'library' || r.name === 'model' || r.name === 'editor') && !nav.stack.some((r) => r.name === 'practice') ? 'library' : 'start');
+  const tab = $derived(route.name === 'practice' ? 'start' : nav.stack.some((r) => r.name === 'stats') ? 'stats' : nav.stack.some((r) => r.name === 'settings') ? 'settings' : nav.stack.some((r) => r.name === 'library' || r.name === 'model' || r.name === 'editor') ? 'library' : 'start');
 
   $effect(() => { document.documentElement.lang = settings.lang; });
   $effect(() => {
@@ -27,11 +34,23 @@
     });
   });
 
+  let started = false;
+  async function start() {
+    await reloadLibrary();
+    if (!lib.error) await restoreSession();
+    // also after an error: an update may be what repairs it
+    if (!started) initNative();
+    started = true;
+  }
+
   onMount(() => {
-    reloadLibrary();
-    initNative();
+    start();
+    onAttemptsChanged(scheduleSync);
     // keep the browser back button in step with the in-app stack
-    const onPop = () => { if (!back()) history.pushState(null, ''); };
+    const onPop = () => {
+      if (!answer(false)) back();
+      history.pushState(null, '');
+    };
     history.pushState(null, '');
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -41,7 +60,7 @@
 <header class="top">
   <div class="left">
     {#if nav.stack.length > 1}
-      <button class="icon" onclick={back} aria-label={t('nav.back')}>
+      <button class="icon" onclick={() => back()} aria-label={t('nav.back')}>
         <svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z" /></svg>
       </button>
     {/if}
@@ -56,11 +75,20 @@
 </header>
 
 <main>
+  {#if lib.error}
+    <section class="card">
+      <h2>{t('err.db.title')}</h2>
+      <p>{t('err.db.text')}</p>
+      <p class="muted">{lib.error}</p>
+      <button class="btn primary" onclick={start}>{t('err.db.retry')}</button>
+      <UpdateCard />
+    </section>
+  {:else}
   {#key nav.stack.length + route.name}
     {#if route.name === 'start'}
       <StartScreen />
     {:else if route.name === 'practice'}
-      <Practice ids={route.ids} srs={route.srs} />
+      <Practice />
     {:else if route.name === 'library'}
       <LibraryBrowser />
     {:else if route.name === 'model'}
@@ -69,14 +97,18 @@
       <Settings />
     {:else if route.name === 'stats'}
       <StatsScreen />
+    {:else if route.name === 'attempt'}
+      <AttemptDetail id={route.id} />
     {:else if route.name === 'editor'}
       <ExerciseEditor id={route.id} />
     {/if}
   {/key}
+  {/if}
 </main>
 
 <ImportOverlay />
 <BusyOverlay />
+<Dialog />
 
 <style>
   .top {
@@ -89,6 +121,7 @@
   .tab { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; padding: 10px 12px; border-radius: 10px; min-height: 44px; cursor: pointer; }
   .tab.on { color: var(--text); background: var(--surface-2); }
   main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 1200px; margin: 0 auto; }
+  .muted { color: var(--muted); }
   @media (max-width: 520px) {
     .tab { padding: 8px; font-size: 14px; }
     h1 { display: none; }

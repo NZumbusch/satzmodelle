@@ -1,20 +1,28 @@
 <script lang="ts">
-  import { computeStats, weakest, type Level } from '../lib/stats';
-  import { lib, settings, t, go } from '../lib/state.svelte';
-  import type { I18nKey } from '../lib/i18n';
+  import { computeStats, weakest } from '../lib/stats';
+  import type { Level } from '../lib/mastery';
+  import { startSession } from '../lib/practice.svelte';
+  import { lib, nav, settings, t, go } from '../lib/state.svelte';
   import { srsPlan } from '../lib/session';
   import { DEFAULT_FILTER } from '../lib/library';
   import HistoryList from './HistoryList.svelte';
 
-  let view = $state<'overview' | 'history'>('overview');
+  // the view belongs to the route, so coming back from an attempt shows the history again
+  const route = nav.stack[nav.stack.length - 1] as { name: 'stats'; view?: 'overview' | 'history' };
+  const view = $derived(route.view ?? 'overview');
 
-  const s = $derived(computeStats(lib.models, lib.catMap, lib.progress));
+  async function practiseWeak() {
+    await startSession({ kind: 'free', ids: weak.map((p) => p.id) });
+    go({ name: 'practice' });
+  }
+
+  const s = $derived(computeStats(lib.models, lib.catMap, lib.attempts));
   const weak = $derived(weakest(s, 8));
-  const dueToday = $derived(srsPlan(lib.models, lib.catMap, lib.progress, DEFAULT_FILTER).due.length);
+  const dueToday = $derived(srsPlan(lib.models, lib.catMap, lib.attempts, DEFAULT_FILTER).due.length);
   const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)} %`);
   const num = (x: number | null, d = 1) => (x === null ? '–' : x.toFixed(d).replace('.', settings.lang === 'de' ? ',' : '.'));
   const LEVELS: Level[] = ['secure', 'shaky', 'insecure', 'new'];
-  const levelName = (l: Level) => t(`stats.level.${l}` as I18nKey);
+  const levelName = (l: Level) => t(`stats.level.${l}`);
 
   // categories: better first; never practised last
   const cats = $derived([...s.categories].sort((a, b) => (b.confidence ?? -1) - (a.confidence ?? -1)));
@@ -38,7 +46,7 @@
 
 <div class="views" role="tablist" aria-label={t('stats.title')}>
   {#each ['overview', 'history'] as const as v}
-    <button class="chip" role="tab" aria-selected={view === v} class:on={view === v} onclick={() => (view = v)}>{t(`stats.view.${v}`)}</button>
+    <button class="chip" role="tab" aria-selected={view === v} class:on={view === v} onclick={() => (route.view = v)}>{t(`stats.view.${v}`)}</button>
   {/each}
 </div>
 
@@ -157,7 +165,7 @@
             </li>
           {/each}
         </ul>
-        <button class="btn primary" onclick={() => go({ name: 'practice', ids: weak.map((p) => p.id) })}>{t('stats.practiseThese', { n: weak.length })}</button>
+        <button class="btn primary" onclick={practiseWeak}>{t('stats.practiseThese', { n: weak.length })}</button>
       </section>
     {/if}
     </div>

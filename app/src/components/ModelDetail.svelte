@@ -6,7 +6,10 @@
   import { putOverride, putUserFile } from '../lib/db';
   import { tracksFor, filePath, scoreTracks } from '../lib/labels';
   import ScoreView from './ScoreView.svelte';
-  import Recorder from './Recorder.svelte';
+  import AttemptRow from './AttemptRow.svelte';
+  import Recordings from './Recordings.svelte';
+  import { ratedOnly } from '../lib/attempt';
+  import { startSession } from '../lib/practice.svelte';
   import { modelKey } from '../lib/library';
   import { scheduleSync } from '../lib/sync.svelte';
   import type { I18nKey } from '../lib/i18n';
@@ -17,7 +20,13 @@
   const m = $derived(lib.byId.get(id));
   const raw = $derived(lib.raw.find((x) => x.id === id));
   const cat = $derived(m ? lib.catMap.get(m.category) : undefined);
-  const progress = $derived(lib.progress.get(id));
+  const attempts = $derived([...(lib.attempts.get(id) ?? [])].reverse());
+  const rated = $derived(ratedOnly(attempts).length);
+
+  async function practise() {
+    await startSession({ kind: 'free', ids: [id] });
+    go({ name: 'practice' });
+  }
 
   let editing = $state(false);
   let title = $state('');
@@ -76,12 +85,12 @@
             {t(`lib.status.${m.status}` as I18nKey)}
             {#if m.key} · {m.key}{/if}
             · {t('lib.difficulty')} ★{effectiveDifficulty(m, lib.catMap)}
-            · {progress?.attempts.length ? t('lib.attempts', { n: progress.attempts.length }) : t('lib.never')}
+            · {rated ? t('lib.attempts', { n: rated }) : t('lib.never')}
           </p>
         </div>
         <div class="row">
           {#if isPracticable(m)}
-            <button class="btn primary" onclick={() => go({ name: 'practice', ids: [m.id] })}>{t('lib.practiceThis')}</button>
+            <button class="btn primary" onclick={practise}>{t('lib.practiceThis')}</button>
           {/if}
           {#if m.pack === 'user'}
             <button class="btn" onclick={() => go({ name: 'editor', id: m.id })}>{t('lib.edit')}</button>
@@ -121,7 +130,7 @@
       </div>
       {#if m.audio.length || m.scores?.length}
         <Player tracks={[...tracksFor(m, m.audio, { showRole: true, showKey: true }), ...scoreTracks(m, m.scores ?? [], { showRole: true })]}
-          bind:semitones baseKey={modelKey(m)} showKey title={m.title} memoryKey={m.id} />
+          bind:semitones baseKey={modelKey(m)} showKey title={m.title} main memoryKey={m.id} />
       {/if}
     </section>
 
@@ -132,10 +141,7 @@
       </section>
     {/each}
 
-    <section class="card">
-      <h3>{t('rec.title')}</h3>
-      <Recorder modelId={m.id} />
-    </section>
+    <Recordings modelId={m.id} />
 
     {#if m.notation.length}
       <section class="card">
@@ -158,13 +164,11 @@
       </section>
     {/if}
 
-    {#if progress?.attempts.length}
+    {#if attempts.length}
       <section class="card">
         <h3>{t('lib.history')}</h3>
         <ul class="hist">
-          {#each [...progress.attempts].reverse().slice(0, 20) as a}
-            <li><span class="dot {a.rating}"></span> {new Date(a.at).toLocaleString()} · {t(`practice.rate.${a.rating}`)} · {a.hintsUsed}</li>
-          {/each}
+          {#each attempts.slice(0, 20) as a (a.id)}<li><AttemptRow attempt={a} date piece={false} /></li>{/each}
         </ul>
       </section>
     {/if}
@@ -181,7 +185,9 @@
   .edit label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
   .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-top: 8px; }
   figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
-  .hist { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .hist { list-style: none; padding: 0; margin: 4px 0 0; }
+  .hist li { border-bottom: 1px solid var(--line); }
+  .hist li:last-child { border-bottom: 0; }
   .small { font-size: 13px; margin: 0; }
   .muted { color: var(--muted); }
 </style>
