@@ -25,6 +25,10 @@ follow from that and from feedback while using it on a tablet.
   minimum time, piece and solution stay hidden there until the time is over; afterwards the entry links
   to the solution, e.g. to check after a class. The library itself stays open: with enough pieces it does
   not give the answer away.
+- **Rate first, then check.** After "Geschafft / Teilweise / Noch nicht / Überspringen" the exercise
+  stays open: "Lösung ansehen" opens all remaining steps and the player is free again (no exam limit),
+  "Nächste Aufgabe" moves on. The rating and the hints counted are saved before, so checking your
+  answer never touches the statistics.
 - **Self-rating instead of scoring.** "Geschafft / Teilweise / Noch nicht" is honest and fast; the
   "not yet secure" filter brings weak pieces back.
 - **Spaced repetition is one option of the order, not a separate mode.** The filter chooses the pool;

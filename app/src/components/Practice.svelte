@@ -28,6 +28,8 @@
   let results = $state<Record<string, Rating>>({});
   let finished = $state(false);
   let confirming = $state<LadderStep | null>(null);
+  /** after rating: the exercise stays open to check it against the solution; the rating is already saved */
+  let reviewed = $state<Outcome | null>(null);
   let semitones = $state(0);
   let variant = $state(0);
 
@@ -147,16 +149,29 @@
     lib.progress.set(model.id, p);
     results[model.id] = r;
     finishEntry(r);
-    advance();
+    review(r);
   }
 
   function skip() {
     finishEntry('skipped');
-    advance();
+    review('skipped');
+  }
+
+  function review(o: Outcome) {
+    confirming = null;
+    reviewed = o;
+  }
+
+  /** open every remaining step at once: rating and history are already saved, so nothing changes there */
+  function showSolution() {
+    const first = ladder.find((s) => !opened.includes(s.id));
+    opened = ladder.map((s) => s.id);
+    if (first) requestAnimationFrame(() => document.getElementById(`step-${first.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
   function advance() {
     confirming = null;
+    reviewed = null;
     opened = [];
     semitones = 0;
     entry = null;
@@ -231,10 +246,10 @@
             {:else if keyText}<span>{keyText}</span>{/if}{#if keyText && variantLabel}<span class="sep">·</span>{/if}{#if variantLabel}<span>{variantLabel}</span>{/if}
           </p>
         {/if}
-        <p class="muted small">{rules.exam ? t('practice.instructions.exam', { n: rules.exam }) : t('practice.instructions')}</p>
+        <p class="muted small">{rules.exam && !reviewed ? t('practice.instructions.exam', { n: rules.exam }) : t('practice.instructions')}</p>
         {#if taskIsOriginal(model)}<p class="muted small">{t('practice.originalAsTask')}</p>{/if}
         <Player tracks={tracks} initial={Math.max(0, startVariant)} memoryKey={model.id} bind:semitones bind:current={variant}
-          baseKey={modelKey(model)} title={notifTitle} exam={rules.exam} onplay={() => { if (entry) entry.plays = (entry.plays ?? 0) + 1; }} />
+          baseKey={modelKey(model)} title={notifTitle} exam={reviewed ? 0 : rules.exam} onplay={() => { if (entry) entry.plays = (entry.plays ?? 0) + 1; }} />
       </section>
 
       {#each shownSteps as step, i (step.id)}
@@ -276,7 +291,18 @@
 
     <section class="card actions">
       <!-- one box whose content changes: next hint -> confirmation -> all revealed -->
-      {#if confirming}
+      {#if reviewed}
+        {#if !allRevealed}
+          <button class="slot hint" onclick={showSolution}>
+            <span class="txt">{t('practice.review.show')}</span>
+            <span class="steps">{t(`hist.out.${reviewed}`)}</span>
+          </button>
+        {:else}
+          <div class="slot done">
+            <span class="txt">✓ {t('practice.review.rated', { r: t(`hist.out.${reviewed}`) })}</span>
+          </div>
+        {/if}
+      {:else if confirming}
         <div class="slot confirm" role="alertdialog" aria-label={t('practice.confirmReveal')}>
           <span class="txt">{t('practice.confirmReveal')}</span>
           <span class="cbtns">
@@ -301,12 +327,18 @@
         </div>
       {/if}
 
+      {#if reviewed}
+        <div class="rate">
+          <button class="btn primary next" onclick={advance}>{idx + 1 >= ids.length ? t('practice.review.finish') : t('practice.next')} →</button>
+        </div>
+      {:else}
       <div class="rate" role="group" aria-label={t('practice.rate')}>
         <button class="btn yes" onclick={() => rate('yes')}>{t('practice.rate.yes')}</button>
         <button class="btn partly" onclick={() => rate('partly')}>{t('practice.rate.partly')}</button>
         <button class="btn no" onclick={() => rate('no')}>{t('practice.rate.no')}</button>
         <button class="btn ghost" onclick={skip}>{t('practice.skip')}</button>
       </div>
+      {/if}
     </section>
   </div>
 {/if}
@@ -347,11 +379,13 @@
   .cbtns { display: flex; gap: 6px; flex: none; }
   .cbtns .btn { min-height: 38px; padding: 0 16px; }
   .rate { display: flex; gap: 8px; }
+  .rate .next { min-width: 220px; }
   /* narrower screens: hint box on its own row, rating buttons share the full width evenly */
   @media (max-width: 1000px) {
     .actions { grid-template-columns: 1fr; }
     .rate { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .rate .btn { padding: 0 6px; }
+    .rate .next { grid-column: 1 / -1; }
   }
   @media (max-width: 480px) {
     .rate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
