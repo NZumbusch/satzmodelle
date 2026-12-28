@@ -6,11 +6,15 @@ Free recordings of single notes, used to play cadences, scale degrees and MusicX
 |---|---|---|---|
 | `piano` | Yamaha C5 grand piano | *Salamander Grand Piano V3* by Alexander Holm, <https://archive.org/details/SalamanderGrandPianoV3> | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | `organ` | pipe organ, stopped flute | *VSCO 2: Community Edition* by Versilian Studios (Sam Gossner, Simon Dalzell), <https://github.com/sgossner/VSCO-2-CE> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `strings` | cello, viola and violin sections | as above | CC0 1.0 |
 | `flute` | flute with vibrato | as above | CC0 1.0 |
 | `harpsichord` | French harpsichord | *Versilian Community Sample Library* by Versilian Studios, <https://github.com/sgossner/VCSL> | CC0 1.0 |
+| `violin1`, `violin2`, `viola`, `cello` | string sections | *Sonatina Symphonic Orchestra* by Mattias Westlund, continued by Peter Eastman, <https://github.com/peastman/sso> | [CC Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/) |
+
+The string sections may only be passed on **non-commercially**, with credit. Replace them before selling anything that
+contains them. Everything else here may also be used commercially.
 
 Changes: every third note or so, shortened, level evened out, encoded as MP3; all but the piano tuned to
-equal temperament at a' = 440 Hz; organ, strings and flute mono, with a crossfaded loop. File names are MIDI note numbers.
+equal temperament at a' = 440 Hz; organ and flute mono,
+with a crossfaded loop; the strings keep their own loop points. File names are MIDI note numbers.
 
 `tools/samples.sha256` lists these files; `tools/privacy_check.py` accepts exactly them and no other audio.

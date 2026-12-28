@@ -22,13 +22,14 @@ export async function renderScore(score: Score, semitones = 0, voice: Voice = 'p
     if (c > poly) poly = c;
   }
   const level = Math.min(1, 2.6 / poly);
-  const role = voice === 'ensemble' ? roles(score.notes) : [];
+  const several = voice === 'ensemble' || voice === 'strings' ? voice : null;
+  const role = several ? roles(score.notes) : [];
   for (const [i, n] of score.notes.entries()) {
     const midi = n.midi + semitones;
     if (midi < 16 || midi > 119) continue;
     const t0 = beatToSeconds(score, n.start);
     const out = pans[n.part] ?? pans[0], seconds = beatToSeconds(score, n.start + n.dur) - t0;
-    if (voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role[i]), t0, seconds, level);
+    if (several) playEnsemble(ctx, out, inst, playedInRole(midi, role[i], several), t0, seconds, level);
     else playNote(ctx, out, inst, midi, t0, seconds, level);
   }
   return ctx.startRendering();

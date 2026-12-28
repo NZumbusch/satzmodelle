@@ -59,7 +59,7 @@ backup imported twice give the same attempts.
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; synthesised fallback |
-| `ensemble.ts` | baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
+| `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
 | `markers.ts` | markers per track, sections between markers |
 | `own.ts` | exercises made in the app |
 | `attempt.ts` | one attempt as a state machine, hint points, lists, merge (newer state wins, conflict-free) (pure, tested) |

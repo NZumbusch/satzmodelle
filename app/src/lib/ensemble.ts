@@ -1,5 +1,6 @@
-// Who plays what in the baroque ensemble: the bass is cello and harpsichord, the harpsichord also realises
-// the chord like a figured bass, strings play the middle voices and a flute the top voice.
+// Who plays what in the string orchestra (cellos, violas, second and first violins) and in the baroque ensemble:
+// there the bass is cello and harpsichord, the harpsichord also realises the chord like a figured bass,
+// strings play the middle voices and a flute the top voice.
 import type { SampleSet } from './sampledata';
 
 /** One instrument's note; delay in seconds, level 1 = a leading voice. */
@@ -8,6 +9,32 @@ export interface Played { set: SampleSet; midi: number; delay: number; level: nu
 const RIGHT_HAND = { low: 55, high: 76, middle: 65 };
 /** lowest note the flute takes; below it a violin or viola plays */
 const FLUTE_FROM = 60;
+
+/** Notes outside a section's range go to the next lower or higher one. */
+const RANGE = { cello: [0, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 127] } as const;
+export type Section = keyof typeof RANGE;
+const SECTIONS = Object.keys(RANGE) as Section[];
+export function section(wanted: Section, midi: number): Section {
+  if (midi < RANGE[wanted][0]) return midi >= RANGE.viola[0] ? 'viola' : 'cello';
+  if (midi > RANGE[wanted][1]) return SECTIONS.slice(SECTIONS.indexOf(wanted)).find((s) => midi <= RANGE[s][1]) ?? 'violin1';
+  return wanted;
+}
+
+/** The sections for the voices above the bass, from the lowest up. */
+function upperSections(count: number): Section[] {
+  return Array.from({ length: count }, (_, i) => (i === count - 1 ? 'violin1' : i === count - 2 ? 'violin2' : 'viola'));
+}
+
+/** A chord (or a single bass note) for the string orchestra. */
+export function strings(chord: number[]): Played[] {
+  const [bass, ...upper] = [...chord].sort((a, b) => a - b);
+  if (bass === undefined) return [];
+  const s = upperSections(upper.length);
+  return [
+    { set: section('cello', bass), midi: bass, delay: 0, level: 1 },
+    ...upper.map((midi, i): Played => ({ set: section(s[i], midi), midi, delay: 0, level: 0.85 })),
+  ];
+}
 
 /**
  * The harpsichord's right hand: the chord's upper notes once each, in close position, placed differently from the
@@ -41,40 +68,47 @@ export function orchestrate(chord: number[], previous: number[] = []): { played:
   if (!notes.length) return { played: [], hand: previous };
   const [bass, ...upper] = notes;
   const hand = rightHand(notes, previous);
+  const flute = upper.length > 0 && upper[upper.length - 1] >= FLUTE_FROM;
+  const middle = flute ? upper.slice(0, -1) : upper;
+  // violas below, violins above
+  const sections = middle.map((_, i): Section => (i === 0 && flute ? 'viola' : i === middle.length - 1 ? 'violin1' : 'violin2'));
   const played: Played[] = [
-    { set: 'strings', midi: bass, delay: 0, level: 1 },
+    { set: section('cello', bass), midi: bass, delay: 0, level: 1 },
     { set: 'harpsichord', midi: bass, delay: 0, level: 0.8 },
     // slightly broken, from the bottom up
     ...hand.map((midi, i): Played => ({ set: 'harpsichord', midi, delay: 0.022 * (i + 1), level: 0.6 })),
-    ...upper.map((midi, i): Played => i === upper.length - 1 && midi >= FLUTE_FROM
-      ? { set: 'flute', midi, delay: 0, level: 0.75 }
-      : { set: 'strings', midi, delay: 0, level: 0.6 }),
+    ...middle.map((midi, i): Played => ({ set: section(sections[i], midi), midi, delay: 0, level: 0.6 })),
+    ...(flute ? [{ set: 'flute', midi: upper[upper.length - 1], delay: 0, level: 0.75 } as Played] : []),
   ];
   return { played, hand };
 }
 
-export type Role = 'bass' | 'middle' | 'top';
+export type Role = 'bass' | 'tenor' | 'alto' | 'top';
+const SECTION_OF: Record<Role, Section> = { bass: 'cello', tenor: 'viola', alto: 'violin2', top: 'violin1' };
+/** the role of the voice at a place counted from the bass */
+const roleAt = (place: number, voices: number): Role =>
+  place === 0 ? 'bass' : place === voices - 1 ? 'top' : place === voices - 2 ? 'alto' : 'tenor';
 
-/** One note of a written part: nothing is added, the harpsichord plays along with every voice. */
-export function playedInRole(midi: number, role: Role): Played[] {
+/** One note of a written part. Nothing is added; in the ensemble the harpsichord plays along with every voice. */
+export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble'): Played[] {
+  const set = section(SECTION_OF[role], midi);
+  if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }];
   const lead: Played = role === 'top' && midi >= FLUTE_FROM
     ? { set: 'flute', midi, delay: 0, level: 0.75 }
-    : { set: 'strings', midi, delay: 0, level: role === 'bass' ? 1 : 0.65 };
+    : { set, midi, delay: 0, level: role === 'bass' ? 1 : 0.65 };
   return [lead, { set: 'harpsichord', midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
 }
 
-/** Bass, middle and top voice of a score: by part, or by what sounds together if there is only one part. */
+/** The voices of a score, from bass to top: by part, or by what sounds together if there is only one part. */
 export function roles(notes: { part: number; midi: number; start: number; dur: number }[]): Role[] {
   const parts = [...new Set(notes.map((n) => n.part))];
   if (parts.length > 1) {
     const mean = (p: number) => { const x = notes.filter((n) => n.part === p); return x.reduce((a, n) => a + n.midi, 0) / x.length; };
-    const order = parts.map((p) => ({ p, m: mean(p) })).sort((a, b) => a.m - b.m);
-    const bass = order[0].p, top = order[order.length - 1].p;
-    return notes.map((n) => (n.part === bass ? 'bass' : n.part === top ? 'top' : 'middle'));
+    const order = parts.map((p) => ({ p, m: mean(p) })).sort((a, b) => a.m - b.m).map((x) => x.p);
+    return notes.map((n) => roleAt(order.indexOf(n.part), order.length));
   }
   return notes.map((n) => {
     const sounding = notes.filter((m) => m.start < n.start + 1e-6 && m.start + m.dur > n.start + 1e-6);
-    if (sounding.every((m) => m.midi >= n.midi)) return 'bass';
-    return sounding.every((m) => m.midi <= n.midi) ? 'top' : 'middle';
+    return roleAt(sounding.filter((m) => m.midi < n.midi).length, sounding.length);
   });
 }

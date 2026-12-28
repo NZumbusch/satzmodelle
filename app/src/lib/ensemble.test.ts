@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cadence } from './cadence';
-import { orchestrate, playedInRole, rightHand, roles } from './ensemble';
+import { orchestrate, playedInRole, rightHand, roles, section, strings } from './ensemble';
 import { parseKey } from './keys';
 
 const KEYS = ['C', 'Des', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
@@ -27,12 +27,19 @@ describe('baroque ensemble', () => {
     expect(rightHand([47, 62, 67, 74]).some((m) => m % 12 === 11)).toBe(false);
   });
   it('plays a single note with cello and harpsichord', () => {
-    expect(orchestrate([48]).played.map((p) => [p.set, p.midi])).toEqual([['strings', 48], ['harpsichord', 48]]);
+    expect(orchestrate([48]).played.map((p) => [p.set, p.midi])).toEqual([['cello', 48], ['harpsichord', 48]]);
+  });
+  it('gives each voice of a chord its own string section, within its range', () => {
+    expect(strings([48, 60, 64, 67]).map((p) => p.set)).toEqual(['cello', 'viola', 'violin2', 'violin1']);
+    expect(section('violin2', 50)).toBe('viola');
+    expect(section('viola', 45)).toBe('cello');
+    expect(section('cello', 74)).toBe('viola');
   });
   it('finds the voices of a score', () => {
     const n = (part: number, midi: number, start = 0) => ({ part, midi, start, dur: 1 });
-    expect(roles([n(0, 72), n(1, 48), n(2, 64)])).toEqual(['top', 'bass', 'middle']);
-    expect(roles([n(0, 48), n(0, 64), n(0, 72), n(0, 50, 1)])).toEqual(['bass', 'middle', 'top', 'bass']);
-    expect(playedInRole(72, 'top')[0].set).toBe('flute');
+    expect(roles([n(0, 72), n(1, 48), n(2, 64)])).toEqual(['top', 'bass', 'alto']);
+    expect(roles([n(0, 48), n(0, 64), n(0, 72), n(0, 50, 1)])).toEqual(['bass', 'alto', 'top', 'bass']);
+    expect(playedInRole(72, 'top', 'ensemble')[0].set).toBe('flute');
+    expect(playedInRole(72, 'top', 'strings').map((p) => p.set)).toEqual(['violin1']);
   });
 });
