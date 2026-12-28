@@ -61,6 +61,8 @@ follow from that and from feedback while using it on a tablet.
   closing the app gives nothing back. When the plays are used up, the recording stays locked until a new
   attempt. Unlimited recordings can be paused and sought.
 - **The solution opens only after "Fertig"**; then everything can be played freely to compare.
+- **An attempt can be given up without the solution.** It stays in the history as "abgebrochen", so new plays
+  are never gained silently. Attempts can be deleted from the history one by one.
 
 ## Player
 

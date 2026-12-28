@@ -28,6 +28,8 @@ export interface Dictation {
   title: string;
   startedAt: string;
   endedAt?: string;
+  /** ended without seeing the solution */
+  aborted?: boolean;
   limits: DictationLimits;
   /** plays started, by file */
   plays: Record<string, number>;
@@ -82,8 +84,12 @@ export function finish(d: Dictation, now = new Date()): Dictation {
   return { ...d, endedAt: at, updatedAt: at };
 }
 
-/** The running dictation of a concert, else the last one. */
+/** Give up without the solution. The attempt stays in the history. */
+export const abort = (d: Dictation, now = new Date()): Dictation => (d.endedAt ? d : { ...finish(d, now), aborted: true });
+
+/** The running dictation of a concert, else the last one; none after an aborted one, so that no solution shows. */
 export function currentDictation(list: Dictation[], concertId: string): Dictation | undefined {
   const own = list.filter((d) => d.concertId === concertId).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
-  return own.find((d) => !d.endedAt) ?? own.at(-1);
+  const last = own.at(-1);
+  return own.find((d) => !d.endedAt) ?? (last?.aborted ? undefined : last);
 }

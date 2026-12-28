@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createBackup, restoreBackup } from './backup';
-import { countPlay, currentDictation, finish, mayPlay, newDictation, parseConcert, playsOf } from './concerts';
+import { abort, countPlay, currentDictation, finish, mayPlay, newDictation, parseConcert, playsOf } from './concerts';
 import { openDB } from 'idb';
 import { DB_NAME, allAttempts, closeDb, allConcerts, allDictations, allModels, allPacks, deleteAllData, getFile, putDictations } from './db';
 import { importZip } from './importer';
@@ -58,6 +58,17 @@ describe('database', () => {
     old.close();
     expect(await allAttempts()).toEqual([{ id: 'a1', modelId: 'A' }]);
     expect(await allConcerts()).toEqual([]);
+  });
+});
+
+describe('giving up', () => {
+  it('keeps the attempt but never shows a solution', () => {
+    const first = finish(newDictation(c, { full: 1, part: 1 }, 'a', new Date('2026-01-01')));
+    const second = abort(newDictation(c, { full: 1, part: 1 }, 'b', new Date('2026-01-02')));
+    expect([second.aborted, !!second.endedAt]).toEqual([true, true]);
+    expect(abort(first)).toBe(first);
+    expect(currentDictation([first, second], c.id)).toBeUndefined();
+    expect(currentDictation([first], c.id)).toBe(first);
   });
 });
 

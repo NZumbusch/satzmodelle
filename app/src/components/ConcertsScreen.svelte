@@ -14,13 +14,13 @@
     <ul>
       {#each lib.concerts as c (c.id)}
         {@const own = lib.dictations.filter((d) => d.concertId === c.id)}
-        {@const done = own.filter((d) => d.endedAt).length}
+        {@const done = own.filter((d) => d.endedAt && !d.aborted).length}
         <li>
           <button class="item" onclick={() => go({ name: 'concert', id: c.id })}>
             <span class="title">{c.composer ? `${c.composer}: ` : ''}{c.title}</span>
             <span class="badges">
               <span class="badge">{c.parts.length === 1 ? t('con.parts1') : t('con.parts', { n: c.parts.length })}</span>
-              {#if own.length > done}<span class="badge warn">{t('con.running')}</span>{/if}
+              {#if own.some((d) => !d.endedAt)}<span class="badge warn">{t('con.running')}</span>{/if}
               <span class="badge">{done ? t('con.done', { n: done }) : t('con.new')}</span>
             </span>
           </button>

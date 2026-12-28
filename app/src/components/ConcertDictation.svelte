@@ -2,8 +2,8 @@
   // One concert: set the plays, listen and write on paper, finish, compare with the solution.
   import { onDestroy } from 'svelte';
   import Notation from './Notation.svelte';
-  import { currentDictation, limitFor, mayPlay, playsOf, totalPlays, type DictationLimits } from '../lib/concerts';
-  import { addPlay, discardDictation, finishDictation, startDictation } from '../lib/concerts.svelte';
+  import { currentDictation, limitFor, mayPlay, playsOf, totalPlays, type Dictation, type DictationLimits } from '../lib/concerts';
+  import { abortDictation, addPlay, discardDictation, finishDictation, startDictation } from '../lib/concerts.svelte';
   import { ask } from '../lib/dialog.svelte';
   import { joinPath } from '../lib/library';
   import { fileUrl } from '../lib/media';
@@ -90,6 +90,21 @@
     scrollTo(0, 0);
   }
 
+  async function giveUp() {
+    if (!d || !(await ask({ text: t('con.abort.confirm'), ok: 'con.abort', cancel: 'con.finish.no', danger: true }))) return;
+    stop();
+    await abortDictation(d);
+    setup = true;
+    scrollTo(0, 0);
+  }
+
+  async function remove(x: Dictation) {
+    if (!(await ask({ text: t('con.delete.confirm', { date: date(x) }), ok: 'common.delete', danger: true }))) return;
+    if (d?.id === x.id) { stop(); setup = true; }
+    await discardDictation(x.id);
+  }
+
+  const date = (x: Dictation) => new Date(x.startedAt).toLocaleString(settings.lang, { dateStyle: 'medium', timeStyle: 'short' });
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 </script>
 
@@ -171,8 +186,9 @@
       <h3>{t('con.history')}</h3>
       <ul class="past">
         {#each past as x (x.id)}
-          <li><span>{new Date(x.startedAt).toLocaleString(settings.lang, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-            <span class="muted small">{t('con.history.plays', { full: playsOf(x, concert.full), parts: totalPlays(x) - playsOf(x, concert.full) })}</span></li>
+          <li><span>{date(x)}{#if x.aborted}{' '}<span class="badge">{t('con.aborted')}</span>{/if}
+              <span class="muted small counts">{t('con.history.plays', { full: playsOf(x, concert.full), parts: totalPlays(x) - playsOf(x, concert.full) })}</span></span>
+            <button class="btn" aria-label={t('con.delete.of', { date: date(x) })} onclick={() => remove(x)}>{t('common.delete')}</button></li>
         {/each}
       </ul>
     </section>
@@ -185,7 +201,8 @@
       {:else}
         <span class="muted small">{t('con.finish.hint')}</span>
         <div class="btns">
-          {#if !totalPlays(d)}<button class="btn" onclick={() => { stop(); discardDictation(d.id); setup = true; }}>{t('con.change')}</button>{/if}
+          {#if !totalPlays(d)}<button class="btn" onclick={() => { stop(); discardDictation(d.id); setup = true; }}>{t('con.change')}</button>
+          {:else}<button class="btn" onclick={giveUp}>{t('con.abort')}</button>{/if}
           <button class="btn primary go" onclick={end}>{t('con.finish')}</button>
         </div>
       {/if}
@@ -215,7 +232,8 @@
   .progress { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; }
   .progress progress, .progress input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .time { font-variant-numeric: tabular-nums; }
-  .past li { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .past li { display: flex; justify-content: space-between; }
+  .counts { display: block; margin-top: 2px; }
   .err { color: var(--bad); }
   .muted { color: var(--muted); }
   .small { font-size: 13px; }

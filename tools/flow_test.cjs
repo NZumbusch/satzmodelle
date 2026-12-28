@@ -326,6 +326,34 @@ const tests = {
     await part(p, 'Ganzes').getByText('0× gehört').waitFor();
   },
 
+  async 'concert: giving up shows no solution; attempts can be deleted'(p) {
+    await openConcert(p);
+    await button(p, 'Diktat beginnen').click();
+    assert.equal(await button(p, 'Versuch abbrechen').count(), 0, 'nothing to give up before the first play');
+    await part(p, 'Tutti 1').getByRole('button').click();
+    await button(p, 'Versuch abbrechen').click();
+    await dialog(p).getByRole('button', { name: 'Versuch abbrechen' }).click();
+    await button(p, 'Diktat beginnen').waitFor();
+    assert.equal(await p.getByRole('heading', { name: 'Lösung' }).count(), 0);
+    await p.getByText('abgebrochen').waitFor();
+    await button(p, 'Konzerte').click(); await p.getByText('neu', { exact: true }).waitFor();
+    await p.locator('.item', { hasText: 'Demo-Konzert' }).click();
+    await button(p, 'Diktat beginnen').click();
+    await part(p, 'Tutti 1').getByRole('button').click();
+    await button(p, 'Fertig').click(); await dialog(p).getByRole('button', { name: 'Fertig' }).click();
+    const del = p.getByRole('button', { name: /^Versuch vom .* löschen$/ });
+    await del.nth(1).waitFor();
+    assert.equal(await del.count(), 2);
+    for (const left of [1, 0]) {
+      await del.first().click();
+      await dialog(p).getByRole('button', { name: 'Löschen' }).click();
+      await dialog(p).waitFor({ state: 'detached' });
+      await p.waitForFunction((n) => document.querySelectorAll('.past li').length === n, left);
+    }
+    await button(p, 'Diktat beginnen').waitFor();
+    await button(p, 'Konzerte').click(); await p.getByText('neu', { exact: true }).waitFor();
+  },
+
   async 'backup, reset, restore'(p) {
     await start(p); await record(p); await submit(p); await button(p, 'Geschafft').click(); await next(p); await ready(p);
     await button(p, 'Einstellungen').click();
