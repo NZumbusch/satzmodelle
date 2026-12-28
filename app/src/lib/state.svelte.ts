@@ -7,6 +7,7 @@ import { compareConcerts, type Dictation, type DictationLimits, type StoredConce
 import { convertSettings } from './legacy';
 import { DEFAULT_DEGREES, type DegreeSettings } from './degrees';
 import { DEFAULT_MODELS, type ModelSettings, type Tempo } from './models';
+import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import type { Voice } from './sampler';
 import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
@@ -34,6 +35,8 @@ export interface Settings {
   models: ModelSettings;
   /** passages like in a concerto (kind "phrase") */
   phrases: PhraseSettings & { tempo: Tempo };
+  /** balance and dynamics of Satzmodelle and passages */
+  mix: MixSettings;
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
   drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
@@ -56,6 +59,7 @@ const DEFAULTS: Settings = {
   degrees: DEFAULT_DEGREES,
   models: DEFAULT_MODELS,
   phrases: { ...DEFAULT_PHRASES, tempo: 'medium' },
+  mix: DEFAULT_MIX,
   speeds: {},
   updates: { auto: true, dismissed: 0 },
   drive: { enabled: false, email: '', lastSync: '', resetAt: '', full: false, recordings: false, wifiOnly: true },

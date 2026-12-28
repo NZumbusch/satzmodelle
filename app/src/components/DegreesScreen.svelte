@@ -9,6 +9,7 @@
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
+  import { BALANCES } from '../lib/mix';
   import { ROUND as PHRASES } from '../lib/phrases';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { pauseActive } from '../lib/playback';
@@ -20,7 +21,7 @@
   const ALL = [1, 2, 3, 4, 5, 6, 7];
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
-  const s = settings.degrees, m = settings.models, ph = settings.phrases;
+  const s = settings.degrees, m = settings.models, ph = settings.phrases, mix = settings.mix;
   let models = $state(false), phrases = $state(false);
   let round = $state.raw<Question[]>([]);
   let answers = $state<Answer[]>([]);
@@ -191,6 +192,13 @@
       <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
     {/if}
     <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} /></div>
+    {#if s.kind === 'model' || s.kind === 'phrase'}
+      <div>
+        {@render pick(t('mix.bass'), BALANCES.map((x) => ({ on: mix.bass === x, text: t(`mix.bass.${x}`), set: () => (mix.bass = x) })))}
+        {#if s.kind === 'phrase' && mix.bass !== 'clear'}<p class="note">{t('mix.note')}</p>{/if}
+        <label class="check"><input type="checkbox" bind:checked={mix.dynamics} onchange={saveSettings} />{t('mix.dynamics')}</label>
+      </div>
+    {/if}
     <button class="btn primary big" onclick={start}>{t('deg.start', { n: s.kind === 'phrase' ? PHRASES : ROUND })}</button>
   </section>
 {:else if q && a}

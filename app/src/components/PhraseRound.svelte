@@ -5,6 +5,7 @@
   import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
   import { TEMPI, type LineNote } from '../lib/models';
   import { excerpt, phraseRound, spelledKeyName, type Part, type Phrase } from '../lib/phrases';
+  import { bassInFront, mix } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { settings, t } from '../lib/state.svelte';
@@ -20,6 +21,7 @@
   let plays = $state(0);
   let open = $state(false);
   let plain = $state(false);
+  let front = $state(false);
 
   const p = $derived<Phrase | undefined>(round[at]);
   const g = $derived(grades[at]);
@@ -36,6 +38,7 @@
 
   function play(lines: LineNote[], cadence?: Phrase) {
     pauseActive();
+    if (open && front) lines = bassInFront(lines);
     playSounds(cadence ? [...cadenceSounds(cadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
   }
   function hear(cadence: boolean) {
@@ -44,14 +47,16 @@
     play(open && plain ? p.plain : p.lines, cadence ? p : undefined);
   }
   function start() {
-    round = phraseRound($state.snapshot(s), settings.degrees.mode);
+    // the plain version keeps an even balance, so that everything can be heard
+    round = phraseRound($state.snapshot(s), settings.degrees.mode)
+      .map((x) => ({ ...x, lines: mix(x.lines, settings.mix, x.form, x.parts.map((y) => x.harmonies[y.from].at)) }));
     grades = round.map(() => ({ bass: null, models: null }));
     show(0);
   }
   function show(i: number) {
     at = i;
     plays = 0;
-    open = plain = false;
+    open = plain = front = false;
     stopCadence();
     scrollTo(0, 0);
   }
@@ -86,6 +91,7 @@
       {#if s.decoration !== 'none'}
         <label class="check"><input type="checkbox" bind:checked={plain} />{t('phr.plain')}</label>
       {/if}
+      <label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
       {#each p.parts as part, i}
         {@const to = Math.min(part.to + 1, p.harmonies.length)}
         {@const from = p.harmonies[part.from].at}

@@ -4,6 +4,7 @@
   import Score from './Score.svelte';
   import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
   import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
+  import { bassInFront, mix } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
@@ -15,6 +16,7 @@
   let at = $state(0);
   let slot = $state(0);
   let checked = $state(false);
+  let front = $state(false);
   /** the model in the score: the right one, or one tapped to compare */
   let compared = $state.raw<ModelQuestion | null>(null);
 
@@ -34,17 +36,18 @@
 
   function play(lines: LineNote[], withCadence?: ModelQuestion) {
     pauseActive();
+    if (checked && front) lines = bassInFront(lines);
     playSounds(withCadence ? [...cadenceSounds(withCadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
   }
   function start() {
-    round = modelRound($state.snapshot(s), settings.degrees.mode, settings.degrees.newKey);
+    round = modelRound($state.snapshot(s), settings.degrees.mode, settings.degrees.newKey).map((x) => ({ ...x, lines: mix(x.lines, settings.mix, 'tutti', [0]) }));
     answers = round.map((x) => ({ model: null, bass: x.bass.map(() => null) }));
     open(0);
   }
   function open(i: number) {
     at = i;
     slot = 0;
-    checked = false;
+    checked = front = false;
     compared = null;
     scrollTo(0, 0);
     if (round[i]) play(round[i].lines, round[i]);
@@ -121,6 +124,7 @@
         <span>{t(`mod.${q.model}.hint`)}</span>
         <span class="muted small">{t(s.bass ? 'mod.compare.bass' : 'mod.compare')}</span>
       </div>
+      <label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
       {#if shown}
         <div>
           <strong>{model(shown.model)}</strong>
@@ -175,4 +179,6 @@
   li + li { border-top: 1px solid var(--line); }
   .muted { color: var(--muted); }
   .small { font-size: 13px; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
 </style>

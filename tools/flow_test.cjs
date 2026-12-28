@@ -424,6 +424,8 @@ const tests = {
     await button(p, 'Vivaldi-Abschnitte').click();
     await button(p, 'abwechselnd').click();
     await button(p, 'beide').click();
+    await button(p, 'schwer zu hören').click();
+    await p.getByLabel('Dynamik: laute').check();
     await button(p, '5 Aufgaben starten').click();
     for (let i = 1; i <= 5; i++) {
       await p.getByText(`Aufgabe ${i} von 5 · ${i % 2 ? 'Tutti' : 'Solo mit Modulation'}`).waitFor();
@@ -436,6 +438,7 @@ const tests = {
       const decorated = await p.locator('.score path').count();
       await p.getByLabel('Ohne Verzierungen hören').check();
       assert.ok(await p.locator('.score path').count() < decorated);
+      await p.getByLabel('Bass hervorheben').check();
       await button(p, 'Akkord 1 hören').first().click();
       await button(p, 'Kadenz hören').first().click();
       assert.equal(await button(p, i < 5 ? 'Weiter' : 'Zum Ergebnis').isDisabled(), true);

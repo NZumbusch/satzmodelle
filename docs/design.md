@@ -78,6 +78,8 @@ follow from that and from feedback while using it on a tablet.
   Epilog, a solo modulates and confirms the new key. The answer is written on paper and judged by yourself.
 - **A sequence enters only where it is prepared.** No parallel fifths or octaves, dissonances are prepared and
   resolved. Diminutions come in levels and can be taken away afterwards.
+- **The balance can be made harder.** As in recordings the bass can be weaker, more so in solos, and parts loud or soft.
+  It is even by default; with the solution the bass can be brought to the front.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
 - Rounds are not stored: they do not enter statistics, history or repetition.
 
