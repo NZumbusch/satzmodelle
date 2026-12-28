@@ -64,6 +64,16 @@ follow from that and from feedback while using it on a tablet.
 - **An attempt can be given up without the solution.** It stays in the history as "abgebrochen", so new plays
   are never gained silently. Attempts can be deleted from the history one by one.
 
+## Hearing degrees
+
+- **Always inside a key.** A cadence comes first, then a bass note, a chord or a progression, and the answer is
+  its degree. Single intervals without a key are left to other apps.
+- **Start small.** The degrees in play are chosen (1, 4 and 5 at first); after a round with nine of ten right
+  the app suggests the next one.
+- **Compare after answering.** Every degree, or every chord of a progression, can then be heard on its own.
+- **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
+- Rounds are not stored: they do not enter statistics, history or repetition.
+
 ## Player
 
 - **Markers instead of an A–B loop.** You listen, tap where sections start, name them, and practise

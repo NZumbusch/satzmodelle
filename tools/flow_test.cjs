@@ -354,6 +354,42 @@ const tests = {
     await button(p, 'Konzerte').click(); await p.getByText('neu', { exact: true }).waitFor();
   },
 
+  async 'degrees: a round of bass notes with feedback, then the result'(p) {
+    await button(p, 'Stufen').click();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      await button(p, 'Stufe 5').click();
+      const text = await p.getByRole('status').innerText();
+      assert.match(text, /Richtig|Es war Stufe [14]\./);
+      await button(p, 'Stufe 1').click(); // only plays now
+      assert.equal(await p.getByRole('status').innerText(), text);
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
+    await p.getByText('verwechselt mit 5').first().waitFor();
+    await button(p, 'Noch eine Runde').click();
+    await p.getByText('Aufgabe 1 von 10').waitFor();
+  },
+
+  async 'degrees: progressions with modulation'(p) {
+    await button(p, 'Stufen').click();
+    await button(p, 'Folgen').click();
+    await p.getByLabel('Manche Folgen modulieren').check();
+    await button(p, '10 Aufgaben starten').click();
+    assert.equal(await button(p, 'Prüfen').isDisabled(), true);
+    for (const d of ['I', 'IV', 'V', 'VI', 'I']) await button(p, `Stufe ${d}`).click();
+    assert.equal(await button(p, 'Prüfen').isDisabled(), true, 'the modulation is still open');
+    await button(p, 'nach V').click();
+    await button(p, 'Prüfen').click();
+    assert.match(await p.getByRole('status').innerText(), /Richtig|Lösung: .*(keine Modulation|Modulation nach)/s);
+    await button(p, 'Akkord 1 hören').click();
+    await button(p, 'Weiter').click();
+    await p.getByText('Aufgabe 2 von 10').waitFor();
+    await button(p, 'Auswahl ändern').click();
+    await button(p, '10 Aufgaben starten').waitFor();
+  },
+
   async 'backup, reset, restore'(p) {
     await start(p); await record(p); await submit(p); await button(p, 'Geschafft').click(); await next(p); await ready(p);
     await button(p, 'Einstellungen').click();

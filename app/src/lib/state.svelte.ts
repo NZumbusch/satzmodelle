@@ -5,6 +5,7 @@ import { allAttempts, allConcerts, allDictations, allModels, allOverrides, allPa
 import { byModel } from './attempt';
 import { compareConcerts, type Dictation, type DictationLimits, type StoredConcert } from './concerts';
 import { convertSettings } from './legacy';
+import { DEFAULT_DEGREES, type DegreeSettings } from './degrees';
 import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
 
 export interface Settings {
@@ -24,6 +25,8 @@ export interface Settings {
   exam: Conditions;
   /** plays allowed in a dictation, chosen before it starts */
   concerts: DictationLimits;
+  /** hearing degrees: what is asked */
+  degrees: DegreeSettings;
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
   drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
@@ -43,6 +46,7 @@ const DEFAULTS: Settings = {
   sessionSize: 10,
   exam: { plays: 3, timerMin: 0, timerAllow: 'none' },
   concerts: { full: 4, part: 5 },
+  degrees: DEFAULT_DEGREES,
   speeds: {},
   updates: { auto: true, dismissed: 0 },
   drive: { enabled: false, email: '', lastSync: '', resetAt: '', full: false, recordings: false, wifiOnly: true },
@@ -160,6 +164,7 @@ export type Route =
   | { name: 'practice' }
   | { name: 'concerts' }
   | { name: 'concert'; id: string }
+  | { name: 'degrees' }
   | { name: 'library' }
   | { name: 'model'; id: string }
   | { name: 'attempt'; id: string }
@@ -190,7 +195,7 @@ export function go(r: Route) {
 export function replace(r: Route) {
   return leave(() => (nav.stack[nav.stack.length - 1] = r));
 }
-export function home(name: 'start' | 'concerts' | 'library' | 'stats' | 'settings' = 'start') {
+export function home(name: 'start' | 'concerts' | 'degrees' | 'library' | 'stats' | 'settings' = 'start') {
   return leave(() => {
     nav.stack = [{ name: 'start' }];
     if (name !== 'start') nav.stack.push({ name });

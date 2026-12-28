@@ -13,6 +13,7 @@ app/
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
 │   │   ├── StatsScreen         statistics page (plain CSS bar charts, no chart library; tap readouts)
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
+│   │   ├── DegreesScreen       hearing degrees: bass notes, chords, progressions after a cadence
 │   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, Settings, UpdateCard, …
 │   └── lib/                    logic, mostly framework-free and unit-tested
 └── android/                    Capacitor project; native plugins in app/src/main/java/…
@@ -53,6 +54,7 @@ backup imported twice give the same attempts.
 | `library.ts` | manifest parsing, filter, hints, solution, task/score selection (pure, tested) |
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
+| `degrees.ts`, `cadence.ts` | questions, voicing, modulations and answers for hearing degrees (pure, tested); cadence and chords played live |
 | `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline synthesiser |

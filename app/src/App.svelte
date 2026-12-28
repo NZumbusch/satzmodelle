@@ -4,6 +4,7 @@
   import Practice from './components/practice/Practice.svelte';
   import ConcertsScreen from './components/ConcertsScreen.svelte';
   import ConcertDictation from './components/ConcertDictation.svelte';
+  import DegreesScreen from './components/DegreesScreen.svelte';
   import LibraryBrowser from './components/LibraryBrowser.svelte';
   import ModelDetail from './components/ModelDetail.svelte';
   import Settings from './components/Settings.svelte';
@@ -22,7 +23,7 @@
   import { scheduleSync } from './lib/sync.svelte';
 
   const route = $derived(nav.stack[nav.stack.length - 1]);
-  const tab = $derived(route.name === 'practice' ? 'start' : nav.stack.some((r) => r.name === 'concerts') ? 'concerts' : nav.stack.some((r) => r.name === 'stats') ? 'stats' : nav.stack.some((r) => r.name === 'settings') ? 'settings' : nav.stack.some((r) => r.name === 'library' || r.name === 'model' || r.name === 'editor') ? 'library' : 'start');
+  const tab = $derived(route.name === 'practice' ? 'start' : nav.stack.some((r) => r.name === 'concerts') ? 'concerts' : nav.stack.some((r) => r.name === 'degrees') ? 'degrees' : nav.stack.some((r) => r.name === 'stats') ? 'stats' : nav.stack.some((r) => r.name === 'settings') ? 'settings' : nav.stack.some((r) => r.name === 'library' || r.name === 'model' || r.name === 'editor') ? 'library' : 'start');
 
   $effect(() => { document.documentElement.lang = settings.lang; });
   $effect(() => {
@@ -71,9 +72,13 @@
   <nav>
     <button class="tab" class:on={tab === 'start'} onclick={() => home('start')}>{t('nav.practice')}</button>
     <button class="tab" class:on={tab === 'concerts'} onclick={() => home('concerts')}>{t('nav.concerts')}</button>
+    <button class="tab" class:on={tab === 'degrees'} onclick={() => home('degrees')}>{t('nav.degrees')}</button>
     <button class="tab" class:on={tab === 'library'} onclick={() => home('library')}>{t('nav.library')}</button>
     <button class="tab" class:on={tab === 'stats'} onclick={() => home('stats')}>{t('nav.stats')}</button>
-    <button class="tab" class:on={tab === 'settings'} onclick={() => home('settings')}>{t('nav.settings')}</button>
+    <button class="tab" class:on={tab === 'settings'} onclick={() => home('settings')} aria-label={t('nav.settings')}>
+      <span class="word">{t('nav.settings')}</span>
+      <svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" /></svg>
+    </button>
   </nav>
 </header>
 
@@ -96,6 +101,8 @@
       <ConcertsScreen />
     {:else if route.name === 'concert'}
       <ConcertDictation id={route.id} />
+    {:else if route.name === 'degrees'}
+      <DegreesScreen />
     {:else if route.name === 'library'}
       <LibraryBrowser />
     {:else if route.name === 'model'}
@@ -129,6 +136,11 @@
   .tab.on { color: var(--text); background: var(--surface-2); }
   main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 1200px; margin: 0 auto; }
   .muted { color: var(--muted); }
+  .gear { display: none; width: 22px; height: 22px; fill: currentColor; vertical-align: middle; }
+  @media (max-width: 620px) {
+    .word { display: none; }
+    .gear { display: inline; }
+  }
   @media (max-width: 520px) {
     .tab { padding: 8px; font-size: 14px; }
     h1 { display: none; }

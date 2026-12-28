@@ -1,4 +1,4 @@
-// A short cadence (I–IV–V–I, minor: i–iv–V–i) to hear the key, played live with the synth's timbre.
+// A short cadence (I–IV–V–I, minor: i–iv–V–i) to hear the key, and other chords, played live with the synth's timbre.
 import { audioContext } from './player';
 import { parseKey, type Key } from './keys';
 import { HARMONICS, type Voice } from './synth';
@@ -32,10 +32,19 @@ export function cadencePlaying() {
   return !!current && audioContext().currentTime < current.end;
 }
 
+const CADENCE_LENGTHS = [0.75, 0.75, 0.75, 1.6];
+export interface Sound { notes: number[]; seconds: number }
+/** The cadence as sounds; an empty chord is a rest. */
+export const cadenceSounds = (k: Key): Sound[] => cadence(k).map((notes, i) => ({ notes, seconds: CADENCE_LENGTHS[i] }));
+
 /** Plays the cadence for a German key name ("fis-Moll"); returns its length in seconds, 0 if the key is unknown. */
 export function playCadence(keyName: string, voice: Voice = 'piano', volume = 1): number {
   const k = parseKey(keyName);
-  if (!k) return 0;
+  return k ? playSounds(cadenceSounds(k), voice, volume) : 0;
+}
+
+/** Plays chords one after the other; returns the length in seconds. */
+export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1): number {
   stopCadence();
   const ctx = audioContext();
   void ctx.resume();
@@ -44,11 +53,9 @@ export function playCadence(keyName: string, voice: Voice = 'piano', volume = 1)
   const master = ctx.createGain();
   master.gain.value = 0.7 * volume;
   master.connect(ctx.destination);
-  const lens = [0.75, 0.75, 0.75, 1.6];
   let t = ctx.currentTime + 0.05;
-  cadence(k).forEach((chord, i) => {
-    const len = lens[i];
-    for (const midi of chord) {
+  for (const { notes, seconds: len } of sounds) {
+    for (const midi of notes) {
       const o = ctx.createOscillator();
       o.setPeriodicWave(wave);
       o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
@@ -63,7 +70,7 @@ export function playCadence(keyName: string, voice: Voice = 'piano', volume = 1)
       o.stop(t + len + 0.4);
     }
     t += len;
-  });
+  }
   current = { gain: master, end: t };
   return t - ctx.currentTime;
 }

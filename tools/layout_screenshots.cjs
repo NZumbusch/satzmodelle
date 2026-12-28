@@ -81,6 +81,17 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.locator('dialog[open]').getByRole('button', { name: 'Fertig' }).click();
     await p.waitForTimeout(400);
     await shot('8concert-done');
+    await p.getByRole('button', { name: 'Stufen', exact: true }).click();
+    await p.getByRole('button', { name: 'Folgen' }).click();
+    await p.getByLabel('Manche Folgen modulieren').check();
+    await shot('9degrees-setup');
+    await p.getByRole('button', { name: '10 Aufgaben starten' }).click();
+    for (const d of ['I', 'IV', 'V']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
+    await shot('9degrees');
+    for (const d of ['V', 'I']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
+    await p.getByRole('button', { name: 'nach V', exact: true }).click();
+    await p.getByRole('button', { name: 'Prüfen' }).click();
+    await shot('9degrees-answer');
     await p.getByRole('button', { name: 'Einstellungen' }).click();
     await shot('6settings');
     if (errs.length) console.log(sz, errs);
