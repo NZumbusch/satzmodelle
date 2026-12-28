@@ -36,9 +36,8 @@ Dorico, MuseScore or Sibelius.
   MusicXML, pitch-shifted for recordings), **markers** you place while listening to split a piece into
   sections, jump to them and repeat one section, optional count-in, background playback with
   lock-screen controls.
-- **Own exercises from MusicXML**: rendered as a score, played with sampled piano, organ or strings, or a
-  synthesised harpsichord, so any
-  tempo and key works.
+- **Own exercises from MusicXML**: rendered as a score, played with sampled piano, organ, strings, harpsichord or
+  a baroque ensemble (continuo, strings, flute), so any tempo and key works.
 - **Progress and statistics**: self-rating per exercise, history, "not yet secure" filter; a statistics
   page shows how secure each piece is, success rate, hints needed, strong and weak models, weekly
   activity, and what to practise next. Pieces removed from the library keep their progress.

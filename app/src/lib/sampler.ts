@@ -1,51 +1,60 @@
 // Plays notes with recorded instruments (public/samples), live or into an offline render.
-// The harpsichord has no samples: it is synthesised, and so is everything if samples cannot be loaded.
-import { SAMPLES } from './sampledata';
+// If samples cannot be loaded, a simple synthesiser plays.
+import { orchestrate, type Played } from './ensemble';
+import { SAMPLES, type SampleSet } from './sampledata';
 
-export type Voice = 'piano' | 'organ' | 'strings' | 'harpsichord';
-export const VOICES: Voice[] = ['piano', 'organ', 'strings', 'harpsichord'];
+/** what the user chooses; the ensemble combines several sample sets */
+export type Voice = 'piano' | 'organ' | 'strings' | 'harpsichord' | 'ensemble';
+export const VOICES: Voice[] = ['piano', 'organ', 'strings', 'harpsichord', 'ensemble'];
+const ENSEMBLE: SampleSet[] = ['strings', 'harpsichord', 'flute'];
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
-export type Instrument = { voice: Voice; samples: Sample[] | null };
+interface Part { set: SampleSet; samples: Sample[] | null }
+export interface Instrument { voice: Voice; parts: Partial<Record<SampleSet, Part>> }
 
-const HARMONICS: Record<Voice, number[]> = {
+const HARMONICS: Record<SampleSet, number[]> = {
   piano: [0, 1, 0.45, 0.22, 0.12, 0.06, 0.03],
   harpsichord: [0, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1],
   organ: [0, 1, 0.6, 0.15, 0.3, 0.05, 0.12],
   strings: [0, 1, 0.6, 0.4, 0.25, 0.15, 0.1],
+  flute: [0, 1, 0.3, 0.1, 0.04],
 };
 /** evens out how loud the instruments are; seconds a note takes to end */
-const GAIN: Record<Voice, number> = { piano: 1.7, organ: 0.8, strings: 0.8, harpsichord: 0.35 };
-const RELEASE: Record<Voice, number> = { piano: 0.09, organ: 0.06, strings: 0.12, harpsichord: 0.03 };
+const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, strings: 0.8, harpsichord: 1.3, flute: 0.8 };
+const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, strings: 0.12, harpsichord: 0.05, flute: 0.08 };
 
-const loading = new Map<Voice, Promise<Instrument>>();
+const loading = new Map<SampleSet, Promise<Part>>();
 const loaded = new Map<Voice, Instrument>();
 
 /** The instrument if it is ready. */
 export const readyInstrument = (voice: Voice) => loaded.get(voice);
 
-export function loadInstrument(voice: Voice, ctx: BaseAudioContext): Promise<Instrument> {
-  let p = loading.get(voice);
-  if (!p) {
-    p = load(voice, ctx).then((i) => { loaded.set(voice, i); return i; });
-    loading.set(voice, p);
-  }
-  return p;
+export async function loadInstrument(voice: Voice, ctx: BaseAudioContext): Promise<Instrument> {
+  const have = loaded.get(voice);
+  if (have) return have;
+  const sets = voice === 'ensemble' ? ENSEMBLE : [voice];
+  const parts = await Promise.all(sets.map((set) => {
+    let p = loading.get(set);
+    if (!p) loading.set(set, (p = load(set, ctx)));
+    return p;
+  }));
+  const inst: Instrument = { voice, parts: Object.fromEntries(parts.map((p) => [p.set, p])) };
+  loaded.set(voice, inst);
+  return inst;
 }
 
-async function load(voice: Voice, ctx: BaseAudioContext): Promise<Instrument> {
-  if (voice === 'harpsichord') return { voice, samples: null };
+async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
   try {
-    const samples = await Promise.all(SAMPLES[voice].map(async ([midi, from, to]): Promise<Sample> => {
-      const r = await fetch(`samples/${voice}/${midi}.mp3`);
+    const samples = await Promise.all(SAMPLES[set].map(async ([midi, from, to]): Promise<Sample> => {
+      const r = await fetch(`samples/${set}/${midi}.mp3`);
       if (!r.ok) throw new Error(`${r.status}`);
       return { midi, buffer: await ctx.decodeAudioData(await r.arrayBuffer()), ...(to ? { loop: [from!, to] as [number, number] } : {}) };
     }));
-    return { voice, samples };
+    return { set, samples };
   } catch (e) {
-    console.warn('samples missing, using the synthesiser', voice, e);
-    return { voice, samples: null };
+    console.warn('samples missing, using the synthesiser', set, e);
+    return { set, samples: null };
   }
 }
 
@@ -54,18 +63,41 @@ export function closest<T extends { midi: number }>(samples: T[], midi: number):
   return samples.reduce((a, b) => (Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a));
 }
 
-const waves = new WeakMap<BaseAudioContext, Map<Voice, PeriodicWave>>();
-function wave(ctx: BaseAudioContext, voice: Voice) {
+const waves = new WeakMap<BaseAudioContext, Map<SampleSet, PeriodicWave>>();
+function wave(ctx: BaseAudioContext, set: SampleSet) {
   let m = waves.get(ctx);
   if (!m) waves.set(ctx, (m = new Map()));
-  let w = m.get(voice);
-  if (!w) m.set(voice, (w = ctx.createPeriodicWave(new Float32Array(HARMONICS[voice]), new Float32Array(HARMONICS[voice].length))));
+  let w = m.get(set);
+  if (!w) m.set(set, (w = ctx.createPeriodicWave(new Float32Array(HARMONICS[set]), new Float32Array(HARMONICS[set].length))));
   return w;
 }
 
 /** One note from `at` for `seconds`; level 1 = a single melody note. */
 export function playNote(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, at: number, seconds: number, level = 1) {
-  const { voice, samples } = inst;
+  const part = inst.parts[inst.voice === 'ensemble' ? 'strings' : inst.voice];
+  if (part) playPart(ctx, out, part, midi, at, seconds, level);
+}
+
+/** Notes given to the instruments of the ensemble. */
+export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, played: Played[], at: number, seconds: number, level = 1) {
+  for (const p of played) {
+    const part = inst.parts[p.set];
+    if (part) playPart(ctx, out, part, p.midi, at + p.delay, seconds - p.delay, level * p.level);
+  }
+}
+
+/** A chord; `hand` is what this returned for the chord before (the ensemble's harpsichord moves little). */
+export function playChord(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, notes: number[], at: number, seconds: number, hand: number[] = []): number[] {
+  if (inst.voice !== 'ensemble') {
+    for (const midi of notes) playNote(ctx, out, inst, midi, at, seconds, notes.length > 1 ? 0.65 : 1);
+    return hand;
+  }
+  const o = orchestrate(notes, hand);
+  playEnsemble(ctx, out, inst, o.played, at, seconds, notes.length > 1 ? 0.65 : 1);
+  return o.hand;
+}
+
+function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part, midi: number, at: number, seconds: number, level: number) {
   const g = ctx.createGain();
   g.connect(out);
   const end = at + Math.max(0.05, seconds);
@@ -75,22 +107,22 @@ export function playNote(ctx: BaseAudioContext, out: AudioNode, inst: Instrument
     n.buffer = s.buffer;
     n.playbackRate.value = 2 ** ((midi - s.midi) / 12);
     if (s.loop) { n.loop = true; [n.loopStart, n.loopEnd] = s.loop; }
-    g.gain.setValueAtTime(level * GAIN[voice], at);
-    g.gain.setTargetAtTime(0, end - 0.02, RELEASE[voice]);
+    g.gain.setValueAtTime(level * GAIN[set], at);
+    g.gain.setTargetAtTime(0, end - 0.02, RELEASE[set]);
     n.connect(g);
     n.start(at);
     n.stop(end + 1);
     return;
   }
   const o = ctx.createOscillator();
-  const f = 440 * 2 ** ((midi - 69) / 12), peak = level * 0.35, held = voice === 'organ' || voice === 'strings';
-  o.setPeriodicWave(wave(ctx, voice));
+  const f = 440 * 2 ** ((midi - 69) / 12), peak = level * 0.35, held = set !== 'piano' && set !== 'harpsichord';
+  o.setPeriodicWave(wave(ctx, set));
   o.frequency.value = f;
   g.gain.setValueAtTime(0, at);
   g.gain.linearRampToValueAtTime(peak, at + (held ? 0.02 : 0.004));
   // piano-like decay, faster for high notes
-  if (!held) g.gain.setTargetAtTime(peak * 0.25, at + 0.004, voice === 'harpsichord' ? 0.25 : 0.5 * (440 / Math.max(110, f)) ** 0.3);
-  g.gain.setTargetAtTime(0, end - 0.02, RELEASE[voice]);
+  if (!held) g.gain.setTargetAtTime(peak * 0.25, at + 0.004, set === 'harpsichord' ? 0.25 : 0.5 * (440 / Math.max(110, f)) ** 0.3);
+  g.gain.setTargetAtTime(0, end - 0.02, RELEASE[set]);
   o.connect(g);
   o.start(at);
   o.stop(end + 0.6);

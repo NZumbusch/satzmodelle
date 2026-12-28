@@ -1,7 +1,7 @@
 // A short cadence (I–IV–V–I, minor: i–iv–V–i) to hear the key, and other chords, played live.
 import { audioContext } from './player';
 import { parseKey, type Key } from './keys';
-import { loadInstrument, output, playNote, readyInstrument, type Instrument, type Voice } from './sampler';
+import { loadInstrument, output, playChord, readyInstrument, type Instrument, type Voice } from './sampler';
 
 // upper voices relative to the tonic, close position with smooth voice leading; bass steps
 const UPPER = {
@@ -53,8 +53,9 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1):
   const schedule = (inst: Instrument) => {
     if (current !== mine) return; // stopped or replaced while loading
     let t = ctx.currentTime + 0.05;
+    let hand: number[] = [];
     for (const { notes, seconds } of sounds) {
-      for (const midi of notes) playNote(ctx, input, inst, midi, t, seconds, notes.length > 1 ? 0.65 : 1);
+      hand = playChord(ctx, input, inst, notes, t, seconds, hand);
       t += seconds;
     }
     mine.end = t;

@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { cadence } from './cadence';
+import { orchestrate, playedInRole, rightHand, roles } from './ensemble';
+import { parseKey } from './keys';
+
+const KEYS = ['C', 'Des', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
+
+describe('baroque ensemble', () => {
+  it('keeps bass and top voice, and the harpsichord adds no pitch class', () => {
+    for (const k of KEYS) for (const mode of ['Dur', 'Moll']) {
+      const key = parseKey(mode === 'Dur' ? `${k}-Dur` : `${k.toLowerCase()}-Moll`);
+      if (!key) continue;
+      let hand: number[] = [];
+      for (const chord of cadence(key)) {
+        const r = orchestrate(chord, hand);
+        hand = r.hand;
+        const all = r.played.map((p) => p.midi);
+        expect(Math.min(...all)).toBe(chord[0]);
+        expect(Math.max(...all)).toBe(Math.max(...chord));
+        expect(new Set(hand.map((m) => m % 12))).toEqual(new Set(chord.slice(1).map((m) => m % 12)));
+        expect(hand[hand.length - 1] - hand[0]).toBeLessThan(12);
+      }
+    }
+  });
+  it('does not double a leading note in the bass', () => {
+    // V6 in C: B in the bass, G D G above
+    expect(rightHand([47, 62, 67, 74]).some((m) => m % 12 === 11)).toBe(false);
+  });
+  it('plays a single note with cello and harpsichord', () => {
+    expect(orchestrate([48]).played.map((p) => [p.set, p.midi])).toEqual([['strings', 48], ['harpsichord', 48]]);
+  });
+  it('finds the voices of a score', () => {
+    const n = (part: number, midi: number, start = 0) => ({ part, midi, start, dur: 1 });
+    expect(roles([n(0, 72), n(1, 48), n(2, 64)])).toEqual(['top', 'bass', 'middle']);
+    expect(roles([n(0, 48), n(0, 64), n(0, 72), n(0, 50, 1)])).toEqual(['bass', 'middle', 'top', 'bass']);
+    expect(playedInRole(72, 'top')[0].set).toBe('flute');
+  });
+});
