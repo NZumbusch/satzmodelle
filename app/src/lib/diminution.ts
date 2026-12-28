@@ -46,6 +46,8 @@ const around = (h: Harmony, next: Harmony) => [...h.voices, ...next.voices];
 
 function topFigure(id: TopFigure, h: Harmony, next: Harmony): Figure {
   const [b, a, t] = h.voices, k = h.key, n = h.dur * GRID, x = next.voices[2];
+  // over a suspension the note it resolves to already counts
+  const own = next.root === h.root ? around(h, next) : h.voices;
   const fill = (cell: Pitch[]) => each(1, Array.from({ length: n }, (_, i) => cell[i % cell.length]));
   const third = below(b, a);
   switch (id) {
@@ -53,12 +55,12 @@ function topFigure(id: TopFigure, h: Harmony, next: Harmony): Figure {
     case 'repeat': return each(2, Array<Pitch>(n / 2).fill(t));
     case 'broken': return fill([t, a, third, a]);
     case 'mixed': return n < 8 ? fill([t, a, third, a]) : [...each(2, Array<Pitch>(n / 4).fill(t)), ...each(1, Array.from({ length: n / 2 }, (_, i) => [t, third, a, third][i % 4]))];
-    case 'turn': return fill([t, neighbour(k, h.voices, t, 1), t, neighbour(k, h.voices, t, -1)]);
+    case 'turn': return fill([t, neighbour(k, own, t, 1), t, neighbour(k, own, t, -1)]);
     case 'run': {
-      if (n < 8) return fill([t, neighbour(k, h.voices, t, 1), t, neighbour(k, h.voices, t, -1)]);
+      if (n < 8) return fill([t, neighbour(k, own, t, 1), t, neighbour(k, own, t, -1)]);
       // the last four notes run into the next one, from the side that is further away
       const d: 1 | -1 = x.m > t.m ? 1 : -1, back = steps(next.key, around(h, next), x, d === 1 ? -1 : 1, 4).reverse();
-      const lead: Pitch[] = [t, neighbour(k, h.voices, t, -1), t, neighbour(k, h.voices, t, 1)];
+      const lead: Pitch[] = [t, neighbour(k, own, t, -1), t, neighbour(k, own, t, 1)];
       return each(1, [...Array.from({ length: n - 4 }, (_, i) => lead[i % 4]), ...back]);
     }
   }
