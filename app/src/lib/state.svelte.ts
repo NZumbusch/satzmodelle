@@ -6,7 +6,8 @@ import { byModel } from './attempt';
 import { compareConcerts, type Dictation, type DictationLimits, type StoredConcert } from './concerts';
 import { convertSettings } from './legacy';
 import { DEFAULT_DEGREES, type DegreeSettings } from './degrees';
-import { DEFAULT_MODELS, type ModelSettings } from './models';
+import { DEFAULT_MODELS, type ModelSettings, type Tempo } from './models';
+import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import type { Voice } from './sampler';
 import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
 
@@ -31,6 +32,8 @@ export interface Settings {
   degrees: DegreeSettings;
   /** hearing Satzmodelle (kind "model"): which ones, with the bass or not, how fast */
   models: ModelSettings;
+  /** passages like in a concerto (kind "phrase") */
+  phrases: PhraseSettings & { tempo: Tempo };
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
   drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
@@ -52,6 +55,7 @@ const DEFAULTS: Settings = {
   concerts: { full: 4, part: 5 },
   degrees: DEFAULT_DEGREES,
   models: DEFAULT_MODELS,
+  phrases: { ...DEFAULT_PHRASES, tempo: 'medium' },
   speeds: {},
   updates: { auto: true, dismissed: 0 },
   drive: { enabled: false, email: '', lastSync: '', resetAt: '', full: false, recordings: false, wifiOnly: true },

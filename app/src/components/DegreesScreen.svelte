@@ -2,21 +2,26 @@
   // Hearing degrees after a cadence: choose, answer ten questions, see what was mixed up.
   import { onDestroy } from 'svelte';
   import ModelRound from './ModelRound.svelte';
+  import PhraseRound from './PhraseRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
   import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type DegreeSettings, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
+  import { DECORATIONS } from '../lib/diminution';
+  import { ROUND as PHRASES } from '../lib/phrases';
+  import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
-  const KINDS: DegreeSettings['kind'][] = ['bass', 'chord', 'progression', 'model'];
+  const KINDS: DegreeSettings['kind'][] = ['bass', 'chord', 'progression', 'model', 'phrase'];
+  const FORMS = ['tutti', 'solo', 'both'] as const;
   const MODES = ['major', 'minor', 'both'] as const;
   const ALL = [1, 2, 3, 4, 5, 6, 7];
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
-  const s = settings.degrees, m = settings.models;
-  let models = $state(false);
+  const s = settings.degrees, m = settings.models, ph = settings.phrases;
+  let models = $state(false), phrases = $state(false);
   let round = $state.raw<Question[]>([]);
   let answers = $state<Answer[]>([]);
   let at = $state(0);
@@ -47,6 +52,10 @@
 
   /* ---- round */
   function start() {
+    if (s.kind === 'phrase') {
+      phrases = true;
+      return;
+    }
     if (s.kind === 'model') {
       models = true;
       return;
@@ -99,6 +108,11 @@
     });
     return [...rows].sort((x, y) => x[0] - y[0]);
   });
+  function toggleSequence(x: SequenceId) {
+    const have = ph.models.includes(x);
+    if (have && ph.models.length <= 2) return;
+    ph.models = have ? ph.models.filter((y) => y !== x) : [...ph.models, x];
+  }
   function toggleModel(x: ModelId) {
     const have = m.models.includes(x);
     if (have && m.models.length <= 2) return;
@@ -127,6 +141,8 @@
 
 {#if models}
   <ModelRound onleave={() => (models = false)} />
+{:else if phrases}
+  <PhraseRound onleave={() => (phrases = false)} />
 {:else if !round.length}
   <section class="card setup">
     <h2>{t('deg.title')}</h2>
@@ -139,6 +155,20 @@
       </div>
       <label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>
       {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: m.tempo === x, text: t(`mod.tempo.${x}`), set: () => (m.tempo = x) })))}
+    {:else if s.kind === 'phrase'}
+      <p class="note">{t('phr.intro')}</p>
+      {@render pick(t('phr.form'), FORMS.map((x) => ({ on: ph.form === x, text: t(`phr.form.${x}`), set: () => (ph.form = x) })))}
+      <div>
+        {@render pick(t('phr.decoration'), DECORATIONS.map((x) => ({ on: ph.decoration === x, text: t(`phr.decoration.${x}`), set: () => (ph.decoration = x) })))}
+      </div>
+      <div>
+        {@render pick(t('phr.models'), SEQUENCES.map((x) => ({ on: ph.models.includes(x), text: t(`seq.${x}`), set: () => toggleSequence(x) })))}
+        <p class="note">{t('phr.models.note')}</p>
+      </div>
+      {#if ph.form !== 'solo'}
+        <label class="check"><input type="checkbox" bind:checked={ph.ordinary} onchange={saveSettings} />{t('phr.ordinary')}</label>
+      {/if}
+      {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: ph.tempo === x, text: t(`mod.tempo.${x}`), set: () => (ph.tempo = x) })))}
     {:else}
     <div>
       {@render pick(t('deg.degrees'), ALL.map((d) => ({ on: s.degrees.includes(d), text: name(d), set: () => toggle(d) })))}
@@ -147,9 +177,9 @@
     {/if}
     <div>
       {@render pick(t('deg.mode'), MODES.map((m) => ({ on: s.mode === m, text: t(`deg.mode.${m}`), set: () => (s.mode = m) })))}
-      {#if s.mode !== 'major'}<p class="note">{t(s.kind === 'model' ? 'mod.minor.note' : 'deg.minor.note')}</p>{/if}
+      {#if s.mode !== 'major' && s.kind !== 'phrase'}<p class="note">{t(s.kind === 'model' ? 'mod.minor.note' : 'deg.minor.note')}</p>{/if}
     </div>
-    {@render pick(t('deg.key'), [false, true].map((n) => ({ on: s.newKey === n, text: t(n ? 'deg.key.new' : 'deg.key.same'), set: () => (s.newKey = n) })))}
+    {#if s.kind !== 'phrase'}{@render pick(t('deg.key'), [false, true].map((n) => ({ on: s.newKey === n, text: t(n ? 'deg.key.new' : 'deg.key.same'), set: () => (s.newKey = n) })))}{/if}
     {#if s.kind === 'progression'}
       {@render pick(t('deg.length'), [3, 4, 5, 6].map((n) => ({ on: length === n, text: String(n), off: modulation && n < MIN_MODULATING, set: () => (s.length = n) })))}
       <div>
@@ -161,7 +191,7 @@
       <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
     {/if}
     <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} /></div>
-    <button class="btn primary big" onclick={start}>{t('deg.start', { n: ROUND })}</button>
+    <button class="btn primary big" onclick={start}>{t('deg.start', { n: s.kind === 'phrase' ? PHRASES : ROUND })}</button>
   </section>
 {:else if q && a}
   <section class="card task">

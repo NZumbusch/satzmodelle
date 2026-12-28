@@ -74,6 +74,11 @@ follow from that and from feedback while using it on a tablet.
 - **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
 - **Satzmodelle lead towards the dictations.** The model is named and its bass written as degrees; held notes stay
   held, so that suspensions can be heard. Models with the same bass are meant to be told apart by the upper voices.
+- **Passages like in a concerto** put sequences between ordinary chords. A tutti has Vordersatz, Fortspinnung and
+  Epilog, a solo modulates and confirms the new key. The answer is written on paper and judged by yourself.
+- **A sequence enters only where it is prepared.** No parallel fifths or octaves, dissonances are prepared and
+  resolved. Diminutions come in levels and can be taken away afterwards.
+- **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
 - Rounds are not stored: they do not enter statistics, history or repetition.
 
 ## Player

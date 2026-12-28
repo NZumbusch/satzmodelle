@@ -102,6 +102,16 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await shot('9models');
     await p.getByRole('button', { name: 'Prüfen' }).click();
     await shot('9models-answer');
+    await p.getByRole('button', { name: 'Auswahl ändern' }).click();
+    await p.getByRole('button', { name: 'Vivaldi-Abschnitte', exact: true }).click();
+    await p.getByRole('button', { name: 'beide', exact: true }).click();
+    await shot('9phrases-setup');
+    await p.getByRole('button', { name: '5 Aufgaben starten' }).click();
+    await p.getByRole('button', { name: 'Mit Kadenz hören' }).click();
+    await p.getByRole('button', { name: 'Lösung zeigen' }).click();
+    await shot('9phrases-solution');
+    await p.getByLabel('Ohne Verzierungen hören').check();
+    await shot('9phrases-plain');
     await p.getByRole('button', { name: 'Einstellungen' }).click();
     await shot('6settings');
     if (errs.length) console.log(sz, errs);

@@ -30,7 +30,9 @@ Dorico, MuseScore or Sibelius.
 - **Concerts for dictation**: a whole movement and its sections with a limited number of plays each; you
   write on paper, and the solution opens only when you finish.
 - **Hearing degrees**: after a cadence, name bass notes, chords or whole progressions, also with modulations;
-  or recognise Satzmodelle (falling fifths, fauxbourdon, 7-6, 5-6, Monte, Parallelismus) and their bass.
+  or recognise Satzmodelle (falling fifths, fauxbourdon, 7-6, 5-6, Monte, Parallelismus) and their bass;
+  or write down whole passages like those of a Vivaldi concerto (tutti or modulating solo, with or without
+  diminutions) and compare them with a score of all voices.
 - **History**: every opened exercise with its recording, hints and outcome; timed exercises you did not
   submit stay hidden until their time is over.
 - **Player for practising by ear**: speed 50–150 % without changing pitch, transposition (exact for
@@ -67,7 +69,8 @@ The library is stored only in the app's private storage on the device and exclud
 backups. The app has no analytics. It goes online only for what you turn on: the update check
 (GitHub Pages) and Google Drive sync into your own Drive. This repository never contains teaching
 material; CI enforces that ([privacy check](tools/privacy_check.py)). The only audio in it are free
-[instrument samples](app/public/samples/README.md) (Salamander Grand Piano, CC BY 3.0; VSCO 2 CE, CC0).
+[instrument samples](app/public/samples/README.md) (Salamander Grand Piano, CC BY 3.0; Sonatina Symphonic Orchestra,
+CC Sampling Plus 1.0, non-commercial only; VSCO 2 CE and VCSL, CC0).
 
 ## Documentation
 

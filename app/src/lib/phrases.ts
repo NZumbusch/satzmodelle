@@ -1,0 +1,362 @@
+// Passages like those of a Vivaldi concerto: an opening, a sequence or ordinary chords, a cadence (tutti), or a
+// modulation through one or two sequences (solo). The upper voices are found by searching for the smoothest
+// way through all chords; a sequence only enters where its dissonances are prepared. Pure.
+import { decorate, type Decoration } from './diminution';
+import { slice, type LineNote } from './models';
+import { NATURAL, SEQUENCES, WEIGHT, mod, pitch, sequence, startsOf, up, type Chord, type Pitch, type SequenceId, type SpelledKey } from './sequences';
+
+export type Random = () => number;
+export type Form = 'tutti' | 'solo';
+export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean }
+export const DEFAULT_PHRASES: PhraseSettings = {
+  form: 'tutti', models: ['fifths7', 'risingFifths', 'up56chrom', 'thirds65'], decoration: 'none', ordinary: true,
+};
+
+export type OpeningId = 'pendulum' | 'pedal' | 'prolongation';
+export type PartId = OpeningId | SequenceId | 'chords' | 'cadence' | 'confirm';
+export interface Part { id: PartId; key: SpelledKey; /** chords from, to (exclusive) */ from: number; to: number }
+/** A harmony with its voices: bass, alto, top. */
+export interface Harmony extends Chord { key: SpelledKey; voices: [Pitch, Pitch, Pitch]; at: number }
+export interface Phrase { form: Form; key: SpelledKey; end: SpelledKey; parts: Part[]; harmonies: Harmony[]; plain: LineNote[]; lines: LineNote[]; beats: number }
+
+const pick = <T>(l: readonly T[], r: Random): T => l[Math.floor(r() * l.length)];
+
+/* ---- keys */
+const HOMES: Record<'major' | 'minor', [number, number][]> = {
+  major: [[0, 0], [4, 7], [1, 2], [5, 9], [3, 5], [6, 10], [2, 3], [2, 4]],
+  minor: [[5, 9], [2, 4], [1, 2], [6, 11], [4, 7], [0, 0], [3, 5], [3, 6]],
+};
+export const homeKey = (minor: boolean, r: Random): SpelledKey => { const [l, pc] = pick(HOMES[minor ? 'minor' : 'major'], r); return { l, pc, minor }; };
+/** The related keys a solo leads to. */
+const GOALS = { major: [4, 5, 1, 2, 3], minor: [2, 4, 3, 5, 6] };
+export function relatedKey(k: SpelledKey, step: number): SpelledKey {
+  const t = pitch(k, step), third = pitch(k, step + 2);
+  return { l: mod(t.l, 7), pc: mod(t.m, 12), minor: third.m - t.m === 3 };
+}
+const SHARP = ['', 'is', 'isis'];
+/** German name: h, b, as, es, fis … */
+export function noteName(l: number, alter: number): string {
+  const base = 'cdefgah'[l];
+  if (alter >= 0) return base + SHARP[alter];
+  if (l === 6) return alter === -1 ? 'b' : 'heses';
+  return (l === 2 || l === 5 ? base + 's' : base + 'es') + (alter === -2 ? 'es' : '');
+}
+export function spelledKeyName(k: SpelledKey): string {
+  const alter = mod(k.pc - NATURAL[k.l] + 6, 12) - 6, n = noteName(k.l, alter);
+  return k.minor ? `${n}-Moll` : `${n[0].toUpperCase()}${n.slice(1)}-Dur`;
+}
+
+/* ---- ordinary chords */
+type Shape = 'root' | 'sixth' | 'seventh' | 'sixfive';
+function chord(k: SpelledKey, degree: number, shape: Shape, dur: number, natural = false): Chord {
+  const lead = !natural && k.minor && (degree === 4 || degree === 6) ? 1 : 0;
+  const n = (s: number) => pitch(k, s, mod(s, 7) === 6 ? lead : 0);
+  const [a, b, c, d] = [0, 2, 4, 6].map((i) => n(degree + i));
+  const base = { dur, root: degree, dominant: degree === 4 && !natural };
+  if (shape === 'sixth') return { ...base, bass: b, pairs: [[a, c]] };
+  if (shape === 'seventh') return { ...base, bass: a, pairs: [[b, d]] };
+  if (shape === 'sixfive') return { ...base, bass: b, pairs: [[d, c], [d, a]] };
+  return { ...base, bass: a, pairs: [[b, c], [b, a]] };
+}
+
+function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
+  const I = (dur = 2) => chord(k, 0, 'root', dur), seven = pitch(k, 6, k.minor ? 1 : 0), n = (s: number) => pitch(k, s);
+  if (id === 'pendulum') return r() < 0.5 ? [I(), chord(k, 4, 'root', 2), I()] : [I(), chord(k, 4, 'sixth', 2), I()];
+  if (id === 'pedal') {
+    const over = (a: Pitch, b: Pitch, root: number): Chord => ({ bass: n(0), pairs: [[a, b]], dur: 1, root, pedal: true });
+    return [I(), over(n(3), n(5), 3), over(seven, n(3), 4), I()];
+  }
+  return pick([
+    () => [I(), chord(k, 4, 'sixfive', 1), I(1)],
+    () => [I(), chord(k, 0, 'sixth', 1), chord(k, 4, 'sixth', 1), I()],
+    () => [I(3), chord(k, 4, 'root', 1), I()],
+  ], r)();
+}
+
+const NEXT: Record<number, number[]> = { 0: [3, 4, 5, 1], 1: [4], 3: [4, 1, 0], 4: [0, 5], 5: [3, 1] };
+function ordinary(k: SpelledKey, r: Random): Chord[] {
+  const out: number[] = [];
+  let at = 0;
+  const length = 4 + Math.floor(r() * 3);
+  while (out.length < length) out.push((at = pick(NEXT[at], r)));
+  // the cadence follows best after I, IV or VI
+  while (![0, 3, 5].includes(out.at(-1)!)) out.push((at = pick(NEXT[at], r)));
+  return out.map((d) => chord(k, d, d !== 5 && r() < 0.35 ? (d === 4 && r() < 0.5 ? 'sixfive' : 'sixth') : 'root', 1));
+}
+
+/** The way from the last root (a step of `k`) through the dominant to the tonic; null if it would step back. */
+function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[] | null {
+  const n = (s: number, a = 0) => pitch(k, s, a), seven = n(6, k.minor ? 1 : 0);
+  const pre = pick<() => Chord>([() => chord(k, 3, 'root', 1), () => chord(k, 1, 'sixth', 1),
+    () => ({ bass: n(3), pairs: [[n(1), n(0)]], dur: 1, root: 1 })], r);
+  const V = (): Chord[] => {
+    const x = r();
+    if (x < 0.3) return [{ bass: n(4), pairs: [[n(0), n(1)]], dur: 0.5, root: 4 }, { bass: n(4), pairs: [[seven, n(1)]], dur: 0.5, root: 4, dominant: true }];
+    return [chord(k, 4, x < 0.6 ? 'seventh' : 'root', 1)];
+  };
+  const I = chord(k, 0, 'root', 2);
+  if (last === 4 && !sixth) return [chord(k, 0, r() < 0.5 ? 'sixth' : 'root', 1), pre(), ...V(), I];
+  if ([1, 3].includes(last)) return [...(r() < 0.3 && last === 3 ? [chord(k, 1, 'sixth', 1)] : []), ...V(), I];
+  if ([0, 5].includes(last)) return [pre(), ...V(), I];
+  return null;
+}
+
+/* ---- voices: the smoothest way through all chords */
+const ALTO = [53, 79], TOP = [60, 86];
+const dissonant = (a: Pitch, b: Pitch) => [1, 3, 6].includes(mod(b.l - a.l, 7)) || [6, 1, 2, 10, 11].includes(mod(b.m - a.m, 12));
+/** a perfect interval: 7 or 12, else 0 */
+const perfect = (a: Pitch, b: Pitch) => { const s = mod(b.m - a.m, 12), l = mod(b.l - a.l, 7); return s === 0 && l === 0 ? 12 : s === 7 && l === 4 ? 7 : 0; };
+type Pair = [Pitch, Pitch];
+interface Slot { chord: Chord; key: SpelledKey; bass: Pitch; pairs: { v: Pair; cost: number; variant: number }[]; block: number }
+
+const octaves = (p: Pitch, [lo, hi]: number[]) => {
+  const out: Pitch[] = [];
+  for (let o = -4; o <= 5; o++) { const q = up(p, 7 * o, 12 * o); if (q.m >= lo && q.m <= hi) out.push(q); }
+  return out;
+};
+/** A written pair in other octaves and with the voices exchanged. */
+const VARIANTS: ((v: Pair) => Pair)[] = [-1, 0, 1].flatMap((o) => [
+  ([a, t]: Pair): Pair => [up(a, 7 * o, 12 * o), up(t, 7 * o, 12 * o)],
+  ([a, t]: Pair): Pair => [up(t, 7 * (o - 1), 12 * (o - 1)), up(a, 7 * o, 12 * o)],
+]);
+const inRange = ([a, t]: Pair, bass: Pitch) => a.m >= ALTO[0] && a.m <= ALTO[1] && t.m >= TOP[0] && t.m <= TOP[1] && a.m < t.m && t.m - a.m <= 16 && a.m > bass.m;
+
+function slots(list: { chord: Chord; key: SpelledKey; block: number }[]): Slot[] {
+  // the bass stays near; a sequence keeps its own line and is moved as a whole
+  const out: Slot[] = [];
+  let last = 45, shift = 0;
+  list.forEach((x, i) => {
+    const near = (p: Pitch) => [-1, 0, 1].map((o) => up(p, 7 * o, 12 * o)).filter((q) => q.m >= 36 && q.m <= 62);
+    if (x.block < 0) {
+      const options = near(x.chord.bass);
+      const b = options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - 47) * 0.25 < Math.abs(p.m - last) + Math.abs(p.m - 47) * 0.25 ? q : p));
+      out.push({ ...x, bass: b, pairs: free(x.chord, b) });
+      last = b.m;
+      return;
+    }
+    if (!i || list[i - 1].block !== x.block) {
+      const own = list.filter((y) => y.block === x.block).map((y) => y.chord.bass.m);
+      const fits = [-1, 0, 1].filter((o) => Math.min(...own) + 12 * o >= 35 && Math.max(...own) + 12 * o <= 64);
+      shift = fits.length ? fits.reduce((a, b) => (Math.abs(x.chord.bass.m + 12 * b - last) < Math.abs(x.chord.bass.m + 12 * a - last) ? b : a)) : 0;
+    }
+    const b = up(x.chord.bass, 7 * shift, 12 * shift);
+    const u = x.chord.upper;
+    out.push({ ...x, bass: b, pairs: u ? VARIANTS.map((f, variant) => ({ v: f(u), cost: 0, variant })).filter((c) => inRange(c.v, b)) : free(x.chord, b) });
+    last = b.m;
+  });
+  return out;
+}
+function free(c: Chord, bass: Pitch): Slot['pairs'] {
+  const out: Slot['pairs'] = [];
+  (c.pairs ?? []).forEach((pair, rank) => {
+    for (const [x, y] of [pair, [pair[1], pair[0]] as Pair]) for (const a of octaves(x, ALTO)) for (const t of octaves(y, TOP)) {
+      if (!inRange([a, t], bass)) continue;
+      // thirds and sixths between the outer voices sound best inside a phrase
+      out.push({ v: [a, t], cost: rank * 2 + (perfect(bass, t) ? 1.5 : 0) + Math.abs(t.m - 74) * 0.12, variant: -1 });
+    }
+  });
+  return out;
+}
+
+/** Cost of a step between two chords, Infinity where a rule is broken. */
+function step(p: Slot, pv: Pair, n: Slot, nv: Pair, inside: boolean): number {
+  const A = [p.bass, ...pv], B = [n.bass, ...nv];
+  let cost = 0;
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+    const now = perfect(B[i], B[j]);
+    if (!now || A[i].m === B[i].m || A[j].m === B[j].m) continue;
+    if (perfect(A[i], A[j]) === now) return Infinity;
+    // direct fifths and octaves of the outer voices only with a step above
+    if (i === 0 && j === 2 && Math.sign(B[0].m - A[0].m) === Math.sign(B[2].m - A[2].m) && Math.abs(B[2].l - A[2].l) > 1) { if (!inside) return Infinity; cost += 3; }
+  }
+  // the fifth of a diminished triad falls, unless a sequence moves on
+  for (let i = 1; i < 3; i++) {
+    const from = A[i], to = B[i], move = to.m - from.m, letters = to.l - from.l;
+    if (!inside) {
+      const bad = p.chord.pedal || p.chord.bassDissonant ? false : dissonantVoice(A, i);
+      if (bad && !(move === 0 || (letters === -1 && move < 0))) return Infinity;
+      if (!n.chord.dominant && !n.chord.pedal && !n.chord.bassDissonant && dissonantVoice(B, i) && move !== 0) return Infinity;
+      if (n.chord.dominant && dissonantVoice(B, i) && Math.abs(letters) > 2) return Infinity;
+      if (letters !== 0 && Math.abs(move) > 2 && Math.abs(letters) === 1) return Infinity; // augmented second
+      if (Math.abs(letters) > 1 && [6, 10, 11].includes(Math.abs(move))) return Infinity;
+      if (Math.abs(move) > 9) return Infinity;
+      // the leading note of a dominant rises; an inner one may fall a third
+      const k = p.key, lead = mod(k.pc + 11, 12);
+      if (p.chord.root === 4 && mod(from.m, 12) === lead && n.chord.root === 0 && n.key === k && !(letters === 1 && move === 1) && !(i === 1 && letters === -2)) return Infinity;
+    }
+    cost += Math.abs(move) + (Math.abs(letters) > 2 ? 3 : 0);
+  }
+  if (!inside && n.chord.bassDissonant && !n.chord.dominant && p.bass.m !== n.bass.m) return Infinity;
+  if (!inside && p.chord.bassDissonant && !(n.bass.l === p.bass.l - 1)) return Infinity;
+  return cost;
+}
+/** Is an upper voice (1, 2) the dissonance that has to fall? */
+function dissonantVoice(v: Pitch[], i: number): boolean {
+  if (dissonant(v[0], v[i])) return true;
+  const other = v[3 - i], [low, high] = v[i].m < other.m ? [v[i], other] : [other, v[i]];
+  const gap = mod(high.l - low.l, 7);
+  return (gap === 1 && low === v[i]) || (gap === 6 && high === v[i]);
+}
+
+function search(list: Slot[]): Pair[] | null {
+  let front = list[0].pairs.map((p) => ({ p, cost: p.cost, way: [p.v] }));
+  for (let i = 1; i < list.length; i++) {
+    const a = list[i - 1], b = list[i], inside = a.block >= 0 && a.block === b.block && !!a.chord.upper && !!b.chord.upper;
+    front = b.pairs.flatMap((p) => {
+      let best: (typeof front)[number] | null = null;
+      for (const f of front) {
+        if (inside && f.p.variant !== p.variant) continue;
+        const c = f.cost + p.cost + step(a, f.p.v, b, p.v, inside);
+        if (c < Infinity && (!best || c < best.cost)) best = { p, cost: c, way: f.way };
+      }
+      return best ? [{ ...best, way: [...best.way, p.v] }] : [];
+    });
+    if (!front.length) return null;
+  }
+  const end = front.reduce((x, y) => (y.cost < x.cost ? y : x));
+  return end.cost / list.length < 14 ? end.way : null;
+}
+
+/* ---- a whole phrase */
+interface Draft { chord: Chord; key: SpelledKey; block: number }
+/** Harmonic steps from the end of a sequence to a new key: the last chord belongs to both. */
+function rootIn(k: SpelledKey, c: Chord, from: SpelledKey): number | null {
+  const root = pitch(from, c.root, 0);
+  const steps = [0, 1, 2, 3, 4, 5, 6].filter((s) => mod(pitch(k, s).l, 7) === mod(root.l, 7));
+  const own = [...Array(7).keys()].map((s) => mod(pitch(k, s).m, 12) * 7 + mod(pitch(k, s).l, 7));
+  const all = [c.bass, ...(c.upper ?? c.pairs![0])];
+  return all.every((p) => own.includes(mod(p.m, 12) * 7 + mod(p.l, 7))) ? steps[0] : null;
+}
+
+function weighted(ids: SequenceId[], r: Random): SequenceId {
+  const all = ids.flatMap((id) => Array<SequenceId>(WEIGHT[id] ?? 1).fill(id));
+  return pick(all, r);
+}
+/** In minor a dominant before the tonic has its leading note, also inside a sequence. */
+function lead(list: Chord[], k: SpelledKey, tonicFollows: boolean): Chord[] {
+  if (!k.minor) return list;
+  const seventh = pitch(k, 6);
+  const natural = (p: Pitch) => mod(p.l - seventh.l, 7) === 0 && mod(p.m - seventh.m, 12) === 0;
+  const raise = (p: Pitch): Pitch => (natural(p) ? up(p, 0, 1) : p);
+  return list.map((c, i) => {
+    const after = list.slice(i + 1).find((x) => x.root !== c.root);
+    // a seventh over the tonic needs the natural note before it
+    if (c.root !== 4 || !c.upper || (after ? after.root !== 0 || after.upper?.some(natural) : !tonicFollows)) return c;
+    return { ...c, bass: raise(c.bass), upper: [raise(c.upper[0]), raise(c.upper[1])] };
+  });
+}
+
+/** The chord that prepares the first dissonance, where only one will do (in minor with the natural seventh). */
+const LEAD_IN: Partial<Record<SequenceId, [number, Shape]>> = { parallelSus: [4, 'root'] };
+
+function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: SequenceId | null, r: Random): { list: Draft[]; parts: Part[]; end: SpelledKey } | null {
+  const list: Draft[] = [], parts: Part[] = [];
+  const add = (p: PartId, key: SpelledKey, chords: Chord[], block = -1) => {
+    parts.push({ id: p, key, from: list.length, to: list.length + chords.length });
+    list.push(...chords.map((c) => ({ chord: c, key, block })));
+  };
+  let key = home, block = 0;
+  const run = (model: SequenceId, final: boolean): boolean => {
+    const starts = startsOf(model, key.minor);
+    if (!starts.length) return false;
+    const seq = sequence(model, key, pick(starts, r), r);
+    if (!seq) return false;
+    // sometimes an ordinary chord leads in
+    const last = list.at(-1)!.chord, tonic = pitch(key, 0);
+    // a scale in the bass begins with the tonic it leaves
+    const scale = model === 'lament' || model === 'octaveRule';
+    const onTonic = mod(last.bass.m - tonic.m, 12) === 0 && !(last.upper ?? last.pairs![0]).some((p) => mod(p.l - tonic.l, 7) === 5);
+    const fixed: [number, Shape] | undefined = model === 'lament' && !onTonic ? [0, 'root'] : LEAD_IN[model];
+    if (fixed || (!(scale && onTonic) && r() < 0.45)) {
+      const link = fixed ?? pick([[0, 'sixth'], [5, 'root'], [3, 'root']] as [number, Shape][], r);
+      const p = parts.at(-1)!;
+      list.push({ chord: chord(key, link[0], link[1], 1, !!fixed), key, block: -1 });
+      p.to++;
+    }
+    add(model, key, lead(seq, key, final), block++);
+    const [before, own] = parts.slice(-2);
+    if (scale && (onTonic || model === 'lament') && before.to - before.from > 1) {
+      before.to--;
+      own.from--;
+    }
+    return true;
+  };
+  add(...((): [PartId, SpelledKey, Chord[]] => { const o = pick<OpeningId>(form === 'solo' ? ['prolongation', 'pendulum'] : ['pendulum', 'pedal', 'prolongation'], r); return [o, home, opening(o, home, r)]; })());
+  if (form === 'tutti') {
+    if (id) { if (!run(id, true)) return null; } else add('chords', key, ordinary(key, r));
+    const end = cadence(key, list.at(-1)!.chord.root, r);
+    if (!end) return null;
+    add('cadence', key, end);
+    return { list, parts, end: key };
+  }
+  if (!id || !run(id, false)) return null;
+  const last = list.at(-1)!.chord;
+  const goals = GOALS[home.minor ? 'minor' : 'major'].map((g) => relatedKey(home, g))
+    .map((k) => ({ k, root: rootIn(k, last, home) })).filter((g) => g.root !== null && (second ? g.root === 0 || g.root === 5 || g.root === 3 : [0, 1, 3, 5].includes(g.root)));
+  if (!goals.length) return null;
+  const goal = pick(goals, r);
+  key = goal.k;
+  if (second && !run(second, true)) return null;
+  const end = cadence(key, second ? list.at(-1)!.chord.root : goal.root!, r);
+  if (!end) return null;
+  add('cadence', key, end);
+  // the new key is confirmed
+  add('confirm', key, [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);
+  return { list, parts, end: key };
+}
+
+/** Held notes of three voices. Equal notes in a sequence are tied, elsewhere struck again. */
+function toLines(h: Harmony[]): LineNote[] {
+  const out: LineNote[] = [];
+  const last: (LineNote | null)[] = [null, null, null];
+  h.forEach((x, i) => x.voices.forEach((p, v) => {
+    const before = last[v];
+    const tie = before && before.midi === p.m && (v > 0 || h[i - 1].root === x.root || x.bassDissonant);
+    if (tie) before.dur += x.dur;
+    else out.push((last[v] = { midi: p.m, l: p.l, start: x.at, dur: x.dur, role: (['bass', 'alto', 'top'] as const)[v] }));
+  }));
+  return out;
+}
+
+export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Random = Math.random, wanted?: SequenceId | null, home?: SpelledKey): Phrase | null {
+  const usable = (ids: SequenceId[], m: boolean) => ids.filter((x) => startsOf(x, m).length);
+  for (let tries = 0; tries < 400; tries++) {
+    const key = home ?? homeKey(minor, r);
+    const ids = usable(s.models, minor);
+    // the lament ends on the dominant of its own key: it cannot lead away
+    const own = form === 'solo' ? ids.filter((x) => x !== 'lament') : ids;
+    const id = wanted === null ? null : wanted ?? (own.length ? weighted(own, r) : 'fifths7');
+    const second = form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r) : null;
+    const d = draft(form, key, id, second, r);
+    if (!d) continue;
+    const list = slots(d.list);
+    // two different chords in a row, and a playable bass
+    if (list.some((x, i) => i && Math.abs(x.bass.m - list[i - 1].bass.m) > 12)) continue;
+    if (list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) continue;
+    const way = search(list);
+    if (!way) continue;
+    let at = 0;
+    const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += x.chord.dur; return h; });
+    const plain = toLines(harmonies);
+    return { form, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, r) ?? plain, beats: at };
+  }
+  return null;
+}
+
+/** The lines between two chords, starting at 0. */
+export function excerpt(p: Phrase, from: number, to: number, decorated: boolean): LineNote[] {
+  const end = p.harmonies[to - 1];
+  return slice(decorated ? p.lines : p.plain, p.harmonies[from].at, end.at + end.dur);
+}
+
+export const ROUND = 5;
+export function phraseRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: Random = Math.random, n = ROUND): Phrase[] {
+  const out: Phrase[] = [];
+  const plainAt = s.ordinary ? Math.floor(r() * n) : -1;
+  for (let i = 0; i < n; i++) {
+    const form: Form = s.form === 'both' ? (i % 2 ? 'solo' : 'tutti') : s.form;
+    const p = makePhrase(s, form, mode === 'minor' || (mode === 'both' && r() < 0.5), r, i === plainAt && form === 'tutti' ? null : undefined);
+    if (p) out.push(p);
+  }
+  return out;
+}

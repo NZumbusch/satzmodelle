@@ -1,0 +1,140 @@
+import { alteration } from './score';
+import { describe, expect, it } from 'vitest';
+import { DECORATIONS } from './diminution';
+import { DEFAULT_PHRASES, excerpt, homeKey, makePhrase, noteName, phraseRound, spelledKeyName, type Phrase, type PhraseSettings } from './phrases';
+import { SEQUENCES, mod, startsOf, type Pitch, type SequenceId } from './sequences';
+
+/** repeatable random numbers */
+function random(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+const set = (s: Partial<PhraseSettings>): PhraseSettings => ({ ...DEFAULT_PHRASES, ...s });
+const all: { id: SequenceId; minor: boolean; form: 'tutti' | 'solo'; p: Phrase }[] = [];
+for (const id of SEQUENCES) for (const minor of [false, true]) for (const form of ['tutti', 'solo'] as const) for (let i = 0; i < 12; i++) {
+  if (!startsOf(id, minor).length || (id === 'lament' && form === 'solo')) continue;
+  const p = makePhrase(set({ models: [id], decoration: DECORATIONS[i % 4] }), form, minor, random(i * 7919 + 11), id);
+  if (!p) throw new Error(`no phrase: ${id} ${minor} ${form}`);
+  all.push({ id, minor, form, p });
+}
+const perfect = (a: number, b: number) => (mod(b - a, 12) === 0 ? 12 : mod(b - a, 12) === 7 ? 7 : 0);
+const where = (x: (typeof all)[number], i: number) => `${x.id} ${x.form} ${spelledKeyName(x.p.key)} ${i}`;
+
+describe('phrases', () => {
+  it('no parallel fifths or octaves, voices in order and in range', () => {
+    for (const x of all) x.p.harmonies.forEach((h, i) => {
+      const v = h.voices.map((p) => p.m);
+      expect(v[0] < v[1] && v[1] < v[2], where(x, i)).toBe(true);
+      expect(v[0]).toBeGreaterThanOrEqual(35);
+      expect(v[0]).toBeLessThanOrEqual(64);
+      expect(v[2]).toBeLessThanOrEqual(86);
+      if (!i) return;
+      const b = x.p.harmonies[i - 1].voices.map((p) => p.m);
+      for (const [a, c] of [[0, 1], [0, 2], [1, 2]]) if (v[a] !== b[a] && v[c] !== b[c] && perfect(v[a], v[c])) expect(perfect(b[a], b[c]), where(x, i)).not.toBe(perfect(v[a], v[c]));
+    });
+  });
+  it('sevenths and seconds over the bass fall by step or stay', () => {
+    for (const x of all) x.p.harmonies.forEach((h, i) => {
+      const next = x.p.harmonies[i + 1];
+      if (!next || h.pedal || h.bassDissonant) return;
+      for (const v of [1, 2]) if ([1, 6].includes(mod(h.voices[v].l - h.voices[0].l, 7))) {
+        const step = next.voices[v].l - h.voices[v].l;
+        expect([0, -1], where(x, i)).toContain(step);
+      }
+    });
+  });
+  it('dissonances that are not dominants are prepared', () => {
+    for (const x of all) x.p.harmonies.forEach((h, i) => {
+      if (!i || h.dominant || h.pedal || h.bassDissonant) return;
+      for (const v of [1, 2]) if ([1, 6].includes(mod(h.voices[v].l - h.voices[0].l, 7))) expect(x.p.harmonies[i - 1].voices[v].m, where(x, i)).toBe(h.voices[v].m);
+    });
+  });
+  it('end with the dominant and the tonic of the last key', () => {
+    for (const x of all) {
+      const [d, t] = x.p.harmonies.slice(-2), tonic = x.p.end.pc;
+      expect(mod(t.voices[0].m, 12), where(x, 0)).toBe(tonic);
+      expect(mod(d.voices[0].m, 12)).toBe(mod(tonic + 7, 12));
+      expect(d.voices.map((p) => mod(p.m, 12))).toContain(mod(tonic + 11, 12));
+      if (x.form === 'solo') expect(x.p.end).not.toEqual(x.p.key);
+    }
+  });
+  it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {
+    for (const x of all) {
+      const at = (role: string, t: number) => x.p.lines.find((n) => n.role === role && n.start <= t + 1e-6 && n.start + n.dur > t + 1e-6)?.midi;
+      for (const h of x.p.harmonies) (['bass', 'alto', 'top'] as const).forEach((role, v) => expect(at(role, h.at), where(x, h.at)).toBe(h.voices[v].m));
+      for (let t = 1 / 8; t < x.p.beats; t += 1 / 8) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {
+        const [a0, a1, b0, b1] = [at(a, t - 1 / 8)!, at(a, t)!, at(b, t - 1 / 8)!, at(b, t)!];
+        if (a0 !== a1 && b0 !== b1 && perfect(a1, b1)) expect(perfect(a0, b0), `${where(x, t)} ${a} ${b}`).not.toBe(perfect(a1, b1));
+      }
+      expect(Math.max(...x.p.lines.map((n) => n.start + n.dur))).toBeCloseTo(x.p.beats);
+    }
+  });
+  it('a lament goes down from the tonic', () => {
+    for (let i = 0; i < 30; i++) {
+      const p = makePhrase(set({ models: ['lament'] }), 'tutti', true, random(i), 'lament')!;
+      const part = p.parts.find((x) => x.id === 'lament')!;
+      const bass = p.harmonies.slice(part.from, part.to).map((h) => h.voices[0]);
+      expect(bass[0].m - bass.at(-1)!.m).toBe(5);
+      expect(bass.every((b, k) => !k || b.m < bass[k - 1].m)).toBe(true);
+    }
+  });
+  it('no natural seventh runs into the tonic after a dominant in minor', () => {
+    for (let i = 0; i < 200; i++) {
+      const p = makePhrase(set({ decoration: 'both' }), 'tutti', true, random(i));
+      if (!p) continue;
+      p.harmonies.forEach((h, k) => {
+        const next = p.harmonies[k + 1];
+        if (k < p.parts.at(-1)!.from || !h.dominant || next?.root !== 0) return;
+        const natural = (p.key.pc + 10) % 12;
+        expect(p.lines.filter((n) => n.start >= h.at && n.start < next.at && n.midi % 12 === natural), `${i} ${k}`).toEqual([]);
+      });
+    }
+  });
+  it('a run never sounds against another form of the same note in its chord', () => {
+    for (let i = 0; i < 200; i++) {
+      const p = makePhrase(set({ decoration: 'upper', models: ['fifths7', 'lament', 'octaveRule'] }), 'tutti', true, random(i));
+      p?.harmonies.forEach((h) => {
+        for (const n of p.lines.filter((x) => x.start >= h.at && x.start < h.at + h.dur)) for (const v of h.voices)
+          if ((n.l - v.l) % 7 === 0) expect(Math.abs((n.midi - v.m) % 12), `${i} ${h.at}`).toBe(0);
+      });
+    }
+  });
+  it('decorates only what was asked for', () => {
+    const count = (p: Phrase, role: string) => p.lines.filter((n) => n.role === role).length;
+    for (const x of all.filter((_, i) => i % 4 === 1)) expect(count(x.p, 'top')).toBeGreaterThan(x.p.plain.filter((n) => n.role === 'top').length);
+    for (const x of all.filter((_, i) => i % 4 === 1)) expect(count(x.p, 'bass')).toBe(x.p.plain.filter((n) => n.role === 'bass').length);
+    for (const x of all.filter((_, i) => i % 4 === 0)) expect(x.p.lines).toEqual(x.p.plain);
+  });
+  it('ordinary chords without a sequence, and rounds', () => {
+    for (let i = 1; i < 40; i++) {
+      const p = makePhrase(set({}), 'tutti', i % 2 === 0, random(i), null)!;
+      expect(p.parts.map((x) => x.id).slice(1)).toEqual(['chords', 'cadence']);
+      const round = phraseRound(set({ form: 'both', decoration: 'both' }), 'both', random(i));
+      expect(round.length).toBe(5);
+      expect(round.map((x) => x.form)).toEqual(['tutti', 'solo', 'tutti', 'solo', 'tutti']);
+    }
+  });
+  it('cuts out chords', () => {
+    const { p } = all[0];
+    const e = excerpt(p, 1, 2, false);
+    expect(Math.min(...e.map((n) => n.start))).toBe(0);
+    expect(e.length).toBe(3);
+  });
+});
+
+describe('names', () => {
+  const p = (l: number, m: number): Pitch => ({ l, m });
+  it('are German', () => {
+    expect(noteName(6, -1)).toBe('b');
+    expect(noteName(6, 0)).toBe('h');
+    expect(noteName(2, -1)).toBe('es');
+    expect(noteName(5, -1)).toBe('as');
+    expect(noteName(3, 1)).toBe('fis');
+    expect(alteration(p(24, 42))).toBe(1);
+    expect(spelledKeyName({ l: 6, pc: 10, minor: false })).toBe('B-Dur');
+    expect(spelledKeyName({ l: 3, pc: 6, minor: true })).toBe('fis-Moll');
+    for (let i = 0; i < 20; i++) expect(spelledKeyName(homeKey(i % 2 === 0, random(i)))).toMatch(/-(Dur|Moll)$/);
+  });
+});

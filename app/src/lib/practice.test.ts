@@ -18,6 +18,8 @@ beforeEach(async () => {
   p.practice.session = p.practice.attempt = null;
 });
 const states = async () => (await allAttempts()).map((a) => [a.modelId, a.state]);
+/** attempts of the same millisecond have no order */
+const later = () => new Promise((r) => setTimeout(r, 3));
 const conditions = { plays: 2, timerMin: 0, timerAllow: 'none' as const };
 
 describe('a session', () => {
@@ -48,11 +50,13 @@ describe('a session', () => {
   });
   it('leaving postpones the unfinished exercise and keeps the rest', async () => {
     await p.startSession({ kind: 'free', ids: ['A', 'B'] });
+    await later();
     await p.openExercise();
     await p.leave();
     expect(p.canResume()).toBe(true);
     expect((await getSession())!.ids).toEqual(['B', 'A']);
     expect(await states()).toEqual([['A', 'abandoned']]);
+    await later();
     await p.openExercise();
     await p.submit(take());
     await p.leave(); // while comparing: submitted, can be rated later
@@ -60,6 +64,7 @@ describe('a session', () => {
     expect((await states()).at(-1)).toEqual(['B', 'submitted']);
     // the piece just abandoned is not first in the next session
     await p.startSession({ kind: 'free', ids: ['A', 'B'] });
+    await later();
     await p.openExercise();
     await p.leave();
     await p.startSession({ kind: 'free', ids: ['A', 'B'] });

@@ -408,6 +408,7 @@ const tests = {
       assert.equal(list.replace(/\D/g, ''), right[name]);
       assert.equal(/^Richtig/.test(text), name === 'Parallelismus');
       await button(p, 'Basston 2 hören').click();
+      await button(p, 'Akkord 2 hören').click();
       await button(p, 'Fauxbourdon abwärts').click(); // only plays now
       assert.equal(await p.getByRole('status').innerText(), text);
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
@@ -416,6 +417,34 @@ const tests = {
     await p.getByText('verwechselt mit Parallelismus').first().waitFor();
     await button(p, 'Auswahl ändern').click();
     await button(p, '10 Aufgaben starten').waitFor();
+  },
+
+  async 'degrees: passages answered on paper, with the solution as a score'(p) {
+    await button(p, 'Stufen').click();
+    await button(p, 'Vivaldi-Abschnitte').click();
+    await button(p, 'abwechselnd').click();
+    await button(p, 'beide').click();
+    await button(p, '5 Aufgaben starten').click();
+    for (let i = 1; i <= 5; i++) {
+      await p.getByText(`Aufgabe ${i} von 5 · ${i % 2 ? 'Tutti' : 'Solo mit Modulation'}`).waitFor();
+      // nothing is shown before it was heard
+      assert.equal(await button(p, 'Lösung zeigen').isDisabled(), true);
+      assert.equal(await p.locator('.score').count(), 0);
+      await button(p, 'Ohne Kadenz').click();
+      await p.getByText('1-mal gehört').waitFor();
+      await button(p, 'Lösung zeigen').click();
+      const decorated = await p.locator('.score path').count();
+      await p.getByLabel('Ohne Verzierungen hören').check();
+      assert.ok(await p.locator('.score path').count() < decorated);
+      await button(p, 'Akkord 1 hören').first().click();
+      await button(p, 'Kadenz hören').first().click();
+      assert.equal(await button(p, i < 5 ? 'Weiter' : 'Zum Ergebnis').isDisabled(), true);
+      await p.getByRole('group', { name: 'Bass richtig?' }).getByRole('button', { name: i < 3 ? 'alles' : 'teilweise' }).click();
+      await p.getByRole('group', { name: 'Modelle erkannt?' }).getByRole('button', { name: 'alles' }).click();
+      await button(p, i < 5 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await p.getByText('Bass ganz richtig: 2 von 5').waitFor();
+    await p.getByText('Modelle erkannt: 5 von 5').waitFor();
   },
 
   async 'backup, reset, restore'(p) {

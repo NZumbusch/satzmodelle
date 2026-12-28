@@ -3,6 +3,7 @@
 import { shuffle, type Random } from './degrees';
 import type { Role } from './ensemble';
 import type { Key } from './keys';
+import { NATURAL, type SpelledKey } from './sequences';
 
 /** From simple to hard; in this order further models are suggested. */
 export const MODELS = ['fifths7', 'parallel', 'fauxbourdon', 'up56', 'fifths65', 'down76', 'monte', 'parallelSus', 'fifths2'] as const;
@@ -16,7 +17,8 @@ const c = (bass: number, ...upper: number[]): Chord => ({ bass, upper });
 const V = (bass: number, ...upper: number[]): Chord => ({ bass, upper, dominant: true });
 /** II6 – V – I after a chord on step 2 */
 const CLOSE = [c(3, 12, 15), V(4, 13, 15), c(0, 14, 16)];
-const CLOSE_LOW = [c(3, 8, 12), V(4, 8, 13), c(0, 9, 14)];
+/** II6/5 – V – I after a low tonic chord, with a third upper voice */
+const CLOSE_LOW = [c(3, 7, 8, 12), V(4, 6, 8, 11), c(0, 7, 9, 11)];
 
 const CHORDS: Record<ModelId, Chord[]> = {
   // descending fifths, guide notes in the upper voices
@@ -29,11 +31,17 @@ const CHORDS: Record<ModelId, Chord[]> = {
   up56: [c(0, 9, 11), c(0, 9, 12), c(1, 10, 12), c(1, 10, 13), c(2, 11, 13), c(2, 11, 14), c(3, 12, 14), c(3, 12, 15), c(4, 13, 15), c(4, 13, 16), c(5, 14, 16), ...CLOSE],
   // two rising steps, each with its own leading note in the bass
   monte: [c(0, 11, 14, 16), c(2, 11, 12.5, 14), c(3, 10, 12, 14), c(3.5, 8, 12, 14), c(4, 8, 11, 13), c(0, 9, 11, 14), c(3, 10, 12, 14), V(4, 8, 11, 13), c(0, 9, 11, 14)],
-  parallel: [c(7, 14, 16), c(4, 13, 15), c(5, 12, 14), c(2, 11, 13), c(3, 10, 12), c(0, 9, 11), ...CLOSE_LOW],
-  parallelSus: [c(7, 14, 16), c(4, 14, 15), c(4, 13, 15), c(5, 12, 15), c(5, 12, 14), c(2, 12, 13), c(2, 11, 13), c(3, 10, 13), c(3, 10, 12), c(0, 10, 11), c(0, 9, 11), ...CLOSE_LOW],
+  parallel: [c(7, 11, 14, 16), c(4, 11, 13, 15), c(5, 9, 12, 14), c(2, 9, 11, 13), c(3, 7, 10, 12), c(0, 7, 9, 11), ...CLOSE_LOW],
+  parallelSus: [c(7, 11, 14, 16), c(4, 11, 14, 15), c(4, 11, 13, 15), c(5, 9, 12, 15), c(5, 9, 12, 14), c(2, 9, 12, 13), c(2, 9, 11, 13), c(3, 7, 10, 13), c(3, 7, 10, 12), c(0, 7, 10, 11), c(0, 7, 9, 11), ...CLOSE_LOW],
 };
 /** In minor its chromatic steps would mean something else. */
 const MAJOR_ONLY: ModelId[] = ['monte'];
+
+/** The letter of a step; a raised step keeps it. */
+function letter(key: Key, step: number): number {
+  const k = spelled(key), tonic = midi(key, 0);
+  return k.l + 7 * Math.round((tonic - NATURAL[k.l]) / 12) + Math.floor(step);
+}
 
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
 
@@ -44,7 +52,17 @@ function midi(key: Key, step: number, dominant = false): number {
 }
 
 /** A held note; start and length in bass notes. */
-export interface LineNote { midi: number; start: number; dur: number; role: Role }
+export interface LineNote { midi: number; /** letter, see Pitch in sequences.ts */ l: number; start: number; dur: number; role: Role }
+
+/** Tonic letters of the usual spellings, by pitch class. */
+const LETTERS = { major: [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6], minor: [0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6] };
+export const spelled = (key: Key): SpelledKey => ({ l: LETTERS[key.minor ? 'minor' : 'major'][key.pc], pc: key.pc, minor: key.minor });
+
+/** What sounds between two times, from 0 on. */
+export const slice = (lines: LineNote[], a: number, b: number): LineNote[] =>
+  lines.filter((n) => n.start < b - 1e-6 && n.start + n.dur > a + 1e-6)
+    .map((n) => { const start = Math.max(n.start, a); return { ...n, start: start - a, dur: Math.min(n.start + n.dur, b) - start }; });
+
 
 export interface ModelQuestion {
   model: ModelId;
@@ -74,7 +92,7 @@ export function modelQuestion(model: ModelId, key: Key): ModelQuestion {
       const m = midi(key, step, ch.dominant);
       // a voice that stays is held: that is how a suspension is prepared
       if (last[v]?.midi === m) last[v].dur += dur;
-      else lines.push((last[v] = { midi: m, start: at, dur, role: roleOf(v, steps.length) }));
+      else lines.push((last[v] = { midi: m, l: letter(key, step), start: at, dur, role: roleOf(v, steps.length) }));
     });
     at += dur;
   });
@@ -84,11 +102,7 @@ export function modelQuestion(model: ModelId, key: Key): ModelQuestion {
 /** What sounds over one bass note, from 0 on. */
 export function overBass(q: ModelQuestion, index: number): LineNote[] {
   const b = q.lines.filter((n) => n.role === 'bass')[index];
-  const end = b.start + b.dur;
-  return q.lines.filter((n) => n.start < end && n.start + n.dur > b.start).map((n) => {
-    const start = Math.max(n.start, b.start);
-    return { ...n, start: start - b.start, dur: Math.min(n.start + n.dur, end) - start };
-  });
+  return slice(q.lines, b.start, b.start + b.dur);
 }
 
 export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo }

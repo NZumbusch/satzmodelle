@@ -15,6 +15,8 @@ app/
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
 │   │   ├── DegreesScreen       hearing degrees: bass notes, chords, progressions after a cadence
 │   │   ├── ModelRound          hearing Satzmodelle: name the model and its bass
+│   │   ├── PhraseRound         passages like in a concerto, written on paper, then the solution
+│   │   ├── Score               the voices on two staves, tap a chord to hear it
 │   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, Settings, UpdateCard, …
 │   └── lib/                    logic, mostly framework-free and unit-tested
 └── android/                    Capacitor project; native plugins in app/src/main/java/…
@@ -61,6 +63,10 @@ backup imported twice give the same attempts.
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; synthesised fallback |
 | `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
+| `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
+| `phrases.ts` | passages: opening, sequence or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
+| `diminution.ts` | figures for the upper voice and the bass, with a check for parallels (pure, tested) |
+| `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
 | `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
 | `markers.ts` | markers per track, sections between markers |
 | `own.ts` | exercises made in the app |

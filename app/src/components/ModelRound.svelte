@@ -1,8 +1,9 @@
 <script lang="ts">
   // A round of Satzmodelle by ear: name the model and its bass, then see what was mixed up.
   import { onDestroy, onMount } from 'svelte';
+  import Score from './Score.svelte';
   import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
-  import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, overBass, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
+  import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
@@ -14,9 +15,13 @@
   let at = $state(0);
   let slot = $state(0);
   let checked = $state(false);
+  /** the model in the score: the right one, or one tapped to compare */
+  let compared = $state.raw<ModelQuestion | null>(null);
 
   const q = $derived<ModelQuestion | undefined>(round[at]);
   const a = $derived(answers[at]);
+  const shown = $derived(compared ?? q);
+  const times = $derived([...new Set(shown?.lines.map((n) => n.start))].sort((x, y) => x - y));
   const result = $derived(q && a ? checkModel(q, a, s.bass) : null);
   const complete = $derived(!!a && a.model !== null && (!s.bass || a.bass.every((d) => d !== null)));
   const degrees = $derived([1, 2, 3, 4, ...(s.models.includes('monte') ? [4.5] : []), 5, 6, 7]);
@@ -40,13 +45,17 @@
     at = i;
     slot = 0;
     checked = false;
+    compared = null;
     scrollTo(0, 0);
     if (round[i]) play(round[i].lines, round[i]);
     else stopCadence();
   }
   function chooseModel(m: ModelId) {
     if (!q || !a) return;
-    if (checked) play(modelQuestion(m, m === 'monte' ? { ...q.key, minor: false } : q.key).lines);
+    if (checked) {
+      compared = m === q.model ? null : modelQuestion(m, m === 'monte' ? { ...q.key, minor: false } : q.key);
+      play((compared ?? q).lines);
+    }
     else a.model = m;
   }
   function chooseDegree(d: number) {
@@ -112,6 +121,13 @@
         <span>{t(`mod.${q.model}.hint`)}</span>
         <span class="muted small">{t(s.bass ? 'mod.compare.bass' : 'mod.compare')}</span>
       </div>
+      {#if shown}
+        <div>
+          <strong>{model(shown.model)}</strong>
+          <Score notes={shown.lines} {times} key={spelled(shown.key)} onplay={(i) => play(slice(shown.lines, times[i], times[i + 1] ?? times[i] + 2))} />
+          <span class="muted small">{t('score.legend')}</span>
+        </div>
+      {/if}
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
     {:else}
       <button class="btn primary big" disabled={!complete} onclick={() => (checked = true)}>{t('deg.check')}</button>
