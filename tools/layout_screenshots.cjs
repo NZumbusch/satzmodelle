@@ -14,6 +14,11 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto('http://localhost:4173/');
+    const area = async (id) => { await p.getByRole('button', { name: 'Start', exact: true }).click(); await p.locator(`[data-area=${id}]`).click(); };
+    const shot0 = async (n) => p.screenshot({ path: `${OUT}/${n}-${sz}.png`, fullPage: true });
+    await p.locator('.area').first().waitFor();
+    await shot0('0welcome');
+    await area('replay');
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Bibliothek importieren' }).click()]);
     await fc.setFiles(S + '/demo.zip');
     await p.getByRole('button', { name: 'OK' }).click();
@@ -22,9 +27,9 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 0) errs.push(`${n}: ${over} px too wide`);
     };
-    await shot('1start');
+    await shot('1replay');
     await p.getByRole('radio', { name: /^Prüfung/ }).click();
-    await shot('1start-exam');
+    await shot('1replay-exam');
     // practice: model with everything, two markers, two takes, all hints; then compare
     await p.getByRole('button', { name: 'Bibliothek' }).first().click();
     await p.getByRole('button', { name: 'Trotzdem anzeigen' }).click();
@@ -62,14 +67,13 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.getByRole('tab', { name: 'Meine Aufnahme' }).waitFor();
     await p.waitForTimeout(400);
     await shot('3attempt');
-    await p.getByRole('button', { name: 'Statistik' }).click();
+    await p.getByRole('button', { name: 'Fortschritt' }).click();
     await shot('7stats');
-    await p.getByRole('tab', { name: 'Verlauf' }).click();
-    await shot('7history');
+    await area('replay');
     await p.getByRole('button', { name: 'Bibliothek' }).first().click();
     await p.getByRole('button', { name: 'Eigene Übung erstellen' }).click();
     await shot('5editor');
-    await p.getByRole('button', { name: 'Konzerte', exact: true }).click();
+    await area('concerts');
     await shot('8concerts');
     await p.getByText('Demo-Konzert').click();
     await shot('8concert-setup');
@@ -81,8 +85,10 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.locator('dialog[open]').getByRole('button', { name: 'Fertig' }).click();
     await p.waitForTimeout(400);
     await shot('8concert-done');
-    await p.getByRole('button', { name: 'Stufen', exact: true }).click();
+    await area('hearing');
+    await shot('9hearing');
     await p.getByRole('button', { name: 'Folgen' }).click();
+    await p.getByRole('button', { name: 'eigene Wahl' }).click();
     await p.getByLabel('Manche Folgen modulieren').check();
     await shot('9degrees-setup');
     await p.getByRole('button', { name: '10 Aufgaben starten' }).click();
@@ -94,6 +100,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await shot('9degrees-answer');
     await p.getByRole('button', { name: 'Auswahl ändern' }).click();
     await p.getByRole('button', { name: 'Satzmodelle', exact: true }).click();
+    await p.getByRole('button', { name: 'eigene Wahl' }).click();
     await p.getByRole('button', { name: 'Monte', exact: true }).click();
     await shot('9models-setup');
     await p.getByRole('button', { name: '10 Aufgaben starten' }).click();
@@ -104,6 +111,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await shot('9models-answer');
     await p.getByRole('button', { name: 'Auswahl ändern' }).click();
     await p.getByRole('button', { name: 'Vivaldi-Abschnitte', exact: true }).click();
+    await p.getByRole('button', { name: 'eigene Wahl' }).click();
     await p.getByRole('button', { name: 'beide', exact: true }).click();
     await shot('9phrases-setup');
     await p.getByRole('button', { name: '5 Aufgaben starten' }).click();
@@ -112,6 +120,31 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await shot('9phrases-solution');
     await p.getByLabel('Ohne Verzierungen hören').check();
     await shot('9phrases-plain');
+    // some made-up rounds, so that history and progress have something to show
+    await p.evaluate(() => new Promise((res) => {
+      const o = indexedDB.open('satzmodelle');
+      o.onsuccess = () => {
+        const tx = o.result.transaction('rounds', 'readwrite');
+        for (let i = 0; i < 9; i++) {
+          const at = new Date(Date.now() - (9 - i) * 7e7).toISOString(), ok = 4 + Math.min(5, i);
+          const base = { startedAt: at, endedAt: new Date(Date.parse(at) + 4e5).toISOString(), updatedAt: at, of: 10, n: 10, ok };
+          tx.objectStore('rounds').put(i % 3 === 2
+            ? { id: `m${i}`, kind: 'model', level: 'medium', bass: ok, ...base, items: [{ id: 'fifths7', n: 4, ok: 3, mixed: { parallel: 1 } }, { id: 'down76', n: 3, ok: 1, mixed: { fauxbourdon: 2 } }, { id: 'fauxbourdon', n: 3, ok: 3, mixed: {} }] }
+            : { id: `b${i}`, kind: 'chord', level: 'easy', ...base, items: [{ id: '1', n: 3, ok: 3, mixed: {} }, { id: '4', n: 4, ok: 2, mixed: { 5: 1, 1: 1 } }, { id: '5', n: 3, ok: ok - 5 > 0 ? 3 : 1, mixed: { 4: 2 } }] });
+        }
+        tx.oncomplete = () => { o.result.close(); res(); };
+      };
+    }));
+    await p.reload();
+    await p.locator('.area').first().waitFor();
+    await shot('0start');
+    await p.getByRole('button', { name: 'Verlauf' }).click();
+    await shot('7history');
+    await p.getByRole('button', { name: 'Fortschritt' }).click();
+    await p.getByRole('tab', { name: 'Hören' }).click();
+    await shot('7progress-hearing');
+    await p.getByRole('tab', { name: 'Konzerte' }).click();
+    await shot('7progress-concerts');
     await p.getByRole('button', { name: 'Einstellungen' }).click();
     await shot('6settings');
     if (errs.length) console.log(sz, errs);

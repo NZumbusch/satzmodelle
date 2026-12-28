@@ -5,15 +5,16 @@ app/
 ├── src/
 │   ├── App.svelte              shell: header, tabs, routing (a small stack in state.svelte.ts)
 │   ├── components/             screens and widgets
-│   │   ├── StartScreen         today / free / exam, continue a session
+│   │   ├── StartScreen         the three exercises, what can be continued
+│   │   ├── ReplayScreen        playing back: today / free / exam
 │   │   ├── practice/           Practice (session), Exercise, Hints, Takes, Compare, Rating, Summary
-│   │   ├── AttemptDetail, HistoryList, AttemptRow, Recordings
+│   │   ├── AttemptDetail, HistoryList (rows: AttemptRow, RoundRow, DictationRow), Recordings
 │   │   ├── Dialog              the one dialog; replaces confirm() and prompt()
 │   │   ├── Player              waveform, markers, speed, transposition (one per track list)
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
-│   │   ├── StatsScreen         statistics page (plain CSS bar charts, no chart library; tap readouts)
+│   │   ├── StatsScreen         progress per exercise (HearingStats, ConcertStats; plain CSS bar charts, tap readouts)
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
-│   │   ├── DegreesScreen       hearing degrees: bass notes, chords, progressions after a cadence
+│   │   ├── DegreesScreen       listening: exercise and level, then bass notes, chords or progressions after a cadence
 │   │   ├── ModelRound          hearing Satzmodelle: name the model and its bass
 │   │   ├── PhraseRound         passages like in a concerto, written on paper, then the solution
 │   │   ├── Score               the voices on two staves, tap a chord to hear it
@@ -34,7 +35,8 @@ Everything lives in **IndexedDB** in the WebView's private storage (`lib/db.ts`)
 | `attempts` | every opened exercise: hints, plays, recordings, conditions, rating, plus piece details so removed pieces can still be named |
 | `session` | the running session, only on this device |
 | `concerts` | parsed `concert.json` per id, with its pack |
-| `dictations` | every dictation of a concert: limits, plays, start and end (in backups, not synced) |
+| `dictations` | every dictation of a concert: limits, plays, start and end; deleted ones leave a mark, so that they are deleted on other devices too |
+| `rounds` | every listening round: exercise, level, right answers and mix-ups per degree, model or sequence |
 | `overrides` | the user's edits of a model: title, difficulty, added audio, **markers** |
 | `userfiles` | files the user added (own exercises, added audio) |
 | `recordings` | submitted recordings; the attempt points to them (`recordingIds`) |
@@ -57,6 +59,9 @@ backup imported twice give the same attempts.
 | `library.ts` | manifest parsing, filter, hints, solution, task/score selection (pure, tested) |
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
+| `levels.ts` | easy, medium, hard as ready-made settings for the listening exercises (pure, tested) |
+| `rounds.ts`, `rounds.svelte.ts` | results of rounds, merging rounds and dictations for sync and backup (pure, tested); rounds in memory and database |
+| `activity.ts` | one history of all exercises, plays per concert (pure, tested) |
 | `degrees.ts`, `cadence.ts` | questions, voicing, modulations and answers for hearing degrees (pure, tested); cadence and chords played live |
 | `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |

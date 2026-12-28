@@ -7,7 +7,7 @@ import type { Attempt, Recording } from './types';
 const listeners = new Set<() => void>();
 /** Called after every change worth syncing. */
 export function onAttemptsChanged(f: () => void) { listeners.add(f); }
-const changed = () => listeners.forEach((f) => f());
+export const changed = () => listeners.forEach((f) => f());
 
 export const attemptList = (): Attempt[] => [...lib.attempts.values()].flat();
 

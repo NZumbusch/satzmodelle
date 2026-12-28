@@ -2,14 +2,17 @@
   import { computeStats, weakest } from '../lib/stats';
   import type { Level } from '../lib/mastery';
   import { startSession } from '../lib/practice.svelte';
-  import { lib, nav, settings, t, go } from '../lib/state.svelte';
+  import { lib, nav, settings, t, go, type Route } from '../lib/state.svelte';
   import { srsPlan } from '../lib/session';
   import { DEFAULT_FILTER } from '../lib/library';
-  import HistoryList from './HistoryList.svelte';
+  import HearingStats from './HearingStats.svelte';
+  import ConcertStats from './ConcertStats.svelte';
+  import { AREAS, activity } from '../lib/activity';
+  import { attemptList } from '../lib/attempts.svelte';
 
-  // the view belongs to the route, so coming back from an attempt shows the history again
-  const route = nav.stack[nav.stack.length - 1] as { name: 'stats'; view?: 'overview' | 'history' };
-  const view = $derived(route.view ?? 'overview');
+  // the view belongs to the route; at first the exercise that was done last
+  const route = nav.stack[nav.stack.length - 1] as Extract<Route, { name: 'stats' }>;
+  const view = $derived(route.view ?? activity(attemptList(), lib.rounds, lib.dictations)[0]?.area ?? 'hearing');
 
   async function practiseWeak() {
     await startSession({ kind: 'free', ids: weak.map((p) => p.id) });
@@ -45,16 +48,17 @@
 </script>
 
 <div class="views" role="tablist" aria-label={t('stats.title')}>
-  {#each ['overview', 'history'] as const as v}
-    <button class="chip" role="tab" aria-selected={view === v} class:on={view === v} onclick={() => (route.view = v)}>{t(`stats.view.${v}`)}</button>
+  {#each AREAS as v}
+    <button class="chip" role="tab" aria-selected={view === v} class:on={view === v} onclick={() => (route.view = v)}>{t(`nav.${v}`)}</button>
   {/each}
 </div>
 
-{#if view === 'history'}
-  <HistoryList />
+{#if view === 'hearing'}
+  <HearingStats />
+{:else if view === 'concerts'}
+  <ConcertStats />
 {:else if !s.attempts}
   <section class="card empty">
-    <h2>{t('stats.title')}</h2>
     <p class="muted">{t('stats.empty')}</p>
   </section>
 {:else}

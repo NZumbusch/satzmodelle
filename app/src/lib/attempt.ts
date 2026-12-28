@@ -115,8 +115,8 @@ export function durationMin(a: Attempt): number | null {
   return Math.max(0, Math.round((Date.parse(a.endedAt) - Date.parse(a.startedAt)) / MIN));
 }
 
-export function groupByDay(list: Attempt[]): { day: string; attempts: Attempt[] }[] {
-  const out = new Map<string, Attempt[]>();
+export function groupByDay<T extends { startedAt: string }>(list: T[]): { day: string; attempts: T[] }[] {
+  const out = new Map<string, T[]>();
   for (const a of [...list].sort((x, y) => y.startedAt.localeCompare(x.startedAt))) {
     const d = new Date(a.startedAt);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -151,7 +151,7 @@ export function toFile(list: Attempt[], resetAt?: string): AttemptFile {
   return { schema: 2, updatedAt: new Date().toISOString(), ...(resetAt ? { resetAt } : {}), attempts };
 }
 
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   return JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x)
     ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
 }

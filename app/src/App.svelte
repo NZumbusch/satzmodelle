@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import StartScreen from './components/StartScreen.svelte';
+  import ReplayScreen from './components/ReplayScreen.svelte';
+  import HistoryList from './components/HistoryList.svelte';
   import Practice from './components/practice/Practice.svelte';
   import ConcertsScreen from './components/ConcertsScreen.svelte';
   import ConcertDictation from './components/ConcertDictation.svelte';
@@ -23,7 +25,8 @@
   import { scheduleSync } from './lib/sync.svelte';
 
   const route = $derived(nav.stack[nav.stack.length - 1]);
-  const tab = $derived(route.name === 'practice' ? 'start' : nav.stack.some((r) => r.name === 'concerts') ? 'concerts' : nav.stack.some((r) => r.name === 'degrees') ? 'degrees' : nav.stack.some((r) => r.name === 'stats') ? 'stats' : nav.stack.some((r) => r.name === 'settings') ? 'settings' : nav.stack.some((r) => r.name === 'library' || r.name === 'model' || r.name === 'editor') ? 'library' : 'start');
+  const TABS = ['start', 'history', 'stats', 'settings'] as const;
+  const tab = $derived(TABS.find((x) => x !== 'start' && nav.stack.some((r) => r.name === x)) ?? 'start');
 
   $effect(() => { document.documentElement.lang = settings.lang; });
   $effect(() => {
@@ -70,11 +73,9 @@
     <h1>{t('app.title')}</h1>
   </div>
   <nav>
-    <button class="tab" class:on={tab === 'start'} onclick={() => home('start')}>{t('nav.practice')}</button>
-    <button class="tab" class:on={tab === 'concerts'} onclick={() => home('concerts')}>{t('nav.concerts')}</button>
-    <button class="tab" class:on={tab === 'degrees'} onclick={() => home('degrees')}>{t('nav.degrees')}</button>
-    <button class="tab" class:on={tab === 'library'} onclick={() => home('library')}>{t('nav.library')}</button>
-    <button class="tab" class:on={tab === 'stats'} onclick={() => home('stats')}>{t('nav.stats')}</button>
+    {#each TABS.slice(0, 3) as x}
+      <button class="tab" class:on={tab === x} onclick={() => home(x)}>{t(`nav.${x}`)}</button>
+    {/each}
     <button class="tab" class:on={tab === 'settings'} onclick={() => home('settings')} aria-label={t('nav.settings')}>
       <span class="word">{t('nav.settings')}</span>
       <svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" /></svg>
@@ -95,6 +96,8 @@
   {#key nav.stack.length + route.name}
     {#if route.name === 'start'}
       <StartScreen />
+    {:else if route.name === 'replay'}
+      <ReplayScreen />
     {:else if route.name === 'practice'}
       <Practice />
     {:else if route.name === 'concerts'}
@@ -109,6 +112,8 @@
       <ModelDetail id={route.id} />
     {:else if route.name === 'settings'}
       <Settings />
+    {:else if route.name === 'history'}
+      <HistoryList />
     {:else if route.name === 'stats'}
       <StatsScreen />
     {:else if route.name === 'attempt'}
@@ -131,7 +136,7 @@
   }
   .left { display: flex; align-items: center; gap: 6px; min-width: 0; }
   h1 { font-size: 19px; margin: 0; white-space: nowrap; }
-  nav { display: flex; gap: 4px; }
+  nav { display: flex; gap: 4px; margin-left: auto; }
   .tab { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; padding: 10px 12px; border-radius: 10px; min-height: 44px; cursor: pointer; }
   .tab.on { color: var(--text); background: var(--surface-2); }
   main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 1200px; margin: 0 auto; }
@@ -142,12 +147,7 @@
     .gear { display: inline; }
   }
   @media (max-width: 520px) {
-    .tab { padding: 8px; font-size: 14px; }
+    .tab { padding: 8px 10px; }
     h1 { display: none; }
-  }
-  @media (max-width: 420px) {
-    .top { padding-left: 8px; padding-right: 8px; }
-    nav { gap: 0; }
-    .tab { padding: 8px 5px; font-size: 13px; }
   }
 </style>

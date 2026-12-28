@@ -8,17 +8,21 @@
   import { bassInFront, continuo, mix } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { settings, t } from '../lib/state.svelte';
+  import { saveSettings, settings, t } from '../lib/state.svelte';
 
-  let { onleave }: { onleave: () => void } = $props();
-  const s = settings.phrases;
+  import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
+  import { tally, type HearingRound } from '../lib/rounds';
+  import { saveRound } from '../lib/rounds.svelte';
+
+  let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
+  const s = $derived(setup.phrases);
+  let id = '', startedAt = '';
   const GRADES = ['all', 'some', 'none'] as const;
   type Grade = (typeof GRADES)[number];
 
   let round = $state.raw<Phrase[]>([]);
-  let grades = $state<{ bass: Grade | null; models: Grade | null }[]>([]);
+  let grades = $state<{ bass: Grade | null; models: Grade | null; plays: number }[]>([]);
   let at = $state(0);
-  let plays = $state(0);
   let open = $state(false);
   let plain = $state(false);
   let front = $state(false);
@@ -43,23 +47,24 @@
   }
   function hear(cadence: boolean) {
     if (!p) return;
-    if (!open) plays++;
+    if (!open) g.plays++;
     play(open && plain ? p.plain : p.lines, cadence ? p : undefined);
   }
   function start() {
     // the plain version keeps an even balance, so that everything can be heard
-    round = phraseRound($state.snapshot(s), settings.degrees.mode)
+    round = phraseRound($state.snapshot(s), setup.degrees.mode)
       .map((x) => {
         const parts = x.parts.map((y) => ({ from: x.harmonies[y.from].at, inner: x.form === 'solo' && isSequence(y.id) }));
-        const played = settings.synthVoice === 'ensemble' ? continuo(x.lines, settings.mix.continuo, parts, s.decoration === 'upper' || s.decoration === 'both') : x.lines;
-        return { ...x, lines: mix(played, settings.mix, x.form, parts.map((y) => y.from)) };
+        const played = settings.synthVoice === 'ensemble' ? continuo(x.lines, setup.mix.continuo, parts, s.decoration === 'upper' || s.decoration === 'both') : x.lines;
+        return { ...x, lines: mix(played, setup.mix, x.form, parts.map((y) => y.from)) };
       });
-    grades = round.map(() => ({ bass: null, models: null }));
+    grades = round.map(() => ({ bass: null, models: null, plays: 0 }));
+    id = crypto.randomUUID();
+    startedAt = new Date().toISOString();
     show(0);
   }
   function show(i: number) {
     at = i;
-    plays = 0;
     open = plain = front = false;
     stopCadence();
     scrollTo(0, 0);
@@ -67,6 +72,24 @@
   function solve() {
     stopCadence();
     open = true;
+  }
+
+  function grade(k: 'bass' | 'models', x: Grade) {
+    g[k] = x;
+    if (!g.bass || !g.models) return;
+    const done = grades.slice(0, at + 1), now = new Date().toISOString();
+    saveRound({
+      id, kind: 'phrase', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done.length,
+      ok: done.filter((y) => y.bass === 'all' && y.models === 'all').length, bass: done.filter((y) => y.bass === 'all').length,
+      plays: done.reduce((n, y) => n + y.plays, 0),
+      items: tally(done.flatMap((y, i) => round[i].parts.filter((z) => isSequence(z.id)).map((z) => ({ id: z.id, ok: y.models === 'all' })))) as HearingRound['items'],
+    });
+  }
+  const next = $derived(round.length && grades.filter((x) => x.bass === 'all' && x.models === 'all').length >= round.length * 0.9 ? harder(level) : undefined);
+  function raise() {
+    if (next) settings.levels.phrase = next;
+    saveSettings();
+    start();
   }
 
   const count = (k: 'bass' | 'models') => grades.filter((x) => x[k] === 'all').length;
@@ -87,8 +110,8 @@
 
     {#if !open}
       <h2>{t(p.form === 'tutti' ? 'phr.ask.tutti' : 'phr.ask.solo')}</h2>
-      <p class="muted">{t('phr.plays', { n: plays })}</p>
-      <button class="btn primary big" disabled={!plays} onclick={solve}>{t('phr.solve')}</button>
+      <p class="muted">{t('phr.plays', { n: g.plays })}</p>
+      <button class="btn primary big" disabled={!g.plays} onclick={solve}>{t('phr.solve')}</button>
     {:else}
       <h2>{t('phr.solution')}</h2>
       {#if p.form === 'solo'}<p>{t('phr.keys', { from: spelledKeyName(p.key), to: spelledKeyName(p.end) })}</p>{/if}
@@ -116,7 +139,7 @@
         <div role="group" aria-label={t(`phr.grade.${k}`)}>
           <span class="lbl">{t(`phr.grade.${k}`)}</span>
           <div class="row">
-            {#each GRADES as x}<button class="chip" class:on={g[k] === x} aria-pressed={g[k] === x} onclick={() => (g[k] = x)}>{t(`phr.grade.${x}`)}</button>{/each}
+            {#each GRADES as x}<button class="chip" class:on={g[k] === x} aria-pressed={g[k] === x} onclick={() => grade(k, x)}>{t(`phr.grade.${x}`)}</button>{/each}
           </div>
         </div>
       {/each}
@@ -130,7 +153,8 @@
     <p>{t('phr.result.bass', { ok: count('bass'), n: round.length })}<br />{t('phr.result.models', { ok: count('models'), n: round.length })}</p>
     {#if again.length}<p class="muted">{t('phr.result.again', { list: again.map((x) => t(`seq.${x}`)).join(', ') })}</p>{/if}
     <div class="row">
-      <button class="btn primary big" onclick={start}>{t('deg.again')}</button>
+      {#if next}<button class="btn primary big" onclick={raise}>{t('lvl.next', { level: t(`lvl.${next}`) })}</button>{/if}
+      <button class="btn big" class:primary={!next} onclick={start}>{t('deg.again')}</button>
       <button class="btn big" onclick={onleave}>{t('deg.change')}</button>
     </div>
   </section>

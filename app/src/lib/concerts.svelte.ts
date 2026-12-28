@@ -1,5 +1,6 @@
 // Dictations in memory and in the database, always changed together.
-import { abort, countPlay, finish, newDictation, type Dictation, type StoredConcert } from './concerts';
+import { changed } from './attempts.svelte';
+import { abort, countPlay, finish, newDictation, tombstone, type Dictation, type StoredConcert } from './concerts';
 import { deleteDictation, putDictations } from './db';
 import { lib, settings } from './state.svelte';
 
@@ -10,10 +11,14 @@ async function save(d: Dictation) {
 
 export const startDictation = (c: StoredConcert) => save(newDictation(c, $state.snapshot(settings.concerts), crypto.randomUUID()));
 export const addPlay = (d: Dictation, file: string) => save(countPlay($state.snapshot(d) as Dictation, file));
-export const finishDictation = (d: Dictation) => save(finish($state.snapshot(d) as Dictation));
-export const abortDictation = (d: Dictation) => save(abort($state.snapshot(d) as Dictation));
+export const finishDictation = (d: Dictation) => save(finish($state.snapshot(d) as Dictation)).then(changed);
+export const abortDictation = (d: Dictation) => save(abort($state.snapshot(d) as Dictation)).then(changed);
 
 export async function discardDictation(id: string) {
-  await deleteDictation(id);
+  const d = lib.dictations.find((x) => x.id === id);
+  // a running one never left this device
+  if (d?.endedAt) await putDictations([tombstone($state.snapshot(d) as Dictation)]);
+  else await deleteDictation(id);
   lib.dictations = lib.dictations.filter((x) => x.id !== id);
+  if (d?.endedAt) changed();
 }

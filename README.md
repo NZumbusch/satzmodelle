@@ -1,7 +1,10 @@
-# <img src="docs/images/icon.png" alt="" width="40" align="top"> Satzmodelle Trainer
+# <img src="docs/images/icon.png" alt="" width="40" align="top"> Gehörbildung
 
-An Android tablet app for ear training with **Satzmodelle** (voice-leading models such as Fauxbourdon,
-Quintfall or Parallelismus). You hear a short *Diminution*, try to play it back by ear, and only then
+An Android app for ear training with three exercises: listening (degrees, progressions, models, passages),
+bass dictation from real recordings, and playing back **Satzmodelle** (voice-leading models such as Fauxbourdon,
+Quintfall or Parallelismus).
+
+When playing back, you hear a short *Diminution*, try to play it back by ear, and only then
 ask for help: the opening notes, the scale degrees, the skeleton. You record yourself, submit the
 recording, and then compare it with the score and the original. The answer never shows up by accident.
 
@@ -33,7 +36,8 @@ Dorico, MuseScore or Sibelius.
   or recognise Satzmodelle (falling fifths, fauxbourdon, 7-6, 5-6, Monte, Parallelismus) and their bass;
   or write down whole passages like those of a Vivaldi concerto (tutti or modulating solo, with or without
   diminutions) and compare them with a score of all voices.
-- **History**: every opened exercise with its recording, hints and outcome; timed exercises you did not
+- **Levels**: easy, medium, hard or your own choice, down to single degrees, sequences, bass balance and continuo.
+- **History**: every listening round, dictation and piece in one list; pieces with recording, hints and outcome; timed exercises you did not
   submit stay hidden until their time is over.
 - **Player for practising by ear**: speed 50–150 % without changing pitch, transposition (exact for
   MusicXML, pitch-shifted for recordings), **markers** you place while listening to split a piece into
@@ -41,8 +45,8 @@ Dorico, MuseScore or Sibelius.
   lock-screen controls.
 - **Own exercises from MusicXML**: rendered as a score, played with sampled piano, organ, strings, harpsichord or
   a baroque ensemble (continuo, strings, flute), so any tempo and key works.
-- **Progress and statistics**: self-rating per exercise, history, "not yet secure" filter; a statistics
-  page shows how secure each piece is, success rate, hints needed, strong and weak models, weekly
+- **Progress**: which degrees and models you mix up, how many plays each dictation took; for playing back it
+  shows how secure each piece is, success rate, hints needed, strong and weak models, weekly
   activity, and what to practise next. Pieces removed from the library keep their progress.
 - **Google Drive (optional)**: progress sync, full sync of library and own material, backups, all in the
   hidden app folder of your own Drive.

@@ -90,7 +90,7 @@ Order and selection of the hints are configuration in the app, not part of the d
 
 ## concert.json
 
-A folder with a `concert.json` is a **concert** for dictation on paper (tab *Konzerte*). Concerts and models
+A folder with a `concert.json` is a **concert** for dictation on paper (*Konzerte*). Concerts and models
 can be in the same library or in separate ones; "Bibliothek ersetzen" replaces only the kind the new zip contains.
 
 ```jsonc

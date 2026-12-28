@@ -1,13 +1,15 @@
 // Reactive app state (Svelte 5 runes).
 import { translate, type I18nKey, type Lang } from './i18n';
 import { DEFAULT_FILTER, DEFAULT_HINTS, applyOverride, normalizeHints, type Filter, type HintConfig } from './library';
-import { allAttempts, allConcerts, allDictations, allModels, allOverrides, allPacks, type Pack } from './db';
+import { allAttempts, allConcerts, allDictations, allModels, allOverrides, allPacks, allRounds, type Pack } from './db';
 import { byModel } from './attempt';
 import { compareConcerts, type Dictation, type DictationLimits, type StoredConcert } from './concerts';
 import { convertSettings } from './legacy';
 import { DEFAULT_DEGREES, type DegreeSettings } from './degrees';
 import { DEFAULT_MODELS, type ModelSettings, type Tempo } from './models';
 import { DEFAULT_MIX, type MixSettings } from './mix';
+import { DEFAULT_LEVELS, type Difficulty, type HearingKind } from './levels';
+import type { HearingRound } from './rounds';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import type { Voice } from './sampler';
 import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
@@ -37,6 +39,8 @@ export interface Settings {
   phrases: PhraseSettings & { tempo: Tempo };
   /** balance and dynamics of Satzmodelle and passages */
   mix: MixSettings;
+  /** level per listening exercise; degrees, models, phrases and mix above are the own choice */
+  levels: Record<HearingKind, Difficulty>;
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
   drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
@@ -60,6 +64,7 @@ const DEFAULTS: Settings = {
   models: DEFAULT_MODELS,
   phrases: { ...DEFAULT_PHRASES, tempo: 'medium' },
   mix: DEFAULT_MIX,
+  levels: DEFAULT_LEVELS,
   speeds: {},
   updates: { auto: true, dismissed: 0 },
   drive: { enabled: false, email: '', lastSync: '', resetAt: '', full: false, recordings: false, wifiOnly: true },
@@ -137,17 +142,19 @@ export const lib = $state({
   overrides: new Map<string, ModelOverride>(),
   concerts: [] as StoredConcert[],
   dictations: [] as Dictation[],
+  /** listening rounds */
+  rounds: [] as HearingRound[],
 });
 
 export async function reloadLibrary() {
   let loaded;
   try {
-    loaded = await Promise.all([allModels(), allPacks(), allAttempts(), allOverrides(), allConcerts(), allDictations()]);
+    loaded = await Promise.all([allModels(), allPacks(), allAttempts(), allOverrides(), allConcerts(), allDictations(), allRounds()]);
   } catch (e) {
     lib.error = e instanceof Error ? e.message || e.name : String(e);
     return;
   }
-  const [raw, packs, attempts, overrides, concerts, dictations] = loaded;
+  const [raw, packs, attempts, overrides, concerts, dictations, rounds] = loaded;
   lib.error = '';
   const ov = new Map(overrides.map((o) => [o.id, o]));
   const models = raw.map((m) => applyOverride(m, ov.get(m.id)));
@@ -166,7 +173,8 @@ export async function reloadLibrary() {
   lib.attempts = byModel(attempts);
   lib.overrides = ov;
   lib.concerts = concerts.sort(compareConcerts);
-  lib.dictations = dictations;
+  lib.dictations = dictations.filter((d) => !d.deleted);
+  lib.rounds = rounds;
   lib.loaded = true;
 }
 
@@ -174,6 +182,7 @@ export async function reloadLibrary() {
 
 export type Route =
   | { name: 'start' }
+  | { name: 'replay' }
   | { name: 'practice' }
   | { name: 'concerts' }
   | { name: 'concert'; id: string }
@@ -182,7 +191,8 @@ export type Route =
   | { name: 'model'; id: string }
   | { name: 'attempt'; id: string }
   | { name: 'settings' }
-  | { name: 'stats'; view?: 'overview' | 'history' }
+  | { name: 'history'; view?: 'replay' | 'hearing' | 'concerts' }
+  | { name: 'stats'; view?: 'replay' | 'hearing' | 'concerts' }
   | { name: 'editor'; id?: string };
 
 export const nav = $state({ stack: [{ name: 'start' }] as Route[] });
@@ -208,7 +218,7 @@ export function go(r: Route) {
 export function replace(r: Route) {
   return leave(() => (nav.stack[nav.stack.length - 1] = r));
 }
-export function home(name: 'start' | 'concerts' | 'degrees' | 'library' | 'stats' | 'settings' = 'start') {
+export function home(name: 'start' | 'replay' | 'history' | 'stats' | 'settings' = 'start') {
   return leave(() => {
     nav.stack = [{ name: 'start' }];
     if (name !== 'start') nav.stack.push({ name });

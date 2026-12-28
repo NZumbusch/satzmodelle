@@ -1,13 +1,16 @@
 // Sync of the attempts with the hidden Google Drive app folder (scope drive.appdata: the app cannot see
 // any other file in the user's Drive, and the user does not see these files in the Drive UI).
 // Only attempts and piece details are in this file - never library content.
-import { mergeFiles, sameAttempt, toFile, type AttemptFile } from './attempt';
+import { canonical, mergeFiles, sameAttempt, toFile, type AttemptFile } from './attempt';
 import { convertProgressFile, isLegacyProgressFile } from './legacy';
+import { listeningFile, mergeListening, type ListeningFile } from './rounds';
 import type { Attempt } from './types';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 export const FILE_NAME = 'attempts.json';
+/** Dictations and listening rounds. A file of its own, so that app versions before it leave it alone. */
+export const LISTENING_FILE = 'listening.json';
 /** Written by app versions before attempts. Taken over, then renamed; the name must differ from
     FILE_NAME because an old version replaces a file it does not understand. */
 export const LEGACY_FILE = 'progress.json';
@@ -54,7 +57,7 @@ async function rename(f: Fetch, token: string, id: string, name: string) {
   });
 }
 
-async function upload(f: Fetch, token: string, id: string | null, data: AttemptFile): Promise<string> {
+async function upload(f: Fetch, token: string, id: string | null, name: string, data: unknown): Promise<string> {
   const body = JSON.stringify(data);
   if (id) {
     await call(f, token, `${UPLOAD}/files/${id}?uploadType=media`, {
@@ -63,7 +66,7 @@ async function upload(f: Fetch, token: string, id: string | null, data: AttemptF
     return id;
   }
   const boundary = 'sm' + Math.random().toString(36).slice(2);
-  const meta = JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' });
+  const meta = JSON.stringify({ name, parents: ['appDataFolder'], mimeType: 'application/json' });
   const multipart =
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
     `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
@@ -98,11 +101,31 @@ export async function syncAttempts(f: Fetch, token: string, local: Attempt[], re
     old.push(x);
   }
   const uploaded = !remote || !same(remote, merged);
-  if (uploaded) await upload(f, token, id ?? null, merged);
+  if (uploaded) await upload(f, token, id ?? null, FILE_NAME, merged);
   // only now that everything is safely in the new file
   for (const x of extra) await deleteFile(f, token, x);
   for (const x of old) await rename(f, token, x, LEGACY_ARCHIVE);
   return { attempts: merged.attempts, resetAt: merged.resetAt, uploaded, converted: old.length > 0 };
+}
+
+/** The same for dictations and listening rounds. */
+export async function syncListening(f: Fetch, token: string, local: ListeningFile): Promise<ListeningFile> {
+  const [id, ...extra] = await findFiles(f, token, LISTENING_FILE);
+  const read = async (x: string) => {
+    const j = (await readJson(f, token, x)) as ListeningFile | null;
+    if (j && typeof j.schema === 'number' && j.schema > 1) throw new NewerFormat();
+    return j && Array.isArray(j.dictations) && Array.isArray(j.rounds) ? j : null;
+  };
+  const remote = id ? await read(id) : null;
+  let merged = listeningFile(local.dictations, local.rounds, local.resetAt);
+  if (remote) merged = mergeListening(merged, remote);
+  for (const x of extra) {
+    const other = await read(x);
+    if (other) merged = mergeListening(merged, other);
+  }
+  if (remote ? canonical(remote) !== canonical(merged) : merged.dictations.length || merged.rounds.length) await upload(f, token, id ?? null, LISTENING_FILE, merged);
+  for (const x of extra) await deleteFile(f, token, x);
+  return merged;
 }
 
 /* ---------------------------------------------------------------- generic app-folder files */

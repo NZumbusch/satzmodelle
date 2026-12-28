@@ -1,0 +1,84 @@
+// Rounds of the listening exercises: what was asked, what was right, what was mixed up (pure, tested).
+import { canonical } from './attempt';
+import type { Dictation } from './concerts';
+import type { Difficulty, HearingKind } from './levels';
+
+/** Result for one degree, model or sequence. */
+export interface RoundItem { id: string; n: number; ok: number; /** given instead, and how often */ mixed: Record<string, number> }
+
+export interface HearingRound {
+  id: string;
+  kind: HearingKind;
+  level: Difficulty;
+  startedAt: string;
+  /** last answer */
+  endedAt: string;
+  updatedAt: string;
+  /** questions in the round, and answered so far */
+  of: number;
+  n: number;
+  /** completely right */
+  ok: number;
+  /** whole bass right (models with bass, passages) */
+  bass?: number;
+  /** passages: how often they were heard */
+  plays?: number;
+  items: RoundItem[];
+}
+
+export function tally(list: { id: string | number; ok: boolean; given?: string | number | null }[]): RoundItem[] {
+  const rows = new Map<string, RoundItem>();
+  for (const x of list) {
+    const id = String(x.id);
+    const row = rows.get(id) ?? { id, n: 0, ok: 0, mixed: {} };
+    rows.set(id, row);
+    row.n++;
+    if (x.ok) row.ok++;
+    else if (x.given != null && String(x.given) !== id) row.mixed[x.given] = (row.mixed[x.given] ?? 0) + 1;
+  }
+  return [...rows.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+}
+
+/** Several rounds as one. */
+export function sum(rounds: HearingRound[]): RoundItem[] {
+  const rows = new Map<string, RoundItem>();
+  for (const x of rounds.flatMap((r) => r.items)) {
+    const row = rows.get(x.id) ?? { id: x.id, n: 0, ok: 0, mixed: {} };
+    rows.set(x.id, row);
+    row.n += x.n;
+    row.ok += x.ok;
+    for (const [k, n] of Object.entries(x.mixed)) row.mixed[k] = (row.mixed[k] ?? 0) + n;
+  }
+  return [...rows.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+}
+
+/** What was given instead, most frequent first. */
+export const mixedUp = (x: RoundItem) => Object.entries(x.mixed).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+/* ---------------------------------------------------------------- exchange (Drive, backup) */
+
+interface Stamped { id: string; updatedAt: string }
+
+/** Merge by id, the newer state wins; in any order the same result. */
+export function mergeStamped<T extends Stamped>(a: T[], b: T[], resetAt?: string): T[] {
+  const out = new Map<string, T>();
+  for (const x of [...a, ...b]) {
+    if (resetAt && x.updatedAt <= resetAt) continue;
+    const cur = out.get(x.id);
+    if (!cur || x.updatedAt > cur.updatedAt || (x.updatedAt === cur.updatedAt && canonical(x) > canonical(cur))) out.set(x.id, x);
+  }
+  return [...out.values()].sort((x, y) => x.id.localeCompare(y.id));
+}
+
+export interface ListeningFile { schema: 1; resetAt?: string; dictations: Dictation[]; rounds: HearingRound[] }
+
+/** Running dictations stay on their device, like running attempts. */
+export const listeningFile = (dictations: Dictation[], rounds: HearingRound[], resetAt?: string): ListeningFile => ({
+  schema: 1, ...(resetAt ? { resetAt } : {}),
+  dictations: mergeStamped(dictations.filter((d) => d.endedAt), [], resetAt), rounds: mergeStamped(rounds, [], resetAt),
+});
+
+export function mergeListening(a: ListeningFile, b: ListeningFile): ListeningFile {
+  const resetAt = [a.resetAt, b.resetAt].filter(Boolean).sort().pop();
+  return listeningFile(mergeStamped(a.dictations, b.dictations, resetAt), mergeStamped(a.rounds, b.rounds, resetAt), resetAt);
+}

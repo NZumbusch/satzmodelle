@@ -34,7 +34,7 @@
     {:else if session.kind !== 'today'}
       <button class="btn primary" onclick={again}>{t('practice.again')}</button>
     {/if}
-    <button class="btn" onclick={() => home()}>{t('practice.end')}</button>
+    <button class="btn" onclick={() => home('replay')}>{t('practice.end')}</button>
   </div>
 </section>
 {#if attempts.length}

@@ -4,6 +4,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { mergeAttempts, sameAttempt } from './attempt';
 import { checkConversion, convertAttempts, linkRecordings, type LegacyHistory, type LegacyProgress } from './legacy';
 import type { Dictation, StoredConcert } from './concerts';
+import { mergeStamped, type HearingRound } from './rounds';
 import type { Attempt, Category, ModelOverride, PracticeSession, Recording, StoredModel } from './types';
 
 export interface Pack {
@@ -25,6 +26,7 @@ interface Schema extends DBSchema {
   attempts: { key: string; value: Attempt; indexes: { model: string } };
   concerts: { key: string; value: StoredConcert };
   dictations: { key: string; value: Dictation };
+  rounds: { key: string; value: HearingRound };
   /** one entry, key 'current' */
   session: { key: string; value: PracticeSession };
 }
@@ -44,7 +46,7 @@ export function db() {
 async function open(): Promise<IDBPDatabase<Schema>> {
   let failure: unknown;
   try {
-    return await openDB<Schema>(DB_NAME, 5, {
+    return await openDB<Schema>(DB_NAME, 6, {
       async upgrade(d, _old, _new, tx) {
         try {
           const has = (name: string) => (d.objectStoreNames as unknown as DOMStringList).contains(name);
@@ -58,6 +60,7 @@ async function open(): Promise<IDBPDatabase<Schema>> {
           if (!has('session')) d.createObjectStore('session');
           if (!has('concerts')) d.createObjectStore('concerts', { keyPath: 'id' });
           if (!has('dictations')) d.createObjectStore('dictations', { keyPath: 'id' });
+          if (!has('rounds')) d.createObjectStore('rounds', { keyPath: 'id' });
           if (has('progress')) await convert(d, tx as Upgrade, has('history'));
         } catch (e) {
           // all or nothing: the old database stays exactly as it was
@@ -134,10 +137,29 @@ export async function deleteDictation(id: string) {
   await (await db()).delete('dictations', id);
 }
 
-/** Dictations from a backup: the newer state wins. */
-export async function mergeDictations(incoming: Dictation[]) {
-  const have = new Map((await allDictations()).map((d) => [d.id, d]));
-  await putDictations(incoming.filter((d) => (have.get(d.id)?.updatedAt ?? '') < d.updatedAt));
+export async function allRounds() {
+  return (await db()).getAll('rounds');
+}
+
+export async function putRounds(list: HearingRound[]) {
+  const tx = (await db()).transaction('rounds', 'readwrite');
+  for (const r of list) tx.store.put(r);
+  await tx.done;
+}
+
+/** Take over dictations and rounds from elsewhere: the newer state wins, running dictations stay. */
+export async function mergeStoredListening(incoming: { dictations: Dictation[]; rounds: HearingRound[] }, resetAt?: string) {
+  const tx = (await db()).transaction(['dictations', 'rounds'], 'readwrite');
+  const dictations = tx.objectStore('dictations'), rounds = tx.objectStore('rounds');
+  const all = await dictations.getAll();
+  const running = all.filter((d) => !d.endedAt);
+  const merged = mergeStamped(all.filter((d) => d.endedAt), incoming.dictations.filter((d) => !running.some((x) => x.id === d.id)), resetAt);
+  const mergedRounds = mergeStamped(await rounds.getAll(), incoming.rounds, resetAt);
+  dictations.clear();
+  rounds.clear();
+  for (const d of [...running, ...merged]) dictations.put(d);
+  for (const r of mergedRounds) rounds.put(r);
+  await tx.done;
 }
 
 export async function putAttempts(list: Attempt[]) {
@@ -238,7 +260,7 @@ export async function gcPacks() {
 /** Wipe everything: library, attempts, edits, user files, recordings. */
 export async function deleteAllData() {
   const d = await db();
-  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings', 'concerts', 'dictations'] as const;
+  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings', 'concerts', 'dictations', 'rounds'] as const;
   const tx = d.transaction([...stores], 'readwrite');
   await Promise.all(stores.map((s) => tx.objectStore(s).clear()));
   await tx.done;

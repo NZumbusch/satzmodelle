@@ -27,7 +27,7 @@ public class PlaybackService extends Service {
 
     private MediaSessionCompat session;
     private PowerManager.WakeLock wakeLock;
-    private String title = "Satzmodelle";
+    private String title = "Gehörbildung";
     private boolean playing = false;
 
     @Override
@@ -38,7 +38,7 @@ public class PlaybackService extends Service {
             ch.setShowBadge(false);
             getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
-        session = new MediaSessionCompat(this, "Satzmodelle");
+        session = new MediaSessionCompat(this, "Gehörbildung");
         session.setCallback(new MediaSessionCompat.Callback() {
             @Override public void onPlay() { BackgroundAudioPlugin.dispatch("play"); }
             @Override public void onPause() { BackgroundAudioPlugin.dispatch("pause"); }
@@ -61,7 +61,7 @@ public class PlaybackService extends Service {
             return START_NOT_STICKY;
         } else if (ACTION_UPDATE.equals(action) && intent != null) {
             title = intent.getStringExtra("title");
-            if (title == null) title = "Satzmodelle";
+            if (title == null) title = "Gehörbildung";
             playing = intent.getBooleanExtra("playing", false);
         }
         updateSession();
@@ -76,7 +76,7 @@ public class PlaybackService extends Service {
     private void updateSession() {
         session.setMetadata(new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Satzmodelle")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Gehörbildung")
                 .build());
         session.setPlaybackState(new PlaybackStateCompat.Builder()
                 .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE

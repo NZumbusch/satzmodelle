@@ -36,7 +36,7 @@ public class BackgroundAudioPlugin extends Plugin {
 
     @PluginMethod
     public void update(PluginCall call) {
-        String title = call.getString("title", "Satzmodelle");
+        String title = call.getString("title", "Gehörbildung");
         boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
         maybeAskNotificationPermission();
         Intent i = new Intent(getContext(), PlaybackService.class);

@@ -31,6 +31,8 @@ export interface Dictation {
   /** ended without seeing the solution */
   aborted?: boolean;
   limits: DictationLimits;
+  /** deleted by the person; kept without its plays so that other devices delete it too */
+  deleted?: boolean;
   /** plays started, by file */
   plays: Record<string, number>;
   updatedAt: string;
@@ -86,6 +88,9 @@ export function finish(d: Dictation, now = new Date()): Dictation {
 
 /** Give up without the solution. The attempt stays in the history. */
 export const abort = (d: Dictation, now = new Date()): Dictation => (d.endedAt ? d : { ...finish(d, now), aborted: true });
+
+/** What stays of a deleted dictation. */
+export const tombstone = (d: Dictation, now = new Date()): Dictation => ({ ...d, plays: {}, deleted: true, updatedAt: now.toISOString() });
 
 /** The running dictation of a concert, else the last one; none after an aborted one, so that no solution shows. */
 export function currentDictation(list: Dictation[], concertId: string): Dictation | undefined {

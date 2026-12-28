@@ -1,10 +1,11 @@
 // UI-facing Drive sync: token handling, triggers, status.
 import { DriveAuth, isNative } from './native';
-import { syncAttempts, DriveError, NewerFormat } from './drive';
-import { allAttempts, allRecordings } from './db';
+import { syncAttempts, syncListening, DriveError, NewerFormat } from './drive';
+import { allAttempts, allDictations, allRecordings, allRounds, mergeStoredListening } from './db';
+import { listeningFile } from './rounds';
 import { linkRecordings } from './legacy';
 import { mergeIn } from './attempts.svelte';
-import { settings, saveSettings, reloadLibrary, t } from './state.svelte';
+import { lib, settings, saveSettings, reloadLibrary, t } from './state.svelte';
 import { fullSync, type FullSyncProgress } from './fullsync';
 import { forgetUrls } from './media';
 import { forgetScores } from './sources';
@@ -101,6 +102,10 @@ export async function syncNow(interactive = false) {
     }
     await mergeIn(res.attempts, res.resetAt);
     if (res.resetAt) settings.drive.resetAt = res.resetAt;
+    const heard = await syncListening(fetch, tk, listeningFile(await allDictations(), await allRounds(), settings.drive.resetAt || undefined));
+    await mergeStoredListening(heard, heard.resetAt);
+    lib.dictations = (await allDictations()).filter((d) => !d.deleted);
+    lib.rounds = await allRounds();
     syncUi.note = '';
     if (settings.drive.full) {
       if (settings.drive.wifiOnly && onCellular()) syncUi.note = 'wifi';

@@ -28,7 +28,10 @@ follow from that and from feedback while using it on a tablet.
 - **The key is not a hint.** It is part of the task, shown quietly under "Aufgabe" ("a-Moll · normal")
   and follows transposition, so it always names the key you hear. Tapping it plays a short cadence
   (I–IV–V–I) in that key, on demand, never automatically; it does not use up a play in an exam.
-- **Three ways to start**: *Heute* (spaced repetition), *Frei üben* (own selection, order and length) and
+- **The app is called "Gehörbildung" and has three exercises**: *Hören*, *Konzerte* and *Nachspielen*, each a card
+  on the start page. The library belongs to *Nachspielen*. The top bar keeps to Start, Verlauf, Fortschritt and
+  Einstellungen. Package id, database name and storage keys keep the old name, so updates and data are unaffected.
+- **Three ways to start** *Nachspielen*: *Heute* (spaced repetition), *Frei üben* (own selection, order and length) and
   *Prüfung*. Only *Prüfung* has conditions; practising from the library or the statistics never does.
 - **An exam plays like a teacher**: a fixed number of plays, each from the start, no tempo,
   transposition, seeking, markers or version change. A *minimum time* locks the hints (all, or all but
@@ -37,7 +40,7 @@ follow from that and from feedback while using it on a tablet.
 - **A session can be continued.** Leaving an exercise records it as abandoned and puts it at the end;
   the rest waits under "Fortsetzen". The next session does not start with the abandoned piece either,
   so changing a setting is no way to an easier start.
-- **A history of every opened exercise** (Statistik → Verlauf). With a minimum time, a piece that was not
+- **A history of every opened exercise** and of every listening round and dictation (*Verlauf*). With a minimum time, a piece that was not
   submitted stays hidden there until the time is over. The library itself stays open: with enough
   pieces it does not give the answer away.
 - **Spaced repetition** brings all due pieces with up to five new ones mixed in. After that, "Weiter"
@@ -53,8 +56,9 @@ follow from that and from feedback while using it on a tablet.
 
 ## Concerts
 
-- **A dictation, not an exercise.** Concerts have their own tab: you listen and write on paper. There is no
-  recording, no hint and no rating, and they do not enter repetition or statistics.
+- **A dictation, not an exercise.** Concerts are an exercise of their own: you listen and write on paper. There is no
+  recording, no hint and no rating, and they do not enter repetition. *Fortschritt* shows the plays each
+  dictation took.
 - **Two numbers before the start**: plays of the whole and plays of each section, 1–6 or unlimited. They are
   fixed until the dictation ends (changeable only before the first play).
 - **A play counts when it starts** and runs from the beginning, without pause or seeking. Stopping it or
@@ -83,7 +87,10 @@ follow from that and from feedback while using it on a tablet.
 - **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
   keeps the written register, as the dictation asks for the bass and not for its octave.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
-- Rounds are not stored: they do not enter statistics, history or repetition.
+- **Easy, medium, hard, own choice.** One tap starts a round; degrees, sequences, bass and continuo only show under
+  *eigene Wahl*, which no level ever changes. After nine of ten right the next level is suggested.
+- Rounds are stored after every answer. History and progress show them, with what was mistaken for what; they do
+  not enter repetition.
 
 ## Player
 

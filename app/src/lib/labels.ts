@@ -3,6 +3,8 @@ import { lib, t } from './state.svelte';
 import type { Attempt, AudioEntry, ScoreEntry, StoredModel } from './types';
 import type { I18nKey } from './i18n';
 import type { Track } from './sources';
+import type { HearingKind } from './levels';
+import { mixedUp, type RoundItem } from './rounds';
 
 /** Label for an audio variant. Never contains the key unless showKey (the key is a hint). */
 export function audioLabel(a: AudioEntry, opts: { showRole?: boolean; showKey?: boolean } = {}): string {
@@ -60,4 +62,19 @@ export function pieceName(a: Attempt): string {
 export function categoryName(a: Attempt): string {
   const c = lib.byId.get(a.modelId)?.category ?? a.info.category;
   return lib.catMap.get(c)?.title ?? a.info.categoryTitle ?? c;
+}
+
+/* ---- listening rounds */
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+/** Name of what a round asked for: bass note, chord, model or sequence. */
+export function itemName(kind: HearingKind, id: string): string {
+  if (kind === 'bass') return id;
+  if (kind === 'model') return t(`mod.${id}` as I18nKey);
+  if (kind === 'phrase') return t(`seq.${id}` as I18nKey);
+  return ROMAN[Number(id)] ?? id;
+}
+/** "mistaken for V (3×), VI" */
+export function mixedText(kind: HearingKind, x: RoundItem, max = 3): string {
+  const list = mixedUp(x).slice(0, max).map(([id, n]) => itemName(kind, id) + (n > 1 ? ` (${n}×)` : ''));
+  return list.length ? t('deg.mixed', { list: list.join(', ') }) : '';
 }

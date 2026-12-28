@@ -5,7 +5,8 @@
 import { BlobZip } from './zipwriter';
 import { unzipStream, zipEntryNames } from './importer';
 import type { Dictation } from './concerts';
-import { allAttempts, allDictations, allRecordings, deleteAllData, mergeDictations, mergeStoredAttempts } from './db';
+import type { HearingRound } from './rounds';
+import { allAttempts, allDictations, allRecordings, deleteAllData, allRounds, mergeStoredAttempts, mergeStoredListening } from './db';
 import { exportUnit, importUnit, listLocalUnits } from './units';
 import { toFile, type AttemptFile } from './attempt';
 import { convertProgressFile, convertSettings, linkRecordings, type LegacyProgressFile } from './legacy';
@@ -20,6 +21,8 @@ export interface BackupMeta {
   attempts: AttemptFile;
   /** missing in backups made before concerts existed */
   dictations?: Dictation[];
+  /** missing in backups made before rounds were stored */
+  rounds?: HearingRound[];
   settings: Record<string, unknown>;
 }
 
@@ -34,7 +37,7 @@ export async function createBackup(settings: Record<string, unknown>, version: s
   const meta: BackupMeta = {
     schema: 2, app: 'satzmodelle', version, createdAt: new Date().toISOString(),
     units: units.map((u) => ({ key: u.key, name: u.name, updatedAt: u.updatedAt })),
-    attempts: toFile(await allAttempts()), dictations: await allDictations(), settings: portable,
+    attempts: toFile(await allAttempts()), dictations: await allDictations(), rounds: await allRounds(), settings: portable,
   };
   const z = new BlobZip();
   await z.add('backup.json', JSON.stringify(meta), true);
@@ -92,7 +95,12 @@ export async function restoreBackup(blob: Blob, mode: 'merge' | 'replace', onPro
   const now = new Date().toISOString();
   const attempts: Attempt[] = meta.attempts.attempts.map((a) => (resetAt && a.updatedAt <= resetAt ? { ...a, updatedAt: now } : a));
   await mergeStoredAttempts(attempts);
-  await mergeDictations(meta.dictations ?? []);
+  // the same for dictations deleted one by one
+  const gone = new Set((await allDictations()).filter((d) => d.deleted).map((d) => d.id));
+  await mergeStoredListening({
+    dictations: (meta.dictations ?? []).map((d) => ((resetAt && d.updatedAt <= resetAt) || (gone.has(d.id) && !d.deleted) ? { ...d, updatedAt: now } : d)),
+    rounds: (meta.rounds ?? []).map((r) => (resetAt && r.updatedAt <= resetAt ? { ...r, updatedAt: now } : r)),
+  });
   if (converted) await mergeStoredAttempts(linkRecordings(await allAttempts(), await allRecordings()));
   onProgress?.({ done, total: done, current: '' });
   return meta;

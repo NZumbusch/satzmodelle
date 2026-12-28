@@ -67,6 +67,7 @@
     if (!(await ask({ text: t('set.resetProgress.confirm'), ok: 'set.resetProgress', danger: true }))) return;
     await (await db()).clear('attempts');
     await (await db()).clear('dictations');
+    await (await db()).clear('rounds');
     await clearSession();
     // so the synced copy drops the old attempts too
     settings.drive.resetAt = new Date().toISOString();
@@ -92,9 +93,12 @@
         <button class="chip" class:on={settings.theme === th} onclick={() => { settings.theme = th; saveSettings(); }}>{t(`set.theme.${th}`)}</button>
       {/each}
     </div>
+    <h2 class="sub">{t('set.voice')}</h2>
+    <VoicePicker label={t('set.voice')} />
   </section>
 
   <section class="card">
+    <h2 class="group">{t('nav.replay')}</h2>
     <h2>{t('hint.title')}</h2>
     <p class="muted small">{t('set.hints.desc')}</p>
     <ol class="ladder">
@@ -113,10 +117,7 @@
     </ol>
     <label class="check"><input type="checkbox" bind:checked={settings.blind} onchange={saveSettings} />
       <span class="two">{t('set.blind')}<span class="muted small">{t('set.blind.desc')}</span></span></label>
-  </section>
-
-  <section class="card">
-    <h2>{t('player.speed')}</h2>
+    <h2 class="sub">{t('player.speed')}</h2>
     <div class="row">
       <span class="muted">{t('set.defaultSpeed')}</span>
       <select bind:value={settings.defaultSpeed} onchange={saveSettings}>
@@ -124,9 +125,6 @@
       </select>
     </div>
     <label class="check"><input type="checkbox" bind:checked={settings.rememberSpeed} onchange={saveSettings} />{t('set.rememberSpeed')}</label>
-    <h2 class="sub">{t('set.voice')}</h2>
-    <VoicePicker label={t('set.voice')} />
-    <p class="muted small">{t('set.credits')}</p>
     <h2 class="sub">{t('set.audioSource')}</h2>
     <label class="check"><input type="radio" name="src" value="recordings" bind:group={settings.audioSource} onchange={saveSettings} />{t('set.audioSource.recordings')}</label>
     <label class="check"><input type="radio" name="src" value="generated" bind:group={settings.audioSource} onchange={saveSettings} /><span class="two">{t('set.audioSource.generated')}<span class="muted small">{t('set.audioSource.generated.desc')}</span></span></label>
@@ -246,10 +244,12 @@
       {#if updates.note === 'error'}<p class="err small">{t('upd.error', { msg: updates.error })}</p>{/if}
     {/if}
     <p class="muted small">{t('set.about.text')}</p>
+    <p class="muted small">{t('set.credits')}</p>
   </section>
 </div>
 
 <style>
+  .group { color: var(--accent); }
   /* masonry-like columns: cards of different heights stack without gaps */
   .settings { columns: 400px 3; column-gap: 14px; }
   .settings > section { break-inside: avoid; margin: 0 0 14px; display: inline-block; width: 100%; }

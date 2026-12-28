@@ -8,8 +8,14 @@
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
-  let { onleave }: { onleave: () => void } = $props();
-  const s = settings.models;
+  import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
+  import { itemName, mixedText } from '../lib/labels';
+  import { tally, type HearingRound } from '../lib/rounds';
+  import { saveRound } from '../lib/rounds.svelte';
+
+  let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
+  const s = $derived(setup.models);
+  let id = '', startedAt = '';
 
   let round = $state.raw<ModelQuestion[]>([]);
   let answers = $state<ModelAnswer[]>([]);
@@ -40,8 +46,10 @@
     playSounds(withCadence ? [...cadenceSounds(withCadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
   }
   function start() {
-    round = modelRound($state.snapshot(s), settings.degrees.mode, settings.degrees.newKey).map((x) => ({ ...x, lines: mix(settings.synthVoice === 'ensemble' ? continuo(x.lines, settings.mix.continuo, [{ from: 0, inner: true }], false) : x.lines, settings.mix, 'tutti', [0]) }));
+    round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey).map((x) => ({ ...x, lines: mix(settings.synthVoice === 'ensemble' ? continuo(x.lines, setup.mix.continuo, [{ from: 0, inner: true }], false) : x.lines, setup.mix, 'tutti', [0]) }));
     answers = round.map((x) => ({ model: null, bass: x.bass.map(() => null) }));
+    id = crypto.randomUUID();
+    startedAt = new Date().toISOString();
     open(0);
   }
   function open(i: number) {
@@ -67,15 +75,26 @@
     slot = free >= 0 ? free : a.bass.includes(null) ? a.bass.indexOf(null) : Math.min(slot + 1, a.bass.length - 1);
   }
 
-  const right = $derived(round.filter((x, i) => checkModel(x, answers[i], s.bass).all).length);
-  const table = $derived(chosen.map((m) => {
-    const mine = round.map((x, i) => ({ x, given: answers[i], r: checkModel(x, answers[i], s.bass) })).filter((y) => y.x.model === m);
-    return { m, n: mine.length, ok: mine.filter((y) => y.r.model).length, bass: mine.filter((y) => y.r.bass.every(Boolean)).length,
-      mixed: [...new Set(mine.filter((y) => !y.r.model && y.given.model).map((y) => y.given.model!))] };
-  }).filter((x) => x.n));
-  const more = $derived(right >= round.length * 0.9 ? nextModel(s.models) : undefined);
+  const done = $derived(Math.min(round.length, at + (checked ? 1 : 0)));
+  const results = $derived(round.slice(0, done).map((x, i) => checkModel(x, answers[i], s.bass)));
+  const right = $derived(results.filter((r) => r.all).length);
+  const basses = $derived(results.filter((r) => r.bass.every(Boolean)).length);
+  const items = $derived(tally(results.map((r, i) => ({ id: round[i].model, ok: r.model, given: answers[i].model }))));
+  function solve() {
+    checked = true;
+    const now = new Date().toISOString();
+    saveRound({ id, kind: 'model', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'] });
+  }
+  const secure = $derived(right >= round.length * 0.9);
+  const more = $derived(secure && level === 'own' ? nextModel(s.models) : undefined);
+  const next = $derived(secure ? harder(level) : undefined);
+  function raise() {
+    if (next) settings.levels.model = next;
+    saveSettings();
+    start();
+  }
   function add(m: ModelId) {
-    s.models = [...s.models, m];
+    settings.models.models = [...s.models, m];
     saveSettings();
     start();
   }
@@ -134,24 +153,27 @@
       {/if}
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
     {:else}
-      <button class="btn primary big" disabled={!complete} onclick={() => (checked = true)}>{t('deg.check')}</button>
+      <button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>
 {:else if round.length}
   <section class="card task">
     <h2>{t('deg.result', { ok: right, n: round.length })}</h2>
+    {#if s.bass}<p>{t('phr.result.bass', { ok: basses, n: round.length })}</p>{/if}
     <ul>
-      {#each table as row (row.m)}
-        <li><strong>{model(row.m)}</strong>
-          <span>{t('mod.row', { ok: row.ok, n: row.n })}{s.bass ? ` · ${t('mod.row.bass', { ok: row.bass, n: row.n })}` : ''}</span>
-          {#if row.mixed.length}<span class="muted small">{t('deg.mixed', { list: row.mixed.map(model).join(', ') })}</span>{/if}</li>
+      {#each items as row (row.id)}
+        <li><strong>{itemName('model', row.id)}</strong>
+          <span>{row.ok}/{row.n}</span>
+          {#if mixedText('model', row)}<span class="muted small">{mixedText('model', row)}</span>{/if}</li>
       {/each}
     </ul>
+    {#if next}<p>{t('lvl.suggest', { level: t(`lvl.${next}`) })}</p>{/if}
     {#if more}<p>{t('mod.suggest', { model: model(more) })}</p>{/if}
     <div class="row">
       {#if more}<button class="btn primary big" onclick={() => add(more)}>{t('mod.add', { model: model(more) })}</button>{/if}
-      <button class="btn big" class:primary={!more} onclick={start}>{t('deg.again')}</button>
+      {#if next}<button class="btn primary big" onclick={raise}>{t('lvl.next', { level: t(`lvl.${next}`) })}</button>{/if}
+      <button class="btn big" class:primary={!more && !next} onclick={start}>{t('deg.again')}</button>
       <button class="btn big" onclick={onleave}>{t('deg.change')}</button>
     </div>
   </section>

@@ -7,6 +7,7 @@ Everything goes into the **hidden app folder** (`appDataFolder`) of your own Goo
 | what | when | file(s) |
 |---|---|---|
 | attempts (rating, hints, times, piece id/title/composer/category) | always, once connected | `attempts.json` |
+| dictations (plays, times, concert id/title) and listening rounds (level, right and wrong answers) | always, once connected | `listening.json` |
 | library packs, own exercises, edits | only with **Alles synchronisieren** | `unit-pack:<id>.zip`, `unit-own:<id>.zip`, `unit-ovr:<id>.zip` |
 | recordings | only with **Aufnahmen mitsynchronisieren** | `unit-rec:<id>.zip` |
 | backups | when you press **Sicherung in Google Drive** (last 3 kept) | `backup-<date>.zip` |

@@ -1,41 +1,50 @@
 <script lang="ts">
-  // Hearing degrees after a cadence: choose, answer ten questions, see what was mixed up.
+  // Listening: choose an exercise and a level. Degrees are asked here, models and passages in their own rounds.
   import { onDestroy } from 'svelte';
   import ModelRound from './ModelRound.svelte';
   import PhraseRound from './PhraseRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type DegreeSettings, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
   import { BALANCES, CONTINUOS } from '../lib/mix';
   import { ROUND as PHRASES } from '../lib/phrases';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
+  import { DIFFICULTIES, KINDS, harder, setupFor } from '../lib/levels';
+  import { itemName, mixedText } from '../lib/labels';
+  import { tally, type HearingRound } from '../lib/rounds';
+  import { saveRound } from '../lib/rounds.svelte';
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
-  const KINDS: DegreeSettings['kind'][] = ['bass', 'chord', 'progression', 'model', 'phrase'];
   const FORMS = ['tutti', 'solo', 'both'] as const;
   const MODES = ['major', 'minor', 'both'] as const;
   const ALL = [1, 2, 3, 4, 5, 6, 7];
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
   const s = settings.degrees, m = settings.models, ph = settings.phrases, mix = settings.mix;
+  // s, m, ph and mix are the own choice; a round runs on `setup`
+  const level = $derived(settings.levels[s.kind]);
+  const own = $derived(level === 'own');
+  const setup = $derived(setupFor(s.kind, level, { degrees: s, models: m, phrases: ph, mix }));
+  const u = $derived(setup.degrees);
   let models = $state(false), phrases = $state(false);
   let round = $state.raw<Question[]>([]);
   let answers = $state<Answer[]>([]);
   let at = $state(0);
   let checked = $state(false);
   let slot = $state(0);
+  let id = '', startedAt = '';
 
   const q = $derived<Question | undefined>(round[at]);
   const a = $derived(answers[at]);
-  const modulation = $derived(s.kind === 'progression' && s.modulation);
+  const modulation = $derived(u.kind === 'progression' && u.modulation);
   const result = $derived(q && a ? check(q, a, modulation) : null);
   const complete = $derived(!!a && a.degrees.every((d) => d !== null) && (!modulation || a.target !== null));
   // a modulation can bring in any degree
-  const choices = $derived(modulation ? ALL : s.degrees);
+  const choices = $derived(modulation ? ALL : u.degrees);
   const length = $derived(modulation ? Math.max(MIN_MODULATING, s.length) : s.length);
   const name = (d: number, kind = s.kind) => (kind === 'bass' ? String(d) : ROMAN[d]);
 
@@ -61,8 +70,10 @@
       models = true;
       return;
     }
-    round = makeRound($state.snapshot(s));
+    round = makeRound($state.snapshot(u));
     answers = round.map(emptyAnswer);
+    id = crypto.randomUUID();
+    startedAt = new Date().toISOString();
     open(0);
   }
   function open(i: number) {
@@ -78,6 +89,12 @@
     round = [];
   }
 
+  function solve() {
+    checked = true;
+    const now = new Date().toISOString();
+    saveRound({ id, kind: s.kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, items: $state.snapshot(items) as HearingRound['items'] });
+  }
+
   function choose(d: number) {
     if (!q || !a) return;
     if (checked) {
@@ -85,7 +102,7 @@
       return;
     }
     a.degrees[slot] = d;
-    if (q.kind !== 'progression') checked = true;
+    if (q.kind !== 'progression') solve();
     else {
       const free = a.degrees.findIndex((x, i) => x === null && i > slot);
       slot = free >= 0 ? free : a.degrees.includes(null) ? a.degrees.indexOf(null) : Math.min(slot + 1, a.degrees.length - 1);
@@ -93,22 +110,12 @@
   }
 
   /* ---- result: right answers and mix-ups per degree */
-  const right = $derived(round.filter((x, i) => check(x, answers[i], modulation).all).length);
-  const table = $derived.by(() => {
-    const rows = new Map<number, { n: number; ok: number; mixed: Set<number> }>();
-    round.forEach((x, i) => {
-      const ok = check(x, answers[i], modulation).degrees;
-      x.accepted.forEach(([d], k) => {
-        const row = rows.get(d) ?? { n: 0, ok: 0, mixed: new Set<number>() };
-        rows.set(d, row);
-        row.n++;
-        const given = answers[i].degrees[k];
-        if (ok[k]) row.ok++;
-        else if (given !== null) row.mixed.add(given);
-      });
-    });
-    return [...rows].sort((x, y) => x[0] - y[0]);
-  });
+  const done = $derived(Math.min(round.length, at + (checked ? 1 : 0)));
+  const right = $derived(round.slice(0, done).filter((x, i) => check(x, answers[i], modulation).all).length);
+  const items = $derived(tally(round.slice(0, done).flatMap((x, i) => {
+    const ok = check(x, answers[i], modulation).degrees;
+    return x.accepted.map(([d], k) => ({ id: d, ok: ok[k], given: answers[i].degrees[k] }));
+  })));
   function toggleSequence(x: SequenceId) {
     const have = ph.models.includes(x);
     if (have && ph.models.length <= 2) return;
@@ -119,7 +126,15 @@
     if (have && m.models.length <= 2) return;
     m.models = have ? m.models.filter((y) => y !== x) : [...m.models, x];
   }
-  const more = $derived(right >= round.length * 0.9 ? nextDegree(s.degrees) : undefined);
+  const secure = $derived(right >= round.length * 0.9);
+  const more = $derived(secure && own ? nextDegree(s.degrees) : undefined);
+  const next = $derived(secure ? harder(level) : undefined);
+  /** switch to the next level and go on */
+  function raise() {
+    if (next) settings.levels[s.kind] = next;
+    saveSettings();
+    start();
+  }
 
   function toggle(d: number) {
     const have = s.degrees.includes(d);
@@ -141,14 +156,19 @@
 {/snippet}
 
 {#if models}
-  <ModelRound onleave={() => (models = false)} />
+  <ModelRound {setup} {level} onleave={() => (models = false)} />
 {:else if phrases}
-  <PhraseRound onleave={() => (phrases = false)} />
+  <PhraseRound {setup} {level} onleave={() => (phrases = false)} />
 {:else if !round.length}
   <section class="card setup">
-    <h2>{t('deg.title')}</h2>
-    <p class="muted">{t('deg.intro')}</p>
+    <h2>{t('nav.hearing')}</h2>
     {@render pick(t('deg.kind'), KINDS.map((k) => ({ on: s.kind === k, text: t(`deg.kind.${k}`), set: () => (s.kind = k) })))}
+    <p class="muted">{t(s.kind === 'phrase' ? 'phr.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}</p>
+    <div>
+      {@render pick(t('lvl.title'), DIFFICULTIES.map((x) => ({ on: level === x, text: t(`lvl.${x}`), set: () => (settings.levels[s.kind] = x) })))}
+      {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}`)}</p>{/if}
+    </div>
+    {#if own}
     {#if s.kind === 'model'}
       <div>
         {@render pick(t('mod.models'), MODELS.map((x) => ({ on: m.models.includes(x), text: t(`mod.${x}`), set: () => toggleModel(x) })))}
@@ -157,7 +177,6 @@
       <label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>
       {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: m.tempo === x, text: t(`mod.tempo.${x}`), set: () => (m.tempo = x) })))}
     {:else if s.kind === 'phrase'}
-      <p class="note">{t('phr.intro')}</p>
       {@render pick(t('phr.form'), FORMS.map((x) => ({ on: ph.form === x, text: t(`phr.form.${x}`), set: () => (ph.form = x) })))}
       <div>
         {@render pick(t('phr.decoration'), DECORATIONS.map((x) => ({ on: ph.decoration === x, text: t(`phr.decoration.${x}`), set: () => (ph.decoration = x) })))}
@@ -191,7 +210,6 @@
     {#if s.kind === 'chord' || s.kind === 'progression'}
       <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
     {/if}
-    <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} /></div>
     {#if s.kind === 'model' || s.kind === 'phrase'}
       <div>
         {#if settings.synthVoice === 'ensemble'}
@@ -205,6 +223,8 @@
         <label class="check"><input type="checkbox" bind:checked={mix.dynamics} onchange={saveSettings} />{t('mix.dynamics')}</label>
       </div>
     {/if}
+    {/if}
+    <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} /></div>
     <button class="btn primary big" onclick={start}>{t('deg.start', { n: s.kind === 'phrase' ? PHRASES : ROUND })}</button>
   </section>
 {:else if q && a}
@@ -262,7 +282,7 @@
       </div>
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
     {:else if q.kind === 'progression'}
-      <button class="btn primary big" disabled={!complete} onclick={() => (checked = true)}>{t('deg.check')}</button>
+      <button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button>
     {/if}
   </section>
   <button class="btn" onclick={leave}>{t('deg.change')}</button>
@@ -272,16 +292,18 @@
     <div>
       <h3>{t('deg.per')}</h3>
       <ul>
-        {#each table as [d, row] (d)}
-          <li><strong>{name(d)}</strong><span>{row.ok}/{row.n}</span>
-            <span class="muted small">{row.mixed.size ? t('deg.mixed', { list: [...row.mixed].sort().map((x) => name(x)).join(', ') }) : ''}</span></li>
+        {#each items as row (row.id)}
+          <li><strong>{itemName(s.kind, row.id)}</strong><span>{row.ok}/{row.n}</span>
+            <span class="muted small">{mixedText(s.kind, row)}</span></li>
         {/each}
       </ul>
     </div>
+    {#if next}<p>{t('lvl.suggest', { level: t(`lvl.${next}`) })}</p>{/if}
     {#if more}<p>{t('deg.suggest', { d: name(more) })}</p>{/if}
     <div class="row">
       {#if more}<button class="btn primary big" onclick={() => { toggle(more); start(); }}>{t('deg.add', { d: name(more) })}</button>{/if}
-      <button class="btn big" class:primary={!more} onclick={start}>{t('deg.again')}</button>
+      {#if next}<button class="btn primary big" onclick={raise}>{t('lvl.next', { level: t(`lvl.${next}`) })}</button>{/if}
+      <button class="btn big" class:primary={!more && !next} onclick={start}>{t('deg.again')}</button>
       <button class="btn big" onclick={leave}>{t('deg.change')}</button>
     </div>
   </section>

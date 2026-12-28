@@ -51,13 +51,15 @@ async function record(p, ms = 700) {
 }
 const submit = async (p) => { await button(p, 'Abgeben').click(); await p.getByRole('heading', { name: 'Vergleichen' }).waitFor(); };
 const next = async (p) => { await p.locator('.nextbar .go').click(); };
+const area = async (p, id) => { await button(p, 'Start').click(); await p.locator(`[data-area=${id}]`).click(); };
 async function start(p, kind = 'Frei üben') {
-  await button(p, 'Üben').click();
+  await area(p, 'replay');
   await p.getByRole('radio', { name: new RegExp('^' + kind) }).click();
   await p.locator('.go .btn.big').click();
   await ready(p);
 }
 async function openPiece(p, title) {
+  await area(p, 'replay');
   await button(p, 'Bibliothek').click();
   const gate = button(p, 'Trotzdem anzeigen');
   await gate.or(p.getByRole('searchbox')).first().waitFor();
@@ -66,7 +68,7 @@ async function openPiece(p, title) {
 }
 const practisePiece = async (p, title) => { await openPiece(p, title); await button(p, 'Dieses Modell üben').click(); await ready(p); };
 const dialog = (p) => p.locator('dialog[open]');
-const openConcert = async (p) => { await button(p, 'Konzerte').click(); await p.locator('.item', { hasText: 'Demo-Konzert' }).click(); };
+const openConcert = async (p) => { await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Konzert' }).click(); };
 const group = (p, name) => p.getByRole('group', { name });
 const part = (p, label) => p.locator(`[data-part="${label}"]`);
 const library = { filter: { order: 'library' } };
@@ -103,7 +105,7 @@ const tests = {
     await p.getByRole('heading', { name: 'Vergleichen' }).waitFor();
     await button(p, 'Zurück').click();
     await p.getByText('Sitzung beendet').waitFor();
-    await button(p, 'Statistik').click(); await p.getByRole('tab', { name: 'Verlauf' }).click();
+    await button(p, 'Verlauf').click();
     assert.equal(await p.locator('.arow').count(), (await attempts(p)).length);
   },
 
@@ -156,17 +158,17 @@ const tests = {
     await start(p);
     const first = (await attempts(p))[0].modelId;
     await p.locator('.takes .rec').click(); await p.locator('.takes .live').waitFor();
-    await button(p, 'Statistik').click();
+    await button(p, 'Fortschritt').click();
     await dialog(p).getByRole('button', { name: 'Weiter üben' }).click();
     assert.equal(await p.locator('.takes .live').count(), 1);
-    await button(p, 'Statistik').click();
+    await button(p, 'Fortschritt').click();
     await dialog(p).getByRole('button', { name: 'Verlassen' }).click();
-    await p.getByRole('tab', { name: 'Verlauf' }).waitFor();
+    await p.getByRole('tab', { name: 'Nachspielen' }).waitFor();
     await p.waitForTimeout(300);
     assert.equal(await p.evaluate(() => window.__mics), 0);
     assert.deepEqual((await attempts(p)).map((a) => a.state), ['abandoned']);
     assert.equal((await recordings(p)).length, 0);
-    await button(p, 'Üben').click();
+    await button(p, 'Start').click();
     await button(p, 'Fortsetzen').click(); await ready(p);
     const list = await attempts(p);
     assert.equal(list.length, 2);
@@ -178,7 +180,7 @@ const tests = {
 
   async 'leaving while comparing: rate later from the history'(p) {
     await start(p); await record(p); await submit(p);
-    await button(p, 'Statistik').click(); await p.getByRole('tab', { name: 'Verlauf' }).click();
+    await button(p, 'Verlauf').click();
     await p.locator('.arow', { hasText: 'Nicht bewertet' }).click();
     await p.getByText('Noch nicht bewertet.').waitFor();
     await p.getByRole('tab', { name: 'Meine Aufnahme' }).waitFor();
@@ -249,7 +251,7 @@ const tests = {
       for (const h of ['Anfang', 'Stufen', 'Gerüst']) await button(p, `${h} zeigen`).click();
       await record(p, 300); await submit(p); await button(p, 'Geschafft').click(); await p.locator('.nextbar .go:not([disabled])').click();
     }
-    await button(p, 'Statistik').click();
+    await button(p, 'Fortschritt').click();
     const tile = p.locator('.tile', { hasText: 'sicher' });
     assert.match(await tile.innerText(), /^0/);
   },
@@ -299,7 +301,7 @@ const tests = {
     await part(p, 'Tutti 1').getByText('noch 1 von 2').waitFor();
     await part(p, 'Tutti 1').locator('progress').waitFor({ state: 'detached' });
     await p.reload();
-    await button(p, 'Konzerte').click(); await p.getByText('läuft').waitFor();
+    await area(p, 'concerts'); await p.getByText('läuft').waitFor();
     await p.locator('.item', { hasText: 'Demo-Konzert' }).click();
     await part(p, 'Tutti 1').getByText('noch 1 von 2').waitFor();
     assert.equal(await part(p, 'Ganzes').getByRole('button').isDisabled(), true);
@@ -336,7 +338,7 @@ const tests = {
     await button(p, 'Diktat beginnen').waitFor();
     assert.equal(await p.getByRole('heading', { name: 'Lösung' }).count(), 0);
     await p.getByText('abgebrochen').waitFor();
-    await button(p, 'Konzerte').click(); await p.getByText('neu', { exact: true }).waitFor();
+    await area(p, 'concerts'); await p.getByText('neu', { exact: true }).waitFor();
     await p.locator('.item', { hasText: 'Demo-Konzert' }).click();
     await button(p, 'Diktat beginnen').click();
     await part(p, 'Tutti 1').getByRole('button').click();
@@ -351,11 +353,11 @@ const tests = {
       await p.waitForFunction((n) => document.querySelectorAll('.past li').length === n, left);
     }
     await button(p, 'Diktat beginnen').waitFor();
-    await button(p, 'Konzerte').click(); await p.getByText('neu', { exact: true }).waitFor();
+    await area(p, 'concerts'); await p.getByText('neu', { exact: true }).waitFor();
   },
 
   async 'degrees: a round of bass notes with feedback, then the result'(p) {
-    await button(p, 'Stufen').click();
+    await area(p, 'hearing');
     await button(p, '10 Aufgaben starten').click();
     for (let i = 1; i <= 10; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
@@ -373,8 +375,9 @@ const tests = {
   },
 
   async 'degrees: progressions with modulation'(p) {
-    await button(p, 'Stufen').click();
+    await area(p, 'hearing');
     await button(p, 'Folgen').click();
+    await button(p, 'eigene Wahl').click();
     await p.getByLabel('Manche Folgen modulieren').check();
     await button(p, '10 Aufgaben starten').click();
     assert.equal(await button(p, 'Prüfen').isDisabled(), true);
@@ -391,8 +394,9 @@ const tests = {
   },
 
   async 'degrees: a round of Satzmodelle with the bass'(p) {
-    await button(p, 'Stufen').click();
+    await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();
+    await button(p, 'eigene Wahl').click();
     await button(p, '10 Aufgaben starten').click();
     const right = { 'Quintfall, Septakkorde': '14736251', Parallelismus: '156341451', 'Fauxbourdon abwärts': '176543451' };
     for (let i = 1; i <= 10; i++) {
@@ -420,8 +424,9 @@ const tests = {
   },
 
   async 'degrees: passages answered on paper, with the solution as a score'(p) {
-    await button(p, 'Stufen').click();
+    await area(p, 'hearing');
     await button(p, 'Vivaldi-Abschnitte').click();
+    await button(p, 'eigene Wahl').click();
     await button(p, 'abwechselnd').click();
     await button(p, 'beide').click();
     await button(p, 'schwer zu hören').click();
@@ -450,6 +455,58 @@ const tests = {
     }
     await p.getByText('Bass ganz richtig: 2 von 5').waitFor();
     await p.getByText('Modelle erkannt: 5 von 5').waitFor();
+  },
+
+  async 'listening rounds and dictations: levels, history, progress, backup'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Satzmodelle').click();
+    assert.equal(await p.getByRole('group', { name: 'Modelle' }).count(), 0, 'details only under own choice');
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 3; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await p.locator('.slot').count(), 0, 'easy: only the name');
+      await button(p, 'Parallelismus').click(); await button(p, 'Prüfen').click(); await button(p, 'Weiter').click();
+    }
+    // an unfinished round and an unfinished dictation
+    await openConcert(p);
+    await button(p, 'Diktat beginnen').click();
+    await part(p, 'Tutti 1').getByRole('button').click();
+    await part(p, 'Tutti 1').locator('.muted', { hasText: 'noch' }).waitFor();
+    await button(p, 'Start').click();
+    await p.getByText('Zuletzt Satzmodelle, leicht').waitFor();
+    await p.getByText('Angefangenes Diktat').waitFor();
+    await p.getByRole('button', { name: 'Fortsetzen: Demo-Konzert' }).click();
+    await button(p, 'Fertig').click(); await dialog(p).getByRole('button', { name: 'Fertig' }).click();
+    await button(p, 'Verlauf').click();
+    const check = async () => {
+      assert.equal(await p.locator('.arow').count(), 2);
+      await p.getByText('3 von 10 beantwortet').waitFor();
+      await p.locator('.arow', { hasText: 'Satzmodelle' }).click();
+      await p.getByText('Ganzes 0× · Abschnitte zusammen 1×').waitFor();
+      await button(p, 'Konzerte').click();
+      assert.equal(await p.locator('.arow').count(), 1);
+      await button(p, 'Fortschritt').click();
+      await p.getByRole('tab', { name: 'Hören' }).click();
+      await p.getByText('ganz richtig in einer Runde').waitFor();
+      await p.getByRole('tab', { name: 'Konzerte' }).click();
+      await p.getByText('Konzerte geschrieben').waitFor();
+    };
+    await check();
+    await button(p, 'Einstellungen').click();
+    const [d] = await Promise.all([p.waitForEvent('download'), button(p, 'Sicherung als Datei speichern').click()]);
+    const file = path.join(require('os').tmpdir(), `flow-l-${process.pid}.zip`);
+    await d.saveAs(file);
+    await button(p, 'OK').click();
+    await button(p, 'Fortschritt zurücksetzen').click(); await dialog(p).getByRole('button', { name: 'Fortschritt zurücksetzen' }).click();
+    await dialog(p).waitFor({ state: 'detached' });
+    await button(p, 'Verlauf').click(); await p.getByText('Noch nichts geübt.').waitFor();
+    await button(p, 'Einstellungen').click();
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Aus Datei wiederherstellen').click()]);
+    await fc.setFiles(file);
+    await button(p, 'OK').click();
+    fs.rmSync(file);
+    await button(p, 'Verlauf').click();
+    await check();
   },
 
   async 'backup, reset, restore'(p) {
@@ -487,6 +544,7 @@ const tests = {
     try {
       await p.addInitScript(INIT);
       await p.goto(url);
+      await area(p, 'replay');
       const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Bibliothek importieren').click()]);
       await fc.setFiles(zip);
       await button(p, 'OK').click();
