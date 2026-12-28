@@ -101,6 +101,26 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
   return null;
 }
 
+/** Half notes in a bar. */
+export const BAR = 2;
+/**
+ * The final tonic comes on the first beat of a bar, counted from the beginning. Where it would come a half note
+ * early or late, the dominant fills a whole bar, often with a suspended fourth. `at`: where the cadence begins.
+ */
+function land(chords: Chord[], at: number, r: Random): Chord[] | null {
+  const tonic = chords.at(-1)!, first = chords.findIndex((_, i) => chords.slice(i, -1).every((c) => c.root === 4));
+  const before = chords.slice(0, first), dominant = chords.slice(first, -1);
+  const off = mod(at + [...before, ...dominant].reduce((n, c) => n + c.dur, 0), BAR);
+  if (!off) return chords;
+  if (off !== 1) return null;
+  if (dominant.length === 1 && r() < 0.6) {
+    // the third of the dominant is held back by the fourth
+    const [x] = dominant, third = x.pairs![0][0], fourth = tonic.bass, fifth = up(x.bass, 4, 7);
+    return [...before, { bass: x.bass, pairs: [[fourth, fifth]], dur: 1, root: 4 }, { bass: x.bass, pairs: [[third, fifth]], dur: 1, root: 4, dominant: true }, tonic];
+  }
+  return [...before, ...dominant.map((c) => ({ ...c, dur: c.dur * 2 })), tonic];
+}
+
 /* ---- voices: the smoothest way through all chords */
 const ALTO = [53, 79], TOP = [60, 86];
 const dissonant = (a: Pitch, b: Pitch) => [1, 3, 6].includes(mod(b.l - a.l, 7)) || [6, 1, 2, 10, 11].includes(mod(b.m - a.m, 12));
@@ -256,6 +276,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
     list.push(...chords.map((c) => ({ chord: c, key, block })));
   };
   let key = home, block = 0;
+  const length = () => list.reduce((n, x) => n + x.chord.dur, 0);
   const run = (model: SequenceId, final: boolean): boolean => {
     const starts = startsOf(model, key.minor);
     if (!starts.length) return false;
@@ -284,7 +305,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   add(...((): [PartId, SpelledKey, Chord[]] => { const o = pick<OpeningId>(form === 'solo' ? ['prolongation', 'pendulum'] : ['pendulum', 'pedal', 'prolongation'], r); return [o, home, opening(o, home, r)]; })());
   if (form === 'tutti') {
     if (id) { if (!run(id, true)) return null; } else add('chords', key, ordinary(key, r));
-    const end = cadence(key, list.at(-1)!.chord.root, r);
+    const close = cadence(key, list.at(-1)!.chord.root, r), end = close && land(close, length(), r);
     if (!end) return null;
     add('cadence', key, end);
     return { list, parts, end: key };
@@ -297,7 +318,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   const goal = pick(goals, r);
   key = goal.k;
   if (second && !run(second, true)) return null;
-  const end = cadence(key, second ? list.at(-1)!.chord.root : goal.root!, r);
+  const close = cadence(key, second ? list.at(-1)!.chord.root : goal.root!, r), end = close && land(close, length(), r);
   if (!end) return null;
   add('cadence', key, end);
   // the new key is confirmed

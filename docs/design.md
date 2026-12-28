@@ -80,6 +80,8 @@ follow from that and from feedback while using it on a tablet.
   held, so that suspensions can be heard. Models with the same bass are meant to be told apart by the upper voices.
 - **Passages like in a concerto** put sequences between ordinary chords. A tutti has Vordersatz, Fortspinnung and
   Epilog, a solo modulates and confirms the new key. The answer is written on paper and judged by yourself.
+- **The final cadence arrives on the first beat of a bar** of two half notes; where it would not, the dominant is
+  lengthened. Sequences may start on either half, which is good practice; the harmonic rhythm is not shaped further.
 - **A sequence enters only where it is prepared.** No parallel fifths or octaves, dissonances are prepared and
   resolved. Diminutions come in levels and can be taken away afterwards.
 - **The balance can be made harder.** As in recordings the bass can be weaker, more so in solos, and parts loud or soft.

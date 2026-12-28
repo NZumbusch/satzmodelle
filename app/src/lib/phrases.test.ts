@@ -1,7 +1,7 @@
 import { alteration } from './score';
 import { describe, expect, it } from 'vitest';
 import { DECORATIONS } from './diminution';
-import { DEFAULT_PHRASES, excerpt, homeKey, makePhrase, noteName, phraseRound, spelledKeyName, type Phrase, type PhraseSettings } from './phrases';
+import { BAR, DEFAULT_PHRASES, excerpt, homeKey, makePhrase, noteName, phraseRound, spelledKeyName, type Phrase, type PhraseSettings } from './phrases';
 import { SEQUENCES, mod, startsOf, type Pitch, type SequenceId } from './sequences';
 
 /** repeatable random numbers */
@@ -58,6 +58,17 @@ describe('phrases', () => {
       expect(mod(d.voices[0].m, 12)).toBe(mod(tonic + 7, 12));
       expect(d.voices.map((p) => mod(p.m, 12))).toContain(mod(tonic + 11, 12));
       if (x.form === 'solo') expect(x.p.end).not.toEqual(x.p.key);
+    }
+  });
+  it('every cadence arrives on the first beat of a bar, the dominant at most a bar long', () => {
+    for (const x of all) for (const id of ['cadence', 'confirm']) {
+      const part = x.p.parts.find((y) => y.id === id);
+      if (!part) continue;
+      const chords = x.p.harmonies.slice(part.from, part.to), tonic = chords.pop()!;
+      expect(mod(tonic.at, BAR), where(x, tonic.at)).toBe(0);
+      let dominant = 0;
+      while (chords.at(-1)?.root === 4) dominant += chords.pop()!.dur;
+      expect([1, 2], where(x, tonic.at)).toContain(dominant);
     }
   });
   it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {
