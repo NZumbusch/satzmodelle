@@ -78,6 +78,14 @@ export const listeningFile = (dictations: Dictation[], rounds: HearingRound[], r
   dictations: mergeStamped(dictations.filter((d) => d.endedAt), [], resetAt), rounds: mergeStamped(rounds, [], resetAt),
 });
 
+/** Contents of the file on Drive; entries that cannot be used are left out. */
+export function readListening(j: unknown): ListeningFile | null {
+  const o = j as Partial<ListeningFile> | null;
+  if (!o || !Array.isArray(o.dictations) || !Array.isArray(o.rounds)) return null;
+  const ok = (x: Stamped & { startedAt: string }) => !!x && [x.id, x.updatedAt, x.startedAt].every((y) => typeof y === 'string' && y);
+  return { schema: 1, ...(o.resetAt ? { resetAt: o.resetAt } : {}), dictations: o.dictations.filter((d) => ok(d) && !!d.plays), rounds: o.rounds.filter((r) => ok(r) && Array.isArray(r.items)) };
+}
+
 export function mergeListening(a: ListeningFile, b: ListeningFile): ListeningFile {
   const resetAt = [a.resetAt, b.resetAt].filter(Boolean).sort().pop();
   return listeningFile(mergeStamped(a.dictations, b.dictations, resetAt), mergeStamped(a.rounds, b.rounds, resetAt), resetAt);

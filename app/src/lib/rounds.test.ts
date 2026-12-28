@@ -92,6 +92,19 @@ describe('exchange of rounds and dictations', () => {
     await expect(syncListening(f, 'tok', second)).rejects.toThrow('newer format');
     expect(writes).toBe(2);
   });
+  it('a damaged file on Drive costs nothing on the device', async () => {
+    for (const bad of ['', 'nonsense', '{}', JSON.stringify({ schema: 1, dictations: [null, {}], rounds: [{ id: 'x' }] })]) {
+      let body = bad;
+      const f: Fetch = async (input, init) => {
+        const url = String(input);
+        if ((init?.method ?? 'GET') !== 'GET') { body = String(init?.body); return new Response('{}'); }
+        return new Response(/\/files\/x/.test(url) ? body : '{"files":[{"id":"x"}]}');
+      };
+      const r = await syncListening(f, 'tok', listeningFile([dictation('d', T(1))], [round('r', T(1))]));
+      expect([r.dictations.length, r.rounds.length]).toEqual([1, 1]);
+      expect(JSON.parse(body).rounds).toHaveLength(1);
+    }
+  });
   it('stores what came in; a running dictation survives, even a reset elsewhere', async () => {
     await putDictations([dictation('run', T(1), { endedAt: undefined }), dictation('old', T(1))]);
     await putRounds([round('r1', T(1)), round('r2', T(5))]);

@@ -3,7 +3,7 @@
 // Only attempts and piece details are in this file - never library content.
 import { canonical, mergeFiles, sameAttempt, toFile, type AttemptFile } from './attempt';
 import { convertProgressFile, isLegacyProgressFile } from './legacy';
-import { listeningFile, mergeListening, type ListeningFile } from './rounds';
+import { listeningFile, mergeListening, readListening, type ListeningFile } from './rounds';
 import type { Attempt } from './types';
 
 const API = 'https://www.googleapis.com/drive/v3';
@@ -114,7 +114,7 @@ export async function syncListening(f: Fetch, token: string, local: ListeningFil
   const read = async (x: string) => {
     const j = (await readJson(f, token, x)) as ListeningFile | null;
     if (j && typeof j.schema === 'number' && j.schema > 1) throw new NewerFormat();
-    return j && Array.isArray(j.dictations) && Array.isArray(j.rounds) ? j : null;
+    return readListening(j);
   };
   const remote = id ? await read(id) : null;
   let merged = listeningFile(local.dictations, local.rounds, local.resetAt);

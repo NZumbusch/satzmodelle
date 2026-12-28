@@ -43,7 +43,7 @@ export interface Settings {
   levels: Record<HearingKind, Difficulty>;
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
-  drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
+  drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; listeningResetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
 }
 
 const DEFAULTS: Settings = {
@@ -67,7 +67,7 @@ const DEFAULTS: Settings = {
   levels: DEFAULT_LEVELS,
   speeds: {},
   updates: { auto: true, dismissed: 0 },
-  drive: { enabled: false, email: '', lastSync: '', resetAt: '', full: false, recordings: false, wifiOnly: true },
+  drive: { enabled: false, email: '', lastSync: '', resetAt: '', listeningResetAt: '', full: false, recordings: false, wifiOnly: true },
 };
 
 const KEY = 'satzmodelle.settings.v2';

@@ -154,11 +154,14 @@ export async function mergeStoredListening(incoming: { dictations: Dictation[]; 
   const all = await dictations.getAll();
   const running = all.filter((d) => !d.endedAt);
   const merged = mergeStamped(all.filter((d) => d.endedAt), incoming.dictations.filter((d) => !running.some((x) => x.id === d.id)), resetAt);
-  const mergedRounds = mergeStamped(await rounds.getAll(), incoming.rounds, resetAt);
-  dictations.clear();
-  rounds.clear();
-  for (const d of [...running, ...merged]) dictations.put(d);
+  const before = await rounds.getAll();
+  const mergedRounds = mergeStamped(before, incoming.rounds, resetAt);
+  // write first, then delete only what a reset removed: a failure never leaves an emptied store
+  for (const d of merged) dictations.put(d);
   for (const r of mergedRounds) rounds.put(r);
+  const keep = new Set([...running, ...merged, ...mergedRounds].map((x) => x.id));
+  for (const d of all) if (!keep.has(d.id)) dictations.delete(d.id);
+  for (const r of before) if (!keep.has(r.id)) rounds.delete(r.id);
   await tx.done;
 }
 

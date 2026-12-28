@@ -6,7 +6,7 @@ import { lib } from './state.svelte';
 
 /** Stored after every answer, so nothing is lost when a round is left. */
 export async function saveRound(r: HearingRound) {
-  lib.rounds = [...lib.rounds.filter((x) => x.id !== r.id), r];
   await putRounds([r]);
+  lib.rounds = [...lib.rounds.filter((x) => x.id !== r.id), r];
   if (r.n === r.of) changed();
 }

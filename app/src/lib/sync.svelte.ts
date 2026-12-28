@@ -102,10 +102,6 @@ export async function syncNow(interactive = false) {
     }
     await mergeIn(res.attempts, res.resetAt);
     if (res.resetAt) settings.drive.resetAt = res.resetAt;
-    const heard = await syncListening(fetch, tk, listeningFile(await allDictations(), await allRounds(), settings.drive.resetAt || undefined));
-    await mergeStoredListening(heard, heard.resetAt);
-    lib.dictations = (await allDictations()).filter((d) => !d.deleted);
-    lib.rounds = await allRounds();
     syncUi.note = '';
     if (settings.drive.full) {
       if (settings.drive.wifiOnly && onCellular()) syncUi.note = 'wifi';
@@ -124,6 +120,12 @@ export async function syncNow(interactive = false) {
     }
     // attempts from an old progress.json do not know their recordings yet
     if (res.converted) await mergeIn(linkRecordings(await allAttempts(), await allRecordings()));
+    // last, so that nothing here can hold up the rest; an older reset only meant the attempts
+    const heard = await syncListening(fetch, tk, listeningFile(await allDictations(), await allRounds(), settings.drive.listeningResetAt || undefined));
+    await mergeStoredListening(heard, heard.resetAt);
+    if (heard.resetAt) settings.drive.listeningResetAt = heard.resetAt;
+    lib.dictations = (await allDictations()).filter((d) => !d.deleted);
+    lib.rounds = await allRounds();
     settings.drive.lastSync = new Date().toISOString();
     saveSettings();
   } catch (e) {

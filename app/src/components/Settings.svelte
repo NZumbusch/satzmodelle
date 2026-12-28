@@ -70,7 +70,7 @@
     await (await db()).clear('rounds');
     await clearSession();
     // so the synced copy drops the old attempts too
-    settings.drive.resetAt = new Date().toISOString();
+    settings.drive.resetAt = settings.drive.listeningResetAt = new Date().toISOString();
     saveSettings();
     await reloadLibrary();
     syncNow(false);

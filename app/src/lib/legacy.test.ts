@@ -90,6 +90,22 @@ describe('database upgrade', () => {
     expect(await d.count('recordings')).toBe(old.recordings.length);
     d.close();
   });
+  it('version 5, the last one before listening rounds, keeps everything', async () => {
+    const stores = ['files', 'models', 'packs', 'overrides', 'userfiles', 'recordings', 'attempts', 'session', 'concerts', 'dictations'];
+    const outside = ['files', 'userfiles', 'session'];
+    const d5 = await openDB('satzmodelle', 5, { upgrade(d) {
+      for (const s of stores) {
+        const o = d.createObjectStore(s, outside.includes(s) ? undefined : { keyPath: 'id' });
+        if (s === 'recordings' || s === 'attempts') o.createIndex('model', 'modelId');
+      }
+    } });
+    for (const s of stores) for (const id of ['a', 'b']) await d5.put(s, { id, modelId: 'S1', x: s }, outside.includes(s) ? id : undefined);
+    d5.close();
+    const d = await db();
+    expect(d.version).toBe(6);
+    for (const s of stores) expect(await d.getAll(s as 'attempts'), s).toEqual(['a', 'b'].map((id) => ({ id, modelId: 'S1', x: s })));
+    expect(await d.count('rounds')).toBe(0);
+  });
   it('a new database simply starts empty', async () => {
     expect(await allAttempts()).toEqual([]);
   });
