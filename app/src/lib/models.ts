@@ -11,7 +11,7 @@ export type ModelId = (typeof MODELS)[number];
 export const TEMPI = { slow: 1.3, medium: 0.85, fast: 0.55 } as const;
 export type Tempo = keyof typeof TEMPI;
 
-/** Steps count from the tonic in the bass (0), 7 = an octave higher; .5 raises the step by a semitone. */
+/** Steps count from the tonic in the bass (0), 7 = an octave higher; .5 = the semitone between two steps: a raised step in the bass, a lowered one (the seventh of an applied dominant) above it. */
 interface Chord { bass: number; upper: number[]; /** the dominant: leading note in minor */ dominant?: boolean }
 const c = (bass: number, ...upper: number[]): Chord => ({ bass, upper });
 const V = (bass: number, ...upper: number[]): Chord => ({ bass, upper, dominant: true });
@@ -37,10 +37,10 @@ const CHORDS: Record<ModelId, Chord[]> = {
 /** In minor its chromatic steps would mean something else. */
 const MAJOR_ONLY: ModelId[] = ['monte'];
 
-/** The letter of a step; a raised step keeps it. */
-function letter(key: Key, step: number): number {
+/** The letter of a step. */
+function letter(key: Key, step: number, bass: boolean): number {
   const k = spelled(key), tonic = midi(key, 0);
-  return k.l + 7 * Math.round((tonic - NATURAL[k.l]) / 12) + Math.floor(step);
+  return k.l + 7 * Math.round((tonic - NATURAL[k.l]) / 12) + (bass ? Math.floor(step) : Math.ceil(step));
 }
 
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
@@ -92,7 +92,7 @@ export function modelQuestion(model: ModelId, key: Key): ModelQuestion {
       const m = midi(key, step, ch.dominant);
       // a voice that stays is held: that is how a suspension is prepared
       if (last[v]?.midi === m) last[v].dur += dur;
-      else lines.push((last[v] = { midi: m, l: letter(key, step), start: at, dur, role: roleOf(v, steps.length) }));
+      else lines.push((last[v] = { midi: m, l: letter(key, step, v === 0), start: at, dur, role: roleOf(v, steps.length) }));
     });
     at += dur;
   });

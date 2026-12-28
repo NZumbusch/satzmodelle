@@ -152,7 +152,8 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
   const widths = starts.map((s, i) => {
     const gap = (starts[i + 1] ?? total) - s;
     const next = all.filter((p) => same(p.start, starts[i + 1] ?? -1) && accidentals.has(p)).length;
-    return (gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
+    const moved = all.some((p) => same(p.start, starts[i + 1] ?? -1) && p.note.role === 'tenor' && all.some((q) => q.note.role === 'alto' && same(q.start, p.start) && q.note.l - p.note.l === 1));
+    return (moved ? HEAD : 0) + (gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
   });
   const groups: number[][] = [];
   starts.forEach((s, i) => { if (!i || same(s * 2, Math.round(s * 2))) groups.push([i]); else groups.at(-1)!.push(i); });
@@ -212,7 +213,9 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
       const alter = accidentals.get(p);
       if (alter !== undefined) {
         const near = mine.some((q) => q !== p && same(q.start, p.start) && accidentals.has(q) && y(q.note) < py && py - y(q.note) < 22 && (q.note.role === 'bass') === (p.note.role === 'bass'));
-        s.signs.push({ glyph: ACC[alter], x: xAt(p.start)! - 10 - (near ? 8 : 0), y: py, marked: marked.has(p), faded: pale });
+        // clear of a note beside it that had to move to the left
+        const free = Math.min(xAt(p.start)!, ...mine.filter((q) => same(q.start, p.start) && (q.note.role === 'bass') === (p.note.role === 'bass') && Math.abs(y(q.note) - py) < 16).map((q) => x.get(q)!));
+        s.signs.push({ glyph: ACC[alter], x: free - 10 - (near ? 8 : 0), y: py, marked: marked.has(p), faded: pale });
       }
       // ties, also over the end of a line
       const arc = (x1: number, x2: number) => {

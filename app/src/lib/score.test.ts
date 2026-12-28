@@ -28,6 +28,18 @@ describe('score', () => {
     expect(f('fifths2')[1]).toMatch(/2$/);
     expect(f('fifths7', { pc: 0, minor: true }).at(-2)).toBe('7/♮');
   });
+  it('spells the applied dominants of the Monte: a lowered seventh above, a leading note in the bass', () => {
+    const q = modelQuestion('monte', { pc: 5, minor: false }), alters = (role: string) => q.lines.filter((n) => n.role === role).map((n) => 'cdefgah'[n.l % 7] + alteration({ l: n.l, m: n.midi }));
+    expect(alters('alto')).toContain('e-1');
+    expect(alters('bass')).toContain('h0');
+    expect(q.lines.map((n) => 'cdefgah'[n.l % 7] + alteration({ l: n.l, m: n.midi }))).not.toContain('d1');
+  });
+  it('accidentals do not touch the notes beside them', () => {
+    const l = (role: 'bass' | 'tenor' | 'alto' | 'top', midi: number, letter: number) => ({ midi, l: letter, start: 0, dur: 1, role });
+    const [s] = layout([l('bass', 45, 26), l('tenor', 60, 35), l('alto', 63, 36), l('top', 65, 38)], [0], spelled({ pc: 5, minor: false }), 400);
+    const heads = s.signs.filter((g) => g.glyph === 'half').map((g) => g.x), sharp = s.signs.find((g) => g.glyph === 'sharp')!;
+    expect(sharp.x + 8).toBeLessThanOrEqual(Math.min(...heads));
+  });
   it('marks prepared sevenths and the bass of a 4/2 chord', () => {
     const at = (m: (typeof MODELS)[number], t: number) => {
       const now = modelQuestion(m, C).lines.filter((n) => n.start <= t && n.start + n.dur > t);
