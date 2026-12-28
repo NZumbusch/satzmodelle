@@ -36,7 +36,8 @@ Dorico, MuseScore or Sibelius.
   MusicXML, pitch-shifted for recordings), **markers** you place while listening to split a piece into
   sections, jump to them and repeat one section, optional count-in, background playback with
   lock-screen controls.
-- **Own exercises from MusicXML**: rendered as a score, synthesised (piano, harpsichord, organ), so any
+- **Own exercises from MusicXML**: rendered as a score, played with sampled piano, organ or strings, or a
+  synthesised harpsichord, so any
   tempo and key works.
 - **Progress and statistics**: self-rating per exercise, history, "not yet secure" filter; a statistics
   page shows how secure each piece is, success rate, hints needed, strong and weak models, weekly
@@ -65,7 +66,8 @@ python3 tools/make_demo_library.py demo --zip demo.zip --format mp3   # needs Pi
 The library is stored only in the app's private storage on the device and excluded from Android
 backups. The app has no analytics. It goes online only for what you turn on: the update check
 (GitHub Pages) and Google Drive sync into your own Drive. This repository never contains teaching
-material; CI enforces that ([privacy check](tools/privacy_check.py)).
+material; CI enforces that ([privacy check](tools/privacy_check.py)). The only audio in it are free
+[instrument samples](app/public/samples/README.md) (Salamander Grand Piano, CC BY 3.0; VSCO 2 CE, CC0).
 
 ## Documentation
 

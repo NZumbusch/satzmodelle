@@ -48,7 +48,8 @@ screenshots, paged exports, malformed model numbers. Whatever it cannot place is
 
 - **Never commit teaching material**: no audio, scores, notation images, PDFs, Sibelius files, zips, and
   no `library/` folder. Tests and screenshots use the synthetic demo library only. CI runs
-  `tools/privacy_check.py` on every push.
+  `tools/privacy_check.py` on every push. The one exception are the free instrument samples in
+  `app/public/samples`, accepted by checksum (`tools/samples.sha256`).
 - No signing keys, `keystore.properties`, `local.properties` or tokens.
 - UI strings go through `app/src/lib/i18n.ts` (German first, English second).
 - Library format changes update [library-format.md](library-format.md) and the `schema` number.

@@ -57,7 +57,8 @@ backup imported twice give the same attempts.
 | `degrees.ts`, `cadence.ts` | questions, voicing, modulations and answers for hearing degrees (pure, tested); cadence and chords played live |
 | `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
-| `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline synthesiser |
+| `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
+| `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; synthesised harpsichord and fallback |
 | `markers.ts` | markers per track, sections between markers |
 | `own.ts` | exercises made in the app |
 | `attempt.ts` | one attempt as a state machine, hint points, lists, merge (newer state wins, conflict-free) (pure, tested) |

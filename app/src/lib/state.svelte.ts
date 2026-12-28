@@ -6,6 +6,7 @@ import { byModel } from './attempt';
 import { compareConcerts, type Dictation, type DictationLimits, type StoredConcert } from './concerts';
 import { convertSettings } from './legacy';
 import { DEFAULT_DEGREES, type DegreeSettings } from './degrees';
+import type { Voice } from './sampler';
 import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
 
 export interface Settings {
@@ -17,7 +18,7 @@ export interface Settings {
   defaultSpeed: number;
   rememberSpeed: boolean;
   audioSource: 'recordings' | 'generated';
-  synthVoice: 'piano' | 'harpsichord' | 'organ';
+  synthVoice: Voice;
   /** the start screen: last way to start, selection, size of a session (0 = all), exam conditions */
   start: SessionKind;
   filter: Filter;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import VoicePicker from './VoicePicker.svelte';
   import { ask } from '../lib/dialog.svelte';
   import type { HintId } from '../lib/types';
   import { lib, settings, saveSettings, t, reloadLibrary } from '../lib/state.svelte';
@@ -124,11 +125,8 @@
     </div>
     <label class="check"><input type="checkbox" bind:checked={settings.rememberSpeed} onchange={saveSettings} />{t('set.rememberSpeed')}</label>
     <h2 class="sub">{t('set.voice')}</h2>
-    <div class="row">
-      {#each ['piano', 'harpsichord', 'organ'] as const as v}
-        <button class="chip" class:on={settings.synthVoice === v} onclick={() => { settings.synthVoice = v; saveSettings(); }}>{t(`set.voice.${v}`)}</button>
-      {/each}
-    </div>
+    <VoicePicker label={t('set.voice')} />
+    <p class="muted small">{t('set.credits')}</p>
     <h2 class="sub">{t('set.audioSource')}</h2>
     <label class="check"><input type="radio" name="src" value="recordings" bind:group={settings.audioSource} onchange={saveSettings} />{t('set.audioSource.recordings')}</label>
     <label class="check"><input type="radio" name="src" value="generated" bind:group={settings.audioSource} onchange={saveSettings} /><span class="two">{t('set.audioSource.generated')}<span class="muted small">{t('set.audioSource.generated.desc')}</span></span></label>

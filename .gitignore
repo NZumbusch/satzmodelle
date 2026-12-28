@@ -4,6 +4,7 @@
 *.zip
 *.sib
 *.mp3
+!/app/public/samples/**/*.mp3
 *.m4a
 *.aif
 *.aiff

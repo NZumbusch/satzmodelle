@@ -1,6 +1,7 @@
 <script lang="ts">
   // Hearing degrees after a cadence: choose, answer ten questions, see what was mixed up.
   import { onDestroy } from 'svelte';
+  import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
   import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type DegreeKind, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
@@ -136,6 +137,7 @@
     {#if s.kind !== 'bass'}
       <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
     {/if}
+    <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} /></div>
     <button class="btn primary big" onclick={start}>{t('deg.start', { n: ROUND })}</button>
   </section>
 {:else if q && a}

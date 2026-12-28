@@ -2,7 +2,8 @@
 import { decode } from './player';
 import { getFile } from './db';
 import { musicXmlText, parseMusicXml, type Score } from './musicxml';
-import { renderScore, type Voice } from './synth';
+import type { Voice } from './sampler';
+import { renderScore } from './synth';
 
 export type TrackSource = { kind: 'file'; path: string } | { kind: 'blob'; blob: Blob } | { kind: 'score'; path: string };
 /** id: stable per model (relative file), used to remember markers */

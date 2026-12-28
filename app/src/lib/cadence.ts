@@ -1,7 +1,7 @@
-// A short cadence (I–IV–V–I, minor: i–iv–V–i) to hear the key, and other chords, played live with the synth's timbre.
+// A short cadence (I–IV–V–I, minor: i–iv–V–i) to hear the key, and other chords, played live.
 import { audioContext } from './player';
 import { parseKey, type Key } from './keys';
-import { HARMONICS, type Voice } from './synth';
+import { loadInstrument, output, playNote, readyInstrument, type Instrument, type Voice } from './sampler';
 
 // upper voices relative to the tonic, close position with smooth voice leading; bass steps
 const UPPER = {
@@ -43,34 +43,24 @@ export function playCadence(keyName: string, voice: Voice = 'piano', volume = 1)
   return k ? playSounds(cadenceSounds(k), voice, volume) : 0;
 }
 
-/** Plays chords one after the other; returns the length in seconds. */
+/** Plays chords one after the other; the instrument is loaded first if necessary. */
 export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1): number {
   stopCadence();
   const ctx = audioContext();
   void ctx.resume();
-  const h = HARMONICS[voice];
-  const wave = ctx.createPeriodicWave(new Float32Array(h), new Float32Array(h.length));
-  const master = ctx.createGain();
-  master.gain.value = 0.7 * volume;
-  master.connect(ctx.destination);
-  let t = ctx.currentTime + 0.05;
-  for (const { notes, seconds: len } of sounds) {
-    for (const midi of notes) {
-      const o = ctx.createOscillator();
-      o.setPeriodicWave(wave);
-      o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-      const g = ctx.createGain();
-      const level = 0.16;
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(level, t + (voice === 'organ' ? 0.02 : 0.005));
-      if (voice !== 'organ') g.gain.setTargetAtTime(level * 0.35, t + 0.005, 0.4);
-      g.gain.setTargetAtTime(0, t + len - 0.04, 0.05);
-      o.connect(g).connect(master);
-      o.start(t);
-      o.stop(t + len + 0.4);
+  const { input, gain } = output(ctx, 0.9 * volume);
+  const mine = (current = { gain, end: Infinity });
+  const schedule = (inst: Instrument) => {
+    if (current !== mine) return; // stopped or replaced while loading
+    let t = ctx.currentTime + 0.05;
+    for (const { notes, seconds } of sounds) {
+      for (const midi of notes) playNote(ctx, input, inst, midi, t, seconds, notes.length > 1 ? 0.65 : 1);
+      t += seconds;
     }
-    t += len;
-  }
-  current = { gain: master, end: t };
-  return t - ctx.currentTime;
+    mine.end = t;
+  };
+  const inst = readyInstrument(voice);
+  if (inst) schedule(inst);
+  else void loadInstrument(voice, ctx).then(schedule);
+  return sounds.reduce((n, x) => n + x.seconds, 0);
 }
