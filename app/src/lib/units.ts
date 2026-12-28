@@ -69,6 +69,11 @@ export async function exportUnit(key: string): Promise<Blob> {
       const rel = m.dir === id ? '' : m.dir.slice(id.length + 1);
       await z.add(rel ? `${rel}/model.json` : 'model.json', JSON.stringify(manifestOf(m), null, 1), true);
     }
+    for (const x of (await d.getAll('concerts')).filter((y) => y.pack === id)) {
+      const { dir, pack: _pack, ...rest } = x;
+      void _pack;
+      await z.add(dir === id ? 'concert.json' : `${dir.slice(id.length + 1)}/concert.json`, JSON.stringify(rest, null, 1), true);
+    }
     for (const k of await d.getAllKeys('files', IDBKeyRange.bound(`${id}/`, `${id}/￿`))) {
       const b = await d.get('files', k);
       if (b) await z.add(k.slice(id.length + 1), b);

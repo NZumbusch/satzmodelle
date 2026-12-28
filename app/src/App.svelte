@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import StartScreen from './components/StartScreen.svelte';
   import Practice from './components/practice/Practice.svelte';
+  import ConcertsScreen from './components/ConcertsScreen.svelte';
+  import ConcertDictation from './components/ConcertDictation.svelte';
   import LibraryBrowser from './components/LibraryBrowser.svelte';
   import ModelDetail from './components/ModelDetail.svelte';
   import Settings from './components/Settings.svelte';
@@ -20,7 +22,7 @@
   import { scheduleSync } from './lib/sync.svelte';
 
   const route = $derived(nav.stack[nav.stack.length - 1]);
-  const tab = $derived(route.name === 'practice' ? 'start' : nav.stack.some((r) => r.name === 'stats') ? 'stats' : nav.stack.some((r) => r.name === 'settings') ? 'settings' : nav.stack.some((r) => r.name === 'library' || r.name === 'model' || r.name === 'editor') ? 'library' : 'start');
+  const tab = $derived(route.name === 'practice' ? 'start' : nav.stack.some((r) => r.name === 'concerts') ? 'concerts' : nav.stack.some((r) => r.name === 'stats') ? 'stats' : nav.stack.some((r) => r.name === 'settings') ? 'settings' : nav.stack.some((r) => r.name === 'library' || r.name === 'model' || r.name === 'editor') ? 'library' : 'start');
 
   $effect(() => { document.documentElement.lang = settings.lang; });
   $effect(() => {
@@ -68,6 +70,7 @@
   </div>
   <nav>
     <button class="tab" class:on={tab === 'start'} onclick={() => home('start')}>{t('nav.practice')}</button>
+    <button class="tab" class:on={tab === 'concerts'} onclick={() => home('concerts')}>{t('nav.concerts')}</button>
     <button class="tab" class:on={tab === 'library'} onclick={() => home('library')}>{t('nav.library')}</button>
     <button class="tab" class:on={tab === 'stats'} onclick={() => home('stats')}>{t('nav.stats')}</button>
     <button class="tab" class:on={tab === 'settings'} onclick={() => home('settings')}>{t('nav.settings')}</button>
@@ -89,6 +92,10 @@
       <StartScreen />
     {:else if route.name === 'practice'}
       <Practice />
+    {:else if route.name === 'concerts'}
+      <ConcertsScreen />
+    {:else if route.name === 'concert'}
+      <ConcertDictation id={route.id} />
     {:else if route.name === 'library'}
       <LibraryBrowser />
     {:else if route.name === 'model'}
@@ -125,5 +132,10 @@
   @media (max-width: 520px) {
     .tab { padding: 8px; font-size: 14px; }
     h1 { display: none; }
+  }
+  @media (max-width: 420px) {
+    .top { padding-left: 8px; padding-right: 8px; }
+    nav { gap: 0; }
+    .tab { padding: 8px 5px; font-size: 13px; }
   }
 </style>

@@ -66,6 +66,9 @@ async function openPiece(p, title) {
 }
 const practisePiece = async (p, title) => { await openPiece(p, title); await button(p, 'Dieses Modell üben').click(); await ready(p); };
 const dialog = (p) => p.locator('dialog[open]');
+const openConcert = async (p) => { await button(p, 'Konzerte').click(); await p.locator('.item', { hasText: 'Demo-Konzert' }).click(); };
+const group = (p, name) => p.getByRole('group', { name });
+const part = (p, label) => p.locator(`[data-part="${label}"]`);
 const library = { filter: { order: 'library' } };
 
 const tests = {
@@ -278,6 +281,49 @@ const tests = {
     await dialog(p).getByRole('button', { name: 'Ohne Aufnahme abgeben' }).click();
     await p.getByText('Ohne Aufnahme abgegeben.').waitFor();
     assert.equal((await attempts(p))[0].withoutRecording, true);
+  },
+
+  async 'concert: plays are limited, count when they start, and survive a restart'(p) {
+    await openConcert(p);
+    await group(p, 'Ganzes').getByRole('button', { name: '1×' }).click();
+    await group(p, 'Jeder Abschnitt').getByRole('button', { name: '2×' }).click();
+    await button(p, 'Diktat beginnen').click();
+    assert.equal(await p.getByRole('heading', { name: 'Lösung' }).count(), 0, 'no solution while writing');
+    await part(p, 'Ganzes').getByRole('button').click();
+    await part(p, 'Ganzes').getByText('keine Durchgänge mehr').waitFor();
+    assert.equal(await part(p, 'Solo 1').getByRole('button').isDisabled(), true, 'one recording at a time');
+    assert.equal(await p.locator('input[type=range]').count(), 0, 'no seeking');
+    await button(p, 'Stopp').click();
+    assert.equal(await part(p, 'Ganzes').getByRole('button').isDisabled(), true, 'a stopped play is used up');
+    await part(p, 'Tutti 1').getByRole('button').click(); // runs to its end
+    await part(p, 'Tutti 1').getByText('noch 1 von 2').waitFor();
+    await part(p, 'Tutti 1').locator('progress').waitFor({ state: 'detached' });
+    await p.reload();
+    await button(p, 'Konzerte').click(); await p.getByText('läuft').waitFor();
+    await p.locator('.item', { hasText: 'Demo-Konzert' }).click();
+    await part(p, 'Tutti 1').getByText('noch 1 von 2').waitFor();
+    assert.equal(await part(p, 'Ganzes').getByRole('button').isDisabled(), true);
+  },
+
+  async 'concert: finishing opens the solution, a new attempt starts again'(p) {
+    await openConcert(p);
+    await group(p, 'Ganzes').getByRole('button', { name: 'unbegrenzt' }).click();
+    await button(p, 'Diktat beginnen').click();
+    await part(p, 'Ganzes').getByRole('button').click();
+    await button(p, 'Pause').click();
+    await button(p, 'Weiter').click();
+    await part(p, 'Ganzes').getByText('1× gehört').waitFor();
+    await button(p, 'Fertig').click();
+    await dialog(p).getByRole('button', { name: 'Weiter schreiben' }).click();
+    assert.equal(await p.getByRole('heading', { name: 'Lösung' }).count(), 0);
+    await button(p, 'Fertig').click();
+    await dialog(p).getByRole('button', { name: 'Fertig' }).click();
+    await p.getByRole('button', { name: 'Lösung' }).locator('img').waitFor();
+    await p.getByText('Ganzes 1× · Abschnitte zusammen 0×').waitFor();
+    await button(p, 'Neuer Versuch').click();
+    assert.equal(await p.getByRole('heading', { name: 'Lösung' }).count(), 0);
+    await button(p, 'Diktat beginnen').click();
+    await part(p, 'Ganzes').getByText('0× gehört').waitFor();
   },
 
   async 'backup, reset, restore'(p) {

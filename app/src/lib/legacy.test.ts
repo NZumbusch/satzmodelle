@@ -69,7 +69,7 @@ describe('database upgrade', () => {
     expect(list.map((a) => a.state)).not.toContain('practising');
     expect(await allRecordings()).toHaveLength(old.recordings.length);
     const d = await db();
-    expect([...d.objectStoreNames]).toEqual(['attempts', 'files', 'models', 'overrides', 'packs', 'recordings', 'session', 'userfiles']);
+    expect([...d.objectStoreNames]).toEqual(['attempts', 'concerts', 'dictations', 'files', 'models', 'overrides', 'packs', 'recordings', 'session', 'userfiles']);
     expect(await d.count('files')).toBe(1);
   });
   it('puts the recording filed under the next piece back where it belongs', async () => {

@@ -1,10 +1,11 @@
 // A backup of everything in one zip:
-//   backup.json            meta, settings, attempts
+//   backup.json            meta, settings, attempts, dictations
 //   units/<key>.zip        every unit (library packs, own exercises, edits, recordings), see units.ts
 // Library packs inside are normal library zips, so the material can also be re-imported on its own.
 import { BlobZip } from './zipwriter';
 import { unzipStream, zipEntryNames } from './importer';
-import { allAttempts, allRecordings, deleteAllData, mergeStoredAttempts } from './db';
+import type { Dictation } from './concerts';
+import { allAttempts, allDictations, allRecordings, deleteAllData, mergeDictations, mergeStoredAttempts } from './db';
 import { exportUnit, importUnit, listLocalUnits } from './units';
 import { toFile, type AttemptFile } from './attempt';
 import { convertProgressFile, convertSettings, linkRecordings, type LegacyProgressFile } from './legacy';
@@ -17,6 +18,8 @@ export interface BackupMeta {
   createdAt: string;
   units: { key: string; name: string; updatedAt: string }[];
   attempts: AttemptFile;
+  /** missing in backups made before concerts existed */
+  dictations?: Dictation[];
   settings: Record<string, unknown>;
 }
 
@@ -31,7 +34,7 @@ export async function createBackup(settings: Record<string, unknown>, version: s
   const meta: BackupMeta = {
     schema: 2, app: 'satzmodelle', version, createdAt: new Date().toISOString(),
     units: units.map((u) => ({ key: u.key, name: u.name, updatedAt: u.updatedAt })),
-    attempts: toFile(await allAttempts()), settings: portable,
+    attempts: toFile(await allAttempts()), dictations: await allDictations(), settings: portable,
   };
   const z = new BlobZip();
   await z.add('backup.json', JSON.stringify(meta), true);
@@ -89,6 +92,7 @@ export async function restoreBackup(blob: Blob, mode: 'merge' | 'replace', onPro
   const now = new Date().toISOString();
   const attempts: Attempt[] = meta.attempts.attempts.map((a) => (resetAt && a.updatedAt <= resetAt ? { ...a, updatedAt: now } : a));
   await mergeStoredAttempts(attempts);
+  await mergeDictations(meta.dictations ?? []);
   if (converted) await mergeStoredAttempts(linkRecordings(await allAttempts(), await allRecordings()));
   onProgress?.({ done, total: done, current: '' });
   return meta;

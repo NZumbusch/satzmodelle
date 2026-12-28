@@ -1,13 +1,15 @@
 // Import a library zip (or a picked folder) into app storage.
-// Every folder containing a model.json is a model (docs/library-format.md); folder names carry no meaning.
+// Every folder containing a model.json is a model, one with a concert.json a concert (docs/library-format.md); folder names carry no meaning.
 import { Unzip, UnzipInflate } from 'fflate';
 import { db, gcPacks, deletePack, allPacks, type Pack } from './db';
+import { parseConcert, type StoredConcert } from './concerts';
 import { cleanRel, joinPath, parseManifest, ManifestError } from './library';
 import type { Category, StoredModel } from './types';
 
 export interface ImportResult {
   pack: Pack;
   models: number;
+  concerts: number;
   replaced: number;
   warnings: string[];
 }
@@ -34,7 +36,7 @@ export function shouldIgnore(path: string): boolean {
 
 /**
  * Determine the library root: the folder of the shallowest library.json; else the deepest common
- * folder above all model.json files' parent folders (so that "library/" or "x/library/" both work).
+ * folder above all model.json and concert.json files' parent folders (so that "library/" or "x/library/" both work).
  */
 export function findRoot(paths: string[]): string {
   const lj = paths.filter((p) => p === 'library.json' || p.endsWith('/library.json'));
@@ -42,7 +44,7 @@ export function findRoot(paths: string[]): string {
     lj.sort((a, b) => a.split('/').length - b.split('/').length);
     return lj[0].slice(0, -'library.json'.length).replace(/\/$/, '');
   }
-  const dirs = paths.filter((p) => p === 'model.json' || p.endsWith('/model.json')).map((p) => p.split('/').slice(0, -2));
+  const dirs = paths.filter((p) => /(^|\/)(model|concert)\.json$/.test(p)).map((p) => p.split('/').slice(0, -2));
   if (!dirs.length) return '';
   let common = dirs[0];
   for (const d of dirs) {
@@ -60,6 +62,7 @@ export function relativeTo(root: string, path: string): string | null {
 
 interface Collected {
   manifests: Map<string, unknown>; // dir -> parsed json
+  concerts: Map<string, unknown>;
   libraryJson?: unknown;
   files: number;
   bytes: number;
@@ -72,7 +75,8 @@ function newPackId() {
 
 /**
  * Core import: writes files under <packId>/<relpath>, then registers models and the pack.
- * mode 'replace' removes all existing packs (progress and overrides stay; they key on model id).
+ * mode 'replace' removes the existing models or concerts, whichever the new library brings
+ * (progress and overrides stay; they key on the id).
  */
 export async function importEntries(
   entries: AsyncIterable<{ path: string; data: Blob }>,
@@ -83,17 +87,17 @@ export async function importEntries(
   const packId = opts.packId ?? newPackId();
   // re-importing a known pack (sync/restore): start from a clean slate for that id
   if (opts.packId) await deletePack(opts.packId);
-  const c: Collected = { manifests: new Map(), files: 0, bytes: 0, warnings: [] };
+  const c: Collected = { manifests: new Map(), concerts: new Map(), files: 0, bytes: 0, warnings: [] };
   try {
     for await (const e of entries) {
       const rel = relativeTo(root, cleanRel(e.path));
       if (rel === null || !rel) continue;
       const base = rel.split('/').pop()!;
-      if (base === 'model.json' || rel === 'library.json') {
+      if (base === 'model.json' || base === 'concert.json' || rel === 'library.json') {
         try {
           const json = JSON.parse(await e.data.text());
           if (rel === 'library.json') c.libraryJson = json;
-          else c.manifests.set(rel.slice(0, -'model.json'.length).replace(/\/$/, ''), json);
+          else (base === 'model.json' ? c.manifests : c.concerts).set(rel.slice(0, -base.length).replace(/\/$/, ''), json);
         } catch {
           c.warnings.push(`${rel}: invalid JSON`);
         }
@@ -137,7 +141,17 @@ async function register(packId: string, c: Collected, opts: ImportOpts): Promise
       c.warnings.push(`${dir || '.'}/model.json: ${err instanceof ManifestError ? err.message : String(err)}`);
     }
   }
-  if (!models.length) {
+  const concerts = new Map<string, StoredConcert>();
+  for (const [dir, json] of c.concerts) {
+    try {
+      const x = parseConcert(json, `${packId}${dir ? '/' + dir : ''}`);
+      if (concerts.has(x.id)) c.warnings.push(`${dir}: duplicate id ${x.id}, skipped`);
+      else concerts.set(x.id, { ...x, pack: packId });
+    } catch (err) {
+      c.warnings.push(`${dir || '.'}/concert.json: ${err instanceof ManifestError ? err.message : String(err)}`);
+    }
+  }
+  if (!models.length && !concerts.size) {
     await deletePack(packId);
     throw new ImportError('noModels', c.warnings);
   }
@@ -146,18 +160,23 @@ async function register(packId: string, c: Collected, opts: ImportOpts): Promise
     id: packId, name: opts.name, importedAt: opts.importedAt ?? new Date().toISOString(),
     fileCount: c.files, bytes: c.bytes, categories,
   };
-  const old = opts.mode === 'replace' ? await allPacks() : [];
-  const tx = d.transaction(['models', 'packs'], 'readwrite');
+  const old = new Set(opts.mode === 'replace' ? (await allPacks()).map((p) => p.id) : []);
+  const tx = d.transaction(['models', 'concerts', 'packs'], 'readwrite');
   let replaced = 0;
   for (const m of models) {
     if (await tx.objectStore('models').get(m.id)) replaced++;
     await tx.objectStore('models').put({ ...m, pack: packId });
   }
+  for (const x of concerts.values()) {
+    if (await tx.objectStore('concerts').get(x.id)) replaced++;
+    await tx.objectStore('concerts').put(x);
+  }
+  if (models.length) for (const m of await tx.objectStore('models').getAll()) if (old.has(m.pack)) await tx.objectStore('models').delete(m.id);
+  if (concerts.size) for (const x of await tx.objectStore('concerts').getAll()) if (old.has(x.pack)) await tx.objectStore('concerts').delete(x.id);
   await tx.objectStore('packs').put(pack);
   await tx.done;
-  for (const p of old) await deletePack(p.id);
   await gcPacks();
-  return { pack, models: models.length, replaced: opts.mode === 'replace' ? 0 : replaced, warnings: c.warnings };
+  return { pack, models: models.length, concerts: concerts.size, replaced: opts.mode === 'replace' ? 0 : replaced, warnings: c.warnings };
 }
 
 export function parseCategories(libraryJson: unknown, models: StoredModel[]): Category[] {

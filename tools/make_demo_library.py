@@ -189,6 +189,20 @@ def model(out: Path, cat: dict, mid: str, slug: str, *, title: str, composer: st
             'status': status, 'kind': kind, 'trainable': m['trainable']}
 
 
+def concert(out: Path, fmt: str):
+    """A concert for dictation: the whole, its sections and a solution."""
+    d = out / 'demo_konzert'
+    (d / 'audio').mkdir(parents=True)
+    sections = [('Tutti 1', PROG_A), ('Solo 1', PROG_B), ('Tutti 2', PROG_A[::-1])]
+    whole = write_audio(d / 'audio' / 'full', render([c for _, p in sections for c in p], 0.5, True), fmt)
+    parts = [{'label': label, 'file': f"audio/{write_audio(d / 'audio' / f'part{i}', render(p, 0.5, True), fmt).name}"}
+             for i, (label, p) in enumerate(sections, 1)]
+    draw_notation(d / 'solution', 'Demo-Konzert (solution)', 16)
+    (d / 'concert.json').write_text(json.dumps({
+        'schema': 1, 'id': 'DK01', 'title': 'Demo-Konzert in C', 'composer': 'Demo', 'full': f'audio/{whole.name}',
+        'parts': parts, 'solution': ['solution.webp']}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
 def build(out: Path, fmt: str):
     if out.exists() and any(out.iterdir()):
         sys.exit(f'refusing to write into non-empty {out}')
@@ -225,6 +239,7 @@ def build(out: Path, fmt: str):
               scores=[('task', 'task', PROG_B, 0, 'minor', True), ('skeleton', 'skeleton', PROG_B, 0, 'minor', False)]),
         model(out, c2, 'D900205', 'demo_sources', title='Nur Quellen', composer='', key='', fmt=fmt, extras=['Quelle.sib']),
     ]
+    concert(out, fmt)
     cats = []
     for c in CATEGORIES:
         ms = [m for m in models if m['category'] == c['id']]

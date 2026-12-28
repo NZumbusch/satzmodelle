@@ -88,6 +88,23 @@ composer and model.
 
 Order and selection of the hints are configuration in the app, not part of the data.
 
+## concert.json
+
+A folder with a `concert.json` is a **concert** for dictation on paper (tab *Konzerte*). Concerts and models
+can be in the same library or in separate ones; "Bibliothek ersetzen" replaces only the kind the new zip contains.
+
+```jsonc
+{
+  "schema": 1,
+  "id": "K01",                   // stable key: dictations refer to it; the list is sorted by it
+  "title": "Konzert in C",
+  "composer": "Beispiel",        // optional
+  "full": "audio/full.mp3",      // the whole movement
+  "parts": [ { "label": "Tutti 1", "file": "audio/01.mp3" } ],   // sections in order, may be empty
+  "solution": [ "solution.webp" ]                                // pictures, shown after finishing
+}
+```
+
 ## Adding new material
 
 1. Make a folder anywhere below the library root, add audio/notation/MusicXML files.

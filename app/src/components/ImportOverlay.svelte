@@ -20,7 +20,8 @@
         {/if}
         <button class="btn primary" onclick={() => (importUi.open = false)}>{t('import.ok')}</button>
       {:else if importUi.result}
-        <p>{t('import.done', { n: importUi.result.models })}
+        <p>{#if importUi.result.models || !importUi.result.concerts}{t('import.done', { n: importUi.result.models })}{/if}
+          {#if importUi.result.concerts}{t('import.doneConcerts', { n: importUi.result.concerts })}{/if}
           {#if importUi.result.replaced}{t('import.replaced', { n: importUi.result.replaced })}{/if}</p>
         {#if importUi.result.warnings.length}
           <details><summary>{t('import.warnings')} ({importUi.result.warnings.length})</summary>

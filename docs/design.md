@@ -51,6 +51,17 @@ follow from that and from feedback while using it on a tablet.
   ids and models, not piece names. Chart colours are validated for colour-vision deficiency and always
   come with labels.
 
+## Concerts
+
+- **A dictation, not an exercise.** Concerts have their own tab: you listen and write on paper. There is no
+  recording, no hint and no rating, and they do not enter repetition or statistics.
+- **Two numbers before the start**: plays of the whole and plays of each section, 1–6 or unlimited. They are
+  fixed until the dictation ends (changeable only before the first play).
+- **A play counts when it starts** and runs from the beginning, without pause or seeking. Stopping it or
+  closing the app gives nothing back. When the plays are used up, the recording stays locked until a new
+  attempt. Unlimited recordings can be paused and sought.
+- **The solution opens only after "Fertig"**; then everything can be played freely to compare.
+
 ## Player
 
 - **Markers instead of an A–B loop.** You listen, tap where sections start, name them, and practise

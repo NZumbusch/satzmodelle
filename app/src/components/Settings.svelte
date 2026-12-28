@@ -65,6 +65,7 @@
   async function resetProgress() {
     if (!(await ask({ text: t('set.resetProgress.confirm'), ok: 'set.resetProgress', danger: true }))) return;
     await (await db()).clear('attempts');
+    await (await db()).clear('dictations');
     await clearSession();
     // so the synced copy drops the old attempts too
     settings.drive.resetAt = new Date().toISOString();
@@ -141,7 +142,7 @@
       <ul class="packs">
         {#each lib.packs as p (p.id)}
           <li>
-            <span><b>{p.name}</b> <span class="muted small">{new Date(p.importedAt).toLocaleDateString(settings.lang)} · {lib.raw.filter((m) => (m as { pack?: string }).pack === p.id).length} · {formatBytes(p.bytes)}</span></span>
+            <span><b>{p.name}</b> <span class="muted small">{new Date(p.importedAt).toLocaleDateString(settings.lang)} · {[...lib.raw, ...lib.concerts].filter((m) => (m as { pack?: string }).pack === p.id).length} · {formatBytes(p.bytes)}</span></span>
             <button class="chip" onclick={() => removePack(p.id)}>{t('set.deletePack')}</button>
           </li>
         {/each}

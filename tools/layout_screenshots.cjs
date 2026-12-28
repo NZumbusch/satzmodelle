@@ -69,6 +69,18 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.getByRole('button', { name: 'Bibliothek' }).first().click();
     await p.getByRole('button', { name: 'Eigene Übung erstellen' }).click();
     await shot('5editor');
+    await p.getByRole('button', { name: 'Konzerte', exact: true }).click();
+    await shot('8concerts');
+    await p.getByText('Demo-Konzert').click();
+    await shot('8concert-setup');
+    await p.getByRole('button', { name: 'Diktat beginnen' }).click();
+    await p.getByRole('button', { name: 'Solo 1 abspielen' }).click();
+    await p.waitForTimeout(700);
+    await shot('8concert');
+    await p.getByRole('button', { name: 'Fertig' }).click();
+    await p.locator('dialog[open]').getByRole('button', { name: 'Fertig' }).click();
+    await p.waitForTimeout(400);
+    await shot('8concert-done');
     await p.getByRole('button', { name: 'Einstellungen' }).click();
     await shot('6settings');
     if (errs.length) console.log(sz, errs);

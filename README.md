@@ -27,6 +27,8 @@ Dorico, MuseScore or Sibelius.
   hear a cadence in that key.
 - **Exam**: a limited number of plays at fixed tempo, like a teacher playing in a test, a minimum time
   before hints, and a tally of every recording you start.
+- **Concerts for dictation**: a whole movement and its sections with a limited number of plays each; you
+  write on paper, and the solution opens only when you finish.
 - **History**: every opened exercise with its recording, hints and outcome; timed exercises you did not
   submit stay hidden until their time is over.
 - **Player for practising by ear**: speed 50–150 % without changing pitch, transposition (exact for

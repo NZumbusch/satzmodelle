@@ -3,6 +3,7 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import { mergeAttempts, sameAttempt } from './attempt';
 import { checkConversion, convertAttempts, linkRecordings, type LegacyHistory, type LegacyProgress } from './legacy';
+import type { Dictation, StoredConcert } from './concerts';
 import type { Attempt, Category, ModelOverride, PracticeSession, Recording, StoredModel } from './types';
 
 export interface Pack {
@@ -22,6 +23,8 @@ interface Schema extends DBSchema {
   userfiles: { key: string; value: Blob };
   recordings: { key: string; value: Recording; indexes: { model: string } };
   attempts: { key: string; value: Attempt; indexes: { model: string } };
+  concerts: { key: string; value: StoredConcert };
+  dictations: { key: string; value: Dictation };
   /** one entry, key 'current' */
   session: { key: string; value: PracticeSession };
 }
@@ -41,7 +44,7 @@ export function db() {
 async function open(): Promise<IDBPDatabase<Schema>> {
   let failure: unknown;
   try {
-    return await openDB<Schema>(DB_NAME, 4, {
+    return await openDB<Schema>(DB_NAME, 5, {
       async upgrade(d, _old, _new, tx) {
         try {
           const has = (name: string) => (d.objectStoreNames as unknown as DOMStringList).contains(name);
@@ -51,8 +54,10 @@ async function open(): Promise<IDBPDatabase<Schema>> {
           if (!has('overrides')) d.createObjectStore('overrides', { keyPath: 'id' });
           if (!has('userfiles')) d.createObjectStore('userfiles');
           if (!has('recordings')) d.createObjectStore('recordings', { keyPath: 'id' }).createIndex('model', 'modelId');
-          d.createObjectStore('attempts', { keyPath: 'id' }).createIndex('model', 'modelId');
-          d.createObjectStore('session');
+          if (!has('attempts')) d.createObjectStore('attempts', { keyPath: 'id' }).createIndex('model', 'modelId');
+          if (!has('session')) d.createObjectStore('session');
+          if (!has('concerts')) d.createObjectStore('concerts', { keyPath: 'id' });
+          if (!has('dictations')) d.createObjectStore('dictations', { keyPath: 'id' });
           if (has('progress')) await convert(d, tx as Upgrade, has('history'));
         } catch (e) {
           // all or nothing: the old database stays exactly as it was
@@ -109,6 +114,30 @@ export async function allOverrides() {
 
 export async function allAttempts(): Promise<Attempt[]> {
   return (await db()).getAll('attempts');
+}
+
+export async function allConcerts() {
+  return (await db()).getAll('concerts');
+}
+
+export async function allDictations() {
+  return (await db()).getAll('dictations');
+}
+
+export async function putDictations(list: Dictation[]) {
+  const tx = (await db()).transaction('dictations', 'readwrite');
+  for (const d of list) tx.store.put(d);
+  await tx.done;
+}
+
+export async function deleteDictation(id: string) {
+  await (await db()).delete('dictations', id);
+}
+
+/** Dictations from a backup: the newer state wins. */
+export async function mergeDictations(incoming: Dictation[]) {
+  const have = new Map((await allDictations()).map((d) => [d.id, d]));
+  await putDictations(incoming.filter((d) => (have.get(d.id)?.updatedAt ?? '') < d.updatedAt));
 }
 
 export async function putAttempts(list: Attempt[]) {
@@ -192,23 +221,24 @@ export async function deletePackFiles(packId: string) {
 export async function deletePack(packId: string) {
   const d = await db();
   await deletePackFiles(packId);
-  const tx = d.transaction(['models', 'packs'], 'readwrite');
-  for (const m of await tx.objectStore('models').getAll()) if (m.pack === packId) await tx.objectStore('models').delete(m.id);
+  const tx = d.transaction(['models', 'concerts', 'packs'], 'readwrite');
+  for (const s of ['models', 'concerts'] as const)
+    for (const m of await tx.objectStore(s).getAll()) if (m.pack === packId) await tx.objectStore(s).delete(m.id);
   await tx.objectStore('packs').delete(packId);
   await tx.done;
 }
 
-/** Remove packs whose models have all been superseded by a newer import. */
+/** Remove packs whose models and concerts have all been superseded by a newer import. */
 export async function gcPacks() {
   const d = await db();
-  const used = new Set((await d.getAll('models')).map((m) => m.pack));
+  const used = new Set([...(await d.getAll('models')), ...(await d.getAll('concerts'))].map((m) => m.pack));
   for (const p of await d.getAll('packs')) if (!used.has(p.id)) await deletePack(p.id);
 }
 
 /** Wipe everything: library, attempts, edits, user files, recordings. */
 export async function deleteAllData() {
   const d = await db();
-  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings'] as const;
+  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings', 'concerts', 'dictations'] as const;
   const tx = d.transaction([...stores], 'readwrite');
   await Promise.all(stores.map((s) => tx.objectStore(s).clear()));
   await tx.done;

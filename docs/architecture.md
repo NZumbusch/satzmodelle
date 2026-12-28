@@ -12,6 +12,7 @@ app/
 │   │   ├── Player              waveform, markers, speed, transposition (one per track list)
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
 │   │   ├── StatsScreen         statistics page (plain CSS bar charts, no chart library; tap readouts)
+│   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
 │   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, Settings, UpdateCard, …
 │   └── lib/                    logic, mostly framework-free and unit-tested
 └── android/                    Capacitor project; native plugins in app/src/main/java/…
@@ -28,6 +29,8 @@ Everything lives in **IndexedDB** in the WebView's private storage (`lib/db.ts`)
 | `packs` | one entry per import (name, date, categories) |
 | `attempts` | every opened exercise: hints, plays, recordings, conditions, rating, plus piece details so removed pieces can still be named |
 | `session` | the running session, only on this device |
+| `concerts` | parsed `concert.json` per id, with its pack |
+| `dictations` | every dictation of a concert: limits, plays, start and end (in backups, not synced) |
 | `overrides` | the user's edits of a model: title, difficulty, added audio, **markers** |
 | `userfiles` | files the user added (own exercises, added audio) |
 | `recordings` | submitted recordings; the attempt points to them (`recordingIds`) |
@@ -49,6 +52,7 @@ backup imported twice give the same attempts.
 |---|---|
 | `library.ts` | manifest parsing, filter, hints, solution, task/score selection (pure, tested) |
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
+| `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
 | `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline synthesiser |

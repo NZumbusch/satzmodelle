@@ -99,7 +99,27 @@ def validate(root: Path) -> tuple[list[str], list[str], int]:
             has.add('task')
         if m.get('trainable') and not has & {'task', 'original'}:
             err('trainable but no task/original audio')
-    return errors, warnings, len(manifests)
+    concerts = sorted(root.rglob('concert.json'))
+    concert_ids: set[str] = set()
+    for cf in concerts:
+        rel = cf.parent.relative_to(root)
+        try:
+            c = json.loads(cf.read_text(encoding='utf-8'))
+            files = [c['full'], *(p['file'] for p in c.get('parts', []) if p['label']), *c.get('solution', [])]
+            if c['id'] in concert_ids:
+                errors.append(f'{rel}: duplicate id {c["id"]}')
+            concert_ids.add(c['id'])
+            if not c['title']:
+                errors.append(f'{rel}: title missing')
+        except (ValueError, KeyError, TypeError) as e:
+            errors.append(f'{rel}: concert.json: {e!r}')
+            continue
+        for f in files:
+            if '..' in Path(f).parts or f.startswith('/'):
+                errors.append(f'{rel}: {f}: path must stay inside the concert folder')
+            elif not (cf.parent / f).is_file():
+                errors.append(f'{rel}: {f}: file missing')
+    return errors, warnings, len(manifests) + len(concerts)
 
 
 def main():
