@@ -9,7 +9,7 @@
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
-  import { BALANCES } from '../lib/mix';
+  import { BALANCES, CONTINUOS } from '../lib/mix';
   import { ROUND as PHRASES } from '../lib/phrases';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { pauseActive } from '../lib/playback';
@@ -193,6 +193,12 @@
     {/if}
     <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} /></div>
     {#if s.kind === 'model' || s.kind === 'phrase'}
+      <div>
+        {#if settings.synthVoice === 'ensemble'}
+          {@render pick(t('mix.continuo'), CONTINUOS.map((x) => ({ on: mix.continuo === x, text: t(`mix.continuo.${x}`), set: () => (mix.continuo = x) })))}
+          {#if mix.continuo === 'viola' || mix.continuo === 'mixed'}<p class="note">{t(s.kind === 'phrase' ? 'mix.continuo.note' : 'mix.continuo.note.model')}</p>{/if}
+        {/if}
+      </div>
       <div>
         {@render pick(t('mix.bass'), BALANCES.map((x) => ({ on: mix.bass === x, text: t(`mix.bass.${x}`), set: () => (mix.bass = x) })))}
         {#if s.kind === 'phrase' && mix.bass !== 'clear'}<p class="note">{t('mix.note')}</p>{/if}

@@ -1,7 +1,7 @@
 // Hearing Satzmodelle: a model from the tonic with a cadence at its end. Asked are its name and the bass.
 // Pure: the models as steps of the scale, the questions, the lines to play and the answers.
 import { shuffle, type Random } from './degrees';
-import type { Role } from './ensemble';
+import type { Continuo, Role } from './ensemble';
 import type { Key } from './keys';
 import { NATURAL, type SpelledKey } from './sequences';
 
@@ -52,7 +52,7 @@ function midi(key: Key, step: number, dominant = false): number {
 }
 
 /** A held note; start and length in bass notes. */
-export interface LineNote { midi: number; /** letter, see Pitch in sequences.ts */ l: number; start: number; dur: number; role: Role; /** loudness, 1 if left out */ level?: number }
+export interface LineNote { midi: number; /** letter, see Pitch in sequences.ts */ l: number; start: number; dur: number; role: Role; /** loudness, 1 if left out */ level?: number; /** who plays the bass in the ensemble */ by?: Continuo; /** semitones it sounds higher than written */ shift?: number }
 
 /** Tonic letters of the usual spellings, by pitch class. */
 const LETTERS = { major: [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6], minor: [0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6] };

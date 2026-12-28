@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { bassInFront, mix, type Balance } from './mix';
-import { modelQuestion } from './models';
+import { bassInFront, continuo, mix, raised, type Balance } from './mix';
+import { MODELS, modelQuestion } from './models';
+import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
 const { lines } = modelQuestion('fifths7', { pc: 0, minor: false });
 const mean = (l: typeof lines, role: string) => { const x = l.filter((n) => n.role === role); return x.reduce((a, n) => a + (n.level ?? 1), 0) / x.length; };
@@ -25,4 +26,32 @@ describe('mix', () => {
     }
   });
   it('can bring the bass to the front', () => expect(mean(bassInFront(lines), 'bass')).toBeGreaterThan(3 * mean(bassInFront(lines), 'top')));
+  it('with the viola the bass stays the lowest voice, in its range, and no pitch class changes', () => {
+    let high = 0;
+    for (const m of MODELS) for (let pc = 0; pc < 12; pc++) {
+      const l = modelQuestion(m, { pc, minor: false }).lines, out = continuo(l, 'viola', [{ from: 0, inner: true }], false);
+      expect(out.map((n) => n.midi)).toEqual(l.map((n) => n.midi));
+      if (out[0].by !== 'viola') continue;
+      high++;
+      const heard = out.map((n) => ({ ...n, midi: n.midi + n.shift! }));
+      for (const b of heard.filter((n) => n.role === 'bass')) {
+        expect(b.midi).toBeGreaterThanOrEqual(45);
+        for (const u of heard.filter((n) => n.role !== 'bass' && n.start < b.start + b.dur && n.start + n.dur > b.start)) expect(u.midi).toBeGreaterThan(b.midi);
+      }
+    }
+    expect(high).toBeGreaterThan(50);
+  });
+  it('changes the continuo from part to part; the viola only inside a solo', () => {
+    let violas = 0;
+    for (let i = 0; i < 40; i++) {
+      const p = makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, 'solo', false)!;
+      const parts = p.parts.map((x, k) => ({ from: p.harmonies[x.from].at, inner: k === 1 }));
+      const out = continuo(p.lines, 'mixed', parts, true), sum = (l: { dur: number }[]) => l.reduce((n, x) => n + x.dur, 0);
+      expect(sum(out)).toBeCloseTo(sum(p.lines));
+      const by = parts.map((x, k) => { const s = new Set(out.filter((n) => n.start >= x.from - 1e-6 && n.start < (parts[k + 1]?.from ?? 1e9) - 1e-6).map((n) => n.by)); expect(s.size).toBe(1); return [...s][0]; });
+      by.forEach((b, k) => { if (b === 'viola') { violas++; expect(k).toBe(1); } });
+    }
+    expect(violas).toBeGreaterThan(3);
+    expect(raised([])).toBeNull();
+  });
 });

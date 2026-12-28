@@ -1,7 +1,7 @@
 // Which samples exist in public/samples/<voice>/<midi>.mp3: [midi] or [midi, loop start, loop end] in seconds.
 // See public/samples/README.md for sources and licences.
 export type SampleEntry = [midi: number, loopStart?: number, loopEnd?: number];
-export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'flute' | 'violin1' | 'violin2' | 'viola' | 'cello';
+export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'violin1' | 'violin2' | 'viola' | 'cello';
 export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
   piano: [
     [27], [30], [33], [36], [39],
@@ -21,6 +21,12 @@ export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
     [44], [46], [50], [52], [56],
     [58], [62], [64], [68], [70],
     [74], [76], [80], [82], [84],
+  ],
+  lute: [
+    [31], [34], [37], [40], [43],
+    [47], [48], [52], [56], [58],
+    [61], [64], [67], [70], [73],
+    [76], [79], [82], [84],
   ],
   flute: [
     [60, 1.6313, 5.8907], [64, 2.2704, 5.8907], [69, 2.5666, 5.8907], [72, 2.4351, 5.8907], [76, 2.2465, 5.8907],

@@ -1,12 +1,13 @@
 // The balance of the voices and the dynamics. Measured in recordings of baroque concertos, the lowest register is
 // about 3 dB weaker in solos than in tuttis, in the hardest ones more than 10 dB, and the loudness moves by about
 // 13 dB within a movement; plain synthesis is much more even than that. Pure.
+import type { Continuo } from './ensemble';
 import type { LineNote } from './models';
 
 export const BALANCES = ['clear', 'recording', 'hard', 'mixed'] as const;
 export type Balance = (typeof BALANCES)[number];
-export interface MixSettings { bass: Balance; /** loud and soft parts, swells inside them */ dynamics: boolean }
-export const DEFAULT_MIX: MixSettings = { bass: 'clear', dynamics: false };
+export interface MixSettings { bass: Balance; /** loud and soft parts, swells inside them */ dynamics: boolean; continuo: ContinuoChoice }
+export const DEFAULT_MIX: MixSettings = { bass: 'clear', dynamics: false, continuo: 'harpsichord' };
 
 /** Change of the voices in dB: bass, middle voices, top. */
 const VOICES: Record<'recording' | 'hard', Record<'tutti' | 'solo', [number, number, number]>> = {
@@ -16,7 +17,7 @@ const VOICES: Record<'recording' | 'hard', Record<'tutti' | 'solo', [number, num
 const factor = (db: number) => 10 ** (db / 20);
 
 /** Gives each note its level. `parts` are the times where a new part begins; the levels stay the same when it is heard again. */
-export function mix(lines: LineNote[], s: MixSettings, form: 'tutti' | 'solo', parts: number[], r: () => number = Math.random): LineNote[] {
+export function mix(lines: LineNote[], s: Omit<MixSettings, 'continuo'>, form: 'tutti' | 'solo', parts: number[], r: () => number = Math.random): LineNote[] {
   const kind = s.bass === 'mixed' ? (['clear', 'recording', 'hard'] as const)[Math.floor(r() * 3)] : s.bass;
   if (kind === 'clear' && !s.dynamics) return lines;
   const [bass, middle, top] = kind === 'clear' ? [0, 0, 0] : VOICES[kind][form];
@@ -34,7 +35,48 @@ export function mix(lines: LineNote[], s: MixSettings, form: 'tutti' | 'solo', p
     const way = (n.start - p.from) / (p.to - p.from);
     const loud = p.base + (p.swell > 0 ? p.swell * (way - 1) : p.swell * way);
     const voice = n.role === 'bass' ? bass + p.bass : n.role === 'top' ? top : middle;
-    return { ...n, level: factor(loud + voice) };
+    return { ...n, level: (n.level ?? 1) * factor(loud + voice) };
+  });
+}
+
+export const CONTINUOS = ['harpsichord', 'lute', 'viola', 'mixed'] as const;
+export type ContinuoChoice = (typeof CONTINUOS)[number];
+
+const VIOLA_FROM = 48, HIGHEST = 93;
+/** How far bass and upper voices move up so that violas can play the bass; null if they would cross or go too high. */
+export function raised(lines: LineNote[]): { bass: number; upper: number } | null {
+  const bass = lines.filter((n) => n.role === 'bass'), upper = lines.filter((n) => n.role !== 'bass');
+  if (!bass.length || !upper.length) return null;
+  const up = Math.min(...bass.map((n) => n.midi)) >= VIOLA_FROM ? 0 : 12;
+  const free = (by: number) => bass.every((b) => upper.every((u) => u.start >= b.start + b.dur - 1e-6 || u.start + u.dur <= b.start + 1e-6 || u.midi + by > b.midi + up));
+  const by = [0, 12].find(free);
+  return by === undefined || Math.max(...upper.map((n) => n.midi)) + by > HIGHEST ? null : { bass: up, upper: by };
+}
+
+/**
+ * Gives each part its continuo. The viola as bass belongs to the inner parts of a solo (`inner`), where cellos and
+ * keyboard are silent; if the voices leave no room for it, the lute plays. `alone`: the solo voice moves enough to
+ * go without middle voices.
+ */
+export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { from: number; inner: boolean }[], alone: boolean, r: () => number = Math.random): LineNote[] {
+  if (choice === 'harpsichord') return lines;
+  const end = Math.max(...lines.map((n) => n.start + n.dur));
+  // a note held over the start of a part ends there and is struck again by the new players
+  const cut = lines.flatMap((n) => {
+    const at = [n.start, ...parts.map((p) => p.from).filter((t) => t > n.start + 1e-6 && t < n.start + n.dur - 1e-6), n.start + n.dur];
+    return at.slice(1).map((to, i) => ({ ...n, start: at[i], dur: to - at[i] }));
+  });
+  let last: Continuo | undefined;
+  return parts.flatMap(({ from, inner }, i) => {
+    const mine = cut.filter((n) => n.start >= from - 1e-6 && n.start < (parts[i + 1]?.from ?? end) - 1e-6);
+    const options: Continuo[] = inner ? ['viola', 'lute', 'harpsichord'] : ['harpsichord', 'lute'];
+    const fresh = options.filter((x) => x !== last);
+    let by: Continuo = choice === 'mixed' ? fresh[Math.floor(r() * fresh.length)] : choice === 'viola' && !inner ? 'harpsichord' : choice;
+    const high = by === 'viola' ? raised(mine) : null;
+    if (by === 'viola' && !high) by = 'lute';
+    last = by;
+    if (!high) return mine.map((n) => ({ ...n, by }));
+    return mine.map((n) => ({ ...n, by, shift: n.role === 'bass' ? high.bass : high.upper, ...(alone && n.role !== 'bass' && n.role !== 'top' ? { level: 0 } : {}) }));
   });
 }
 

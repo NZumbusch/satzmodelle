@@ -425,6 +425,8 @@ const tests = {
     await button(p, 'abwechselnd').click();
     await button(p, 'beide').click();
     await button(p, 'schwer zu hören').click();
+    await button(p, 'Barockensemble').click();
+    await p.getByRole('group', { name: 'Continuo' }).getByRole('button', { name: 'wechselnd' }).click();
     await p.getByLabel('Dynamik: laute').check();
     await button(p, '5 Aufgaben starten').click();
     for (let i = 1; i <= 5; i++) {

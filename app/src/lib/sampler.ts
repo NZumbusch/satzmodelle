@@ -1,13 +1,13 @@
 // Plays notes with recorded instruments (public/samples), live or into an offline render.
 // If samples cannot be loaded, a simple synthesiser plays.
-import { orchestrate, playedInRole, strings, type Played, type Role } from './ensemble';
+import { orchestrate, playedInRole, strings, type Continuo, type Played, type Role } from './ensemble';
 import { SAMPLES, type SampleSet } from './sampledata';
 
 /** what the user chooses; strings and the ensemble combine several sample sets */
 export type Voice = 'piano' | 'organ' | 'strings' | 'harpsichord' | 'ensemble';
 export const VOICES: Voice[] = ['piano', 'organ', 'strings', 'harpsichord', 'ensemble'];
 const SECTIONS: SampleSet[] = ['cello', 'viola', 'violin2', 'violin1'];
-const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'flute'] : [v]);
+const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'lute', 'flute'] : [v]);
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
@@ -18,13 +18,14 @@ const BOWED = [0, 1, 0.6, 0.4, 0.25, 0.15, 0.1];
 const HARMONICS: Record<SampleSet, number[]> = {
   piano: [0, 1, 0.45, 0.22, 0.12, 0.06, 0.03],
   harpsichord: [0, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1],
+  lute: [0, 1, 0.5, 0.3, 0.15, 0.08],
   organ: [0, 1, 0.6, 0.15, 0.3, 0.05, 0.12],
   violin1: BOWED, violin2: BOWED, viola: BOWED, cello: BOWED,
   flute: [0, 1, 0.3, 0.1, 0.04],
 };
 /** evens out how loud the instruments are; seconds a note takes to end */
-const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.3, flute: 0.8, violin1: 1.4, violin2: 1.4, viola: 1.4, cello: 1.4 };
-const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, flute: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18 };
+const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.3, lute: 1.6, flute: 0.8, violin1: 1.4, violin2: 1.4, viola: 1.4, cello: 1.4 };
+const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18 };
 
 const loading = new Map<SampleSet, Promise<Part>>();
 const loaded = new Map<Voice, Instrument>();
@@ -88,8 +89,8 @@ export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instru
 }
 
 /** One note of a written voice. */
-export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1) {
-  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice), at, seconds, level);
+export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo) {
+  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by), at, seconds, level);
   else playNote(ctx, out, inst, midi, at, seconds, level);
 }
 
@@ -126,7 +127,7 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part,
     return;
   }
   const o = ctx.createOscillator();
-  const f = 440 * 2 ** ((midi - 69) / 12), peak = level * 0.35, held = set !== 'piano' && set !== 'harpsichord';
+  const f = 440 * 2 ** ((midi - 69) / 12), peak = level * 0.35, held = !['piano', 'harpsichord', 'lute'].includes(set);
   o.setPeriodicWave(wave(ctx, set));
   o.frequency.value = f;
   g.gain.setValueAtTime(0, at);

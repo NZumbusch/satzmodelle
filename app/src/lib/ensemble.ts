@@ -83,20 +83,23 @@ export function orchestrate(chord: number[], previous: number[] = []): { played:
   return { played, hand };
 }
 
+/** Who plays the bass in the ensemble; with the viola there is no cello and no keyboard (bassetto). */
+export type Continuo = 'harpsichord' | 'lute' | 'viola';
 export type Role = 'bass' | 'tenor' | 'alto' | 'top';
 const SECTION_OF: Record<Role, Section> = { bass: 'cello', tenor: 'viola', alto: 'violin2', top: 'violin1' };
 /** the role of the voice at a place counted from the bass */
 const roleAt = (place: number, voices: number): Role =>
   place === 0 ? 'bass' : place === voices - 1 ? 'top' : place === voices - 2 ? 'alto' : 'tenor';
 
-/** One note of a written part. Nothing is added; in the ensemble the harpsichord plays along with every voice. */
-export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble'): Played[] {
+/** One note of a written part. Nothing is added; in the ensemble the harpsichord or the lute plays along with every voice. */
+export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord'): Played[] {
   const set = section(SECTION_OF[role], midi);
   if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }];
   const lead: Played = role === 'top' && midi >= FLUTE_FROM
     ? { set: 'flute', midi, delay: 0, level: 0.75 }
     : { set, midi, delay: 0, level: role === 'bass' ? 1 : 0.65 };
-  return [lead, { set: 'harpsichord', midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
+  if (by === 'viola') return [role === 'bass' ? { ...lead, set: section('viola', midi) } : lead];
+  return [lead, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
 }
 
 /** The voices of a score, from bass to top: by part, or by what sounds together if there is only one part. */

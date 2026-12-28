@@ -8,6 +8,7 @@ Free recordings of single notes, used to play cadences, scale degrees and MusicX
 | `organ` | pipe organ, stopped flute | *VSCO 2: Community Edition* by Versilian Studios (Sam Gossner, Simon Dalzell), <https://github.com/sgossner/VSCO-2-CE> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `flute` | flute with vibrato | as above | CC0 1.0 |
 | `harpsichord` | French harpsichord | *Versilian Community Sample Library* by Versilian Studios, <https://github.com/sgossner/VCSL> | CC0 1.0 |
+| `lute` | classical guitar with nylon strings, in place of a lute | *Spanish classical guitar* by roberto@zenvoid.org, FreePats project, <https://github.com/freepats/spanish-classical-guitar> | CC0 1.0 |
 | `violin1`, `violin2`, `viola`, `cello` | string sections | *Sonatina Symphonic Orchestra* by Mattias Westlund, continued by Peter Eastman, <https://github.com/peastman/sso> | [CC Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/) |
 
 The string sections may only be passed on **non-commercially**, with credit. Replace them before selling anything that

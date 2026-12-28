@@ -80,6 +80,8 @@ follow from that and from feedback while using it on a tablet.
   resolved. Diminutions come in levels and can be taken away afterwards.
 - **The balance can be made harder.** As in recordings the bass can be weaker, more so in solos, and parts loud or soft.
   It is even by default; with the solution the bass can be brought to the front.
+- **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
+  keeps the written register, as the dictation asks for the bass and not for its octave.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
 - Rounds are not stored: they do not enter statistics, history or repetition.
 
