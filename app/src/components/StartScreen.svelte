@@ -72,7 +72,9 @@
   <section class="card empty">
     <h2>{t('empty.title')}</h2>
     <p class="muted">{t('empty.text')}</p>
-    <button class="btn primary" onclick={() => runImport('replace')}>{t('empty.import')}</button>
+    <button class="btn primary" onclick={() => go({ name: 'degrees' })}>{t('empty.degrees')}</button>
+    <button class="btn" onclick={() => go({ name: 'concerts' })}>{t('empty.concerts')}</button>
+    <button class="btn" onclick={() => runImport(lib.concerts.length ? 'add' : 'replace')}>{t('empty.import')}</button>
   </section>
 {:else if lib.loaded}
   {#if canResume()}

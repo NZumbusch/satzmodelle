@@ -56,8 +56,9 @@ const de = {
   'stats.practiseThese': 'Diese Stücke üben ({n})',
   'nav.back': 'Zurück',
 
-  'empty.title': 'Noch keine Bibliothek',
-  'empty.text': 'Importiere eine Bibliothek (ZIP-Datei im Format der Spezifikation). Sie wird nur in diesem Gerät im privaten App-Speicher abgelegt.',
+  'empty.title': 'Willkommen',
+  'empty.text': 'Stufen, Satzmodelle und Vivaldi-Abschnitte kannst du sofort hören, ohne Material. Für Konzerte und zum Nachspielen importierst du ein ZIP. Es bleibt auf diesem Gerät.',
+  'empty.degrees': 'Stufen hören', 'empty.concerts': 'Konzerte üben',
   'empty.import': 'Bibliothek importieren',
 
   'filter.title': 'Was möchtest du üben?',
@@ -540,7 +541,7 @@ const de = {
   'phr.decoration.bass': 'Bass',
   'phr.decoration.both': 'beide',
   'phr.models': 'Sequenzen',
-  'phr.models.note': 'Die ersten kommen in deinen Konzerten am häufigsten vor und werden auch öfter gespielt.',
+  'phr.models.note': 'Die ersten kommen in Vivaldis Konzerten besonders oft vor und werden auch öfter gespielt.',
   'phr.ordinary': 'Manchmal nur normale Akkorde ohne Sequenz',
   'phr.starts': 'beginnt in {key}',
   'phr.stop': 'Stopp',
@@ -719,8 +720,9 @@ const en: Record<Key, string> = {
   'stats.practiseThese': 'Practise these ({n})',
   'nav.back': 'Back',
 
-  'empty.title': 'No library yet',
-  'empty.text': 'Import a library (zip file in the format of the spec). It is stored only on this device in the app’s private storage.',
+  'empty.title': 'Welcome',
+  'empty.text': 'You can hear degrees, Satzmodelle and Vivaldi passages right away, without any material. For concertos and for playing back by ear you import a zip. It stays on this device.',
+  'empty.degrees': 'Hear degrees', 'empty.concerts': 'Practise concertos',
   'empty.import': 'Import library',
 
   'filter.title': 'What do you want to practise?',
@@ -1203,7 +1205,7 @@ const en: Record<Key, string> = {
   'phr.decoration.bass': 'bass',
   'phr.decoration.both': 'both',
   'phr.models': 'Sequences',
-  'phr.models.note': 'The first ones are the most common in your concertos and are also played more often.',
+  'phr.models.note': 'The first ones are especially common in Vivaldi’s concertos and are also played more often.',
   'phr.ordinary': 'Sometimes only ordinary chords, no sequence',
   'phr.starts': 'starts in {key}',
   'phr.stop': 'Stop',
