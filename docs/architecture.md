@@ -14,6 +14,7 @@ app/
 │   │   ├── StatsScreen         statistics page (plain CSS bar charts, no chart library; tap readouts)
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
 │   │   ├── DegreesScreen       hearing degrees: bass notes, chords, progressions after a cadence
+│   │   ├── ModelRound          hearing Satzmodelle: name the model and its bass
 │   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, Settings, UpdateCard, …
 │   └── lib/                    logic, mostly framework-free and unit-tested
 └── android/                    Capacitor project; native plugins in app/src/main/java/…
@@ -59,6 +60,7 @@ backup imported twice give the same attempts.
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; synthesised fallback |
+| `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
 | `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
 | `markers.ts` | markers per track, sections between markers |
 | `own.ts` | exercises made in the app |

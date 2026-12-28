@@ -1,7 +1,7 @@
 // Render a parsed score to an AudioBuffer (offline). Transposition is exact (no time-stretching).
 import { beatToSeconds, type Score } from './musicxml';
-import { playedInRole, roles } from './ensemble';
-import { loadInstrument, output, playEnsemble, playNote, type Voice } from './sampler';
+import { roles } from './ensemble';
+import { loadInstrument, output, playInRole, type Voice } from './sampler';
 
 export async function renderScore(score: Score, semitones = 0, voice: Voice = 'piano', sampleRate = 44100): Promise<AudioBuffer> {
   const end = beatToSeconds(score, score.beats) + 1.2;
@@ -22,15 +22,12 @@ export async function renderScore(score: Score, semitones = 0, voice: Voice = 'p
     if (c > poly) poly = c;
   }
   const level = Math.min(1, 2.6 / poly);
-  const several = voice === 'ensemble' || voice === 'strings' ? voice : null;
-  const role = several ? roles(score.notes) : [];
+  const role = roles(score.notes);
   for (const [i, n] of score.notes.entries()) {
     const midi = n.midi + semitones;
     if (midi < 16 || midi > 119) continue;
     const t0 = beatToSeconds(score, n.start);
-    const out = pans[n.part] ?? pans[0], seconds = beatToSeconds(score, n.start + n.dur) - t0;
-    if (several) playEnsemble(ctx, out, inst, playedInRole(midi, role[i], several), t0, seconds, level);
-    else playNote(ctx, out, inst, midi, t0, seconds, level);
+    playInRole(ctx, pans[n.part] ?? pans[0], inst, midi, role[i], t0, beatToSeconds(score, n.start + n.dur) - t0, level);
   }
   return ctx.startRendering();
 }

@@ -5,7 +5,8 @@ import type { Key } from './keys';
 
 export type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
-  kind: DegreeKind;
+  /** model = Satzmodelle, see models.ts */
+  kind: DegreeKind | 'model';
   /** degrees in play, 1–7 */
   degrees: number[];
   mode: 'major' | 'minor' | 'both';
@@ -180,7 +181,7 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND)
       const chords = [[pick(bassNotes(degreePc(key, degree)), r)]];
       return { kind: s.kind, key, target: 0, chords, accepted: [[degree]] };
     }
-    if (s.kind === 'chord') return { kind: s.kind, key, target: 0, chords: [chordOn(key, degree, s.inversions && r() < 0.5)], accepted: [[degree]] };
+    if (s.kind !== 'progression') return { kind: 'chord', key, target: 0, chords: [chordOn(key, degree, s.inversions && r() < 0.5)], accepted: [[degree]] };
     if (s.modulation && modulates[i]) return modulating(key, s, r);
     const list = progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r);
     return {

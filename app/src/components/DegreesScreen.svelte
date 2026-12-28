@@ -1,19 +1,22 @@
 <script lang="ts">
   // Hearing degrees after a cadence: choose, answer ten questions, see what was mixed up.
   import { onDestroy } from 'svelte';
+  import ModelRound from './ModelRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type DegreeKind, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type DegreeSettings, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
+  import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
-  const KINDS: DegreeKind[] = ['bass', 'chord', 'progression'];
+  const KINDS: DegreeSettings['kind'][] = ['bass', 'chord', 'progression', 'model'];
   const MODES = ['major', 'minor', 'both'] as const;
   const ALL = [1, 2, 3, 4, 5, 6, 7];
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
-  const s = settings.degrees;
+  const s = settings.degrees, m = settings.models;
+  let models = $state(false);
   let round = $state.raw<Question[]>([]);
   let answers = $state<Answer[]>([]);
   let at = $state(0);
@@ -44,6 +47,10 @@
 
   /* ---- round */
   function start() {
+    if (s.kind === 'model') {
+      models = true;
+      return;
+    }
     round = makeRound($state.snapshot(s));
     answers = round.map(emptyAnswer);
     open(0);
@@ -92,6 +99,11 @@
     });
     return [...rows].sort((x, y) => x[0] - y[0]);
   });
+  function toggleModel(x: ModelId) {
+    const have = m.models.includes(x);
+    if (have && m.models.length <= 2) return;
+    m.models = have ? m.models.filter((y) => y !== x) : [...m.models, x];
+  }
   const more = $derived(right >= round.length * 0.9 ? nextDegree(s.degrees) : undefined);
 
   function toggle(d: number) {
@@ -113,18 +125,29 @@
   </div>
 {/snippet}
 
-{#if !round.length}
+{#if models}
+  <ModelRound onleave={() => (models = false)} />
+{:else if !round.length}
   <section class="card setup">
     <h2>{t('deg.title')}</h2>
     <p class="muted">{t('deg.intro')}</p>
     {@render pick(t('deg.kind'), KINDS.map((k) => ({ on: s.kind === k, text: t(`deg.kind.${k}`), set: () => (s.kind = k) })))}
+    {#if s.kind === 'model'}
+      <div>
+        {@render pick(t('mod.models'), MODELS.map((x) => ({ on: m.models.includes(x), text: t(`mod.${x}`), set: () => toggleModel(x) })))}
+        <p class="note">{t(m.models.length === 2 ? 'mod.models.few' : 'mod.models.note')}</p>
+      </div>
+      <label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>
+      {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: m.tempo === x, text: t(`mod.tempo.${x}`), set: () => (m.tempo = x) })))}
+    {:else}
     <div>
       {@render pick(t('deg.degrees'), ALL.map((d) => ({ on: s.degrees.includes(d), text: name(d), set: () => toggle(d) })))}
       {#if s.degrees.length === 2}<p class="note">{t('deg.degrees.few')}</p>{/if}
     </div>
+    {/if}
     <div>
       {@render pick(t('deg.mode'), MODES.map((m) => ({ on: s.mode === m, text: t(`deg.mode.${m}`), set: () => (s.mode = m) })))}
-      {#if s.mode !== 'major'}<p class="note">{t('deg.minor.note')}</p>{/if}
+      {#if s.mode !== 'major'}<p class="note">{t(s.kind === 'model' ? 'mod.minor.note' : 'deg.minor.note')}</p>{/if}
     </div>
     {@render pick(t('deg.key'), [false, true].map((n) => ({ on: s.newKey === n, text: t(n ? 'deg.key.new' : 'deg.key.same'), set: () => (s.newKey = n) })))}
     {#if s.kind === 'progression'}
@@ -134,7 +157,7 @@
         {#if s.modulation}<p class="note">{t('deg.modulation.note')}</p>{/if}
       </div>
     {/if}
-    {#if s.kind !== 'bass'}
+    {#if s.kind === 'chord' || s.kind === 'progression'}
       <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
     {/if}
     <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} /></div>

@@ -1,0 +1,116 @@
+// Hearing Satzmodelle: a model from the tonic with a cadence at its end. Asked are its name and the bass.
+// Pure: the models as steps of the scale, the questions, the lines to play and the answers.
+import { shuffle, type Random } from './degrees';
+import type { Role } from './ensemble';
+import type { Key } from './keys';
+
+/** From simple to hard; in this order further models are suggested. */
+export const MODELS = ['fifths7', 'parallel', 'fauxbourdon', 'up56', 'fifths65', 'down76', 'monte', 'parallelSus', 'fifths2'] as const;
+export type ModelId = (typeof MODELS)[number];
+export const TEMPI = { slow: 1.3, medium: 0.85, fast: 0.55 } as const;
+export type Tempo = keyof typeof TEMPI;
+
+/** Steps count from the tonic in the bass (0), 7 = an octave higher; .5 raises the step by a semitone. */
+interface Chord { bass: number; upper: number[]; /** the dominant: leading note in minor */ dominant?: boolean }
+const c = (bass: number, ...upper: number[]): Chord => ({ bass, upper });
+const V = (bass: number, ...upper: number[]): Chord => ({ bass, upper, dominant: true });
+/** II6 – V – I after a chord on step 2 */
+const CLOSE = [c(3, 12, 15), V(4, 13, 15), c(0, 14, 16)];
+const CLOSE_LOW = [c(3, 8, 12), V(4, 8, 13), c(0, 9, 14)];
+
+const CHORDS: Record<ModelId, Chord[]> = {
+  // descending fifths, guide notes in the upper voices
+  fifths7: [c(7, 11, 16), c(3, 12, 16), c(6, 12, 15), c(2, 11, 15), c(5, 11, 14), c(1, 10, 14), V(4, 10, 13), c(0, 9, 14)],
+  fifths65: [c(7, 11, 16), c(5, 10, 16), c(6, 10, 15), c(4, 9, 15), c(5, 9, 14), c(3, 8, 14), V(4, 8, 13), c(0, 9, 14)],
+  // each bass note becomes the seventh and resolves down
+  fifths2: [c(7, 14, 16), c(7, 15, 17), c(6, 15, 18), c(6, 14, 16), c(5, 14, 17), c(5, 13, 15), c(4, 13, 16), c(4, 12, 14), c(3, 12, 15), c(3, 11, 13), c(2, 11, 14), ...CLOSE],
+  fauxbourdon: [c(7, 14, 18), c(6, 15, 18), c(5, 14, 17), c(4, 13, 16), c(3, 12, 15), c(2, 11, 14), ...CLOSE],
+  down76: [c(7, 14, 18), c(7, 16, 19), c(6, 15, 19), c(6, 15, 18), c(5, 14, 18), c(5, 14, 17), c(4, 13, 17), c(4, 13, 16), c(3, 12, 16), c(3, 12, 15), c(2, 11, 15), c(2, 11, 14), ...CLOSE],
+  up56: [c(0, 9, 11), c(0, 9, 12), c(1, 10, 12), c(1, 10, 13), c(2, 11, 13), c(2, 11, 14), c(3, 12, 14), c(3, 12, 15), c(4, 13, 15), c(4, 13, 16), c(5, 14, 16), ...CLOSE],
+  // two rising steps, each with its own leading note in the bass
+  monte: [c(0, 11, 14, 16), c(2, 11, 12.5, 14), c(3, 10, 12, 14), c(3.5, 8, 12, 14), c(4, 8, 11, 13), c(0, 9, 11, 14), c(3, 10, 12, 14), V(4, 8, 11, 13), c(0, 9, 11, 14)],
+  parallel: [c(7, 14, 16), c(4, 13, 15), c(5, 12, 14), c(2, 11, 13), c(3, 10, 12), c(0, 9, 11), ...CLOSE_LOW],
+  parallelSus: [c(7, 14, 16), c(4, 14, 15), c(4, 13, 15), c(5, 12, 15), c(5, 12, 14), c(2, 12, 13), c(2, 11, 13), c(3, 10, 13), c(3, 10, 12), c(0, 10, 11), c(0, 9, 11), ...CLOSE_LOW],
+};
+/** In minor its chromatic steps would mean something else. */
+const MAJOR_ONLY: ModelId[] = ['monte'];
+
+const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+
+function midi(key: Key, step: number, dominant = false): number {
+  const whole = Math.floor(step), n = ((whole % 7) + 7) % 7;
+  const tonic = 39 + ((key.pc - 3 + 12) % 12); // E flat 2 to D 3
+  return tonic + 12 * Math.floor(whole / 7) + SCALES[key.minor ? 'minor' : 'major'][n] + (step > whole ? 1 : 0) + (dominant && key.minor && n === 6 ? 1 : 0);
+}
+
+/** A held note; start and length in bass notes. */
+export interface LineNote { midi: number; start: number; dur: number; role: Role }
+
+export interface ModelQuestion {
+  model: ModelId;
+  key: Key;
+  /** degrees of the bass; 4.5 = raised fourth */
+  bass: number[];
+  lines: LineNote[];
+}
+
+const degreeOf = (step: number) => (step % 7) + 1;
+const roleOf = (voice: number, voices: number): Role =>
+  voice === 0 ? 'bass' : voice === voices - 1 ? 'top' : voice === voices - 2 ? 'alto' : 'tenor';
+
+export function modelQuestion(model: ModelId, key: Key): ModelQuestion {
+  const chords = CHORDS[model];
+  const bass: number[] = [];
+  const lines: LineNote[] = [];
+  const last: LineNote[] = [];
+  let at = 0;
+  chords.forEach((ch, i) => {
+    const first = i === 0 || chords[i - 1].bass !== ch.bass;
+    if (first) bass.push(degreeOf(ch.bass));
+    const shared = !first || chords[i + 1]?.bass === ch.bass;
+    const dur = shared ? 0.5 : i === chords.length - 1 ? 2 : 1;
+    const steps = [ch.bass, ...ch.upper];
+    steps.forEach((step, v) => {
+      const m = midi(key, step, ch.dominant);
+      // a voice that stays is held: that is how a suspension is prepared
+      if (last[v]?.midi === m) last[v].dur += dur;
+      else lines.push((last[v] = { midi: m, start: at, dur, role: roleOf(v, steps.length) }));
+    });
+    at += dur;
+  });
+  return { model, key, bass, lines };
+}
+
+/** What sounds over one bass note, from 0 on. */
+export function overBass(q: ModelQuestion, index: number): LineNote[] {
+  const b = q.lines.filter((n) => n.role === 'bass')[index];
+  const end = b.start + b.dur;
+  return q.lines.filter((n) => n.start < end && n.start + n.dur > b.start).map((n) => {
+    const start = Math.max(n.start, b.start);
+    return { ...n, start: start - b.start, dur: Math.min(n.start + n.dur, end) - start };
+  });
+}
+
+export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo }
+export const DEFAULT_MODELS: ModelSettings = { models: ['fifths7', 'parallel', 'fauxbourdon'], bass: true, tempo: 'medium' };
+export const nextModel = (have: ModelId[]) => MODELS.find((m) => !have.includes(m));
+
+/** Every chosen model about equally often. */
+export function modelRound(s: ModelSettings, mode: 'major' | 'minor' | 'both', newKey: boolean, r: Random = Math.random, n = 10): ModelQuestion[] {
+  const models = s.models.length ? s.models : DEFAULT_MODELS.models;
+  const bag: ModelId[] = [];
+  while (bag.length < n) bag.push(...shuffle(models, r));
+  const make = (): Key => ({ pc: Math.floor(r() * 12), minor: mode === 'minor' || (mode === 'both' && r() < 0.5) });
+  let key = make();
+  return shuffle(bag.slice(0, n), r).map((model, i) => {
+    if (i && newKey) key = make();
+    return modelQuestion(model, MAJOR_ONLY.includes(model) ? { ...key, minor: false } : key);
+  });
+}
+
+export interface ModelAnswer { model: ModelId | null; bass: (number | null)[] }
+export function checkModel(q: ModelQuestion, a: ModelAnswer, withBass: boolean) {
+  const model = a.model === q.model;
+  const bass = q.bass.map((d, i) => a.bass[i] === d);
+  return { model, bass, all: model && (!withBass || bass.every(Boolean)) };
+}

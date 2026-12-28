@@ -390,6 +390,34 @@ const tests = {
     await button(p, '10 Aufgaben starten').waitFor();
   },
 
+  async 'degrees: a round of Satzmodelle with the bass'(p) {
+    await button(p, 'Stufen').click();
+    await button(p, 'Satzmodelle').click();
+    await button(p, '10 Aufgaben starten').click();
+    const right = { 'Quintfall, Septakkorde': '14736251', Parallelismus: '156341451', 'Fauxbourdon abwärts': '176543451' };
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await button(p, 'Prüfen').isDisabled(), true);
+      // the first answer is a guess: afterwards the solution names the model
+      await button(p, 'Parallelismus').click();
+      const n = await p.locator('.slot').count();
+      for (const d of right.Parallelismus.slice(0, n)) await button(p, `Stufe ${d}`).click();
+      await button(p, 'Prüfen').click();
+      const text = await p.getByRole('status').innerText();
+      const [, name, list] = text.match(/\n(.+), Bass: ([\d –]+)/);
+      assert.equal(list.replace(/\D/g, ''), right[name]);
+      assert.equal(/^Richtig/.test(text), name === 'Parallelismus');
+      await button(p, 'Basston 2 hören').click();
+      await button(p, 'Fauxbourdon abwärts').click(); // only plays now
+      assert.equal(await p.getByRole('status').innerText(), text);
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await p.getByRole('heading', { name: /[34] von 10 richtig/ }).waitFor();
+    await p.getByText('verwechselt mit Parallelismus').first().waitFor();
+    await button(p, 'Auswahl ändern').click();
+    await button(p, '10 Aufgaben starten').waitFor();
+  },
+
   async 'backup, reset, restore'(p) {
     await start(p); await record(p); await submit(p); await button(p, 'Geschafft').click(); await next(p); await ready(p);
     await button(p, 'Einstellungen').click();

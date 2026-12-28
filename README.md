@@ -29,7 +29,8 @@ Dorico, MuseScore or Sibelius.
   before hints, and a tally of every recording you start.
 - **Concerts for dictation**: a whole movement and its sections with a limited number of plays each; you
   write on paper, and the solution opens only when you finish.
-- **Hearing degrees**: after a cadence, name bass notes, chords or whole progressions, also with modulations.
+- **Hearing degrees**: after a cadence, name bass notes, chords or whole progressions, also with modulations;
+  or recognise Satzmodelle (falling fifths, fauxbourdon, 7-6, 5-6, Monte, Parallelismus) and their bass.
 - **History**: every opened exercise with its recording, hints and outcome; timed exercises you did not
   submit stay hidden until their time is over.
 - **Player for practising by ear**: speed 50–150 % without changing pitch, transposition (exact for
