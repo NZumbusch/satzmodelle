@@ -30,8 +30,8 @@ const DEGREES: Record<'bass' | 'chord' | 'progression', Partial<Record<Difficult
   chord: { easy: {}, medium: { degrees: [1, 2, 4, 5, 6], mode: 'both' }, hard: { degrees: ALL, mode: 'both', newKey: true, inversions: true } },
   progression: {
     easy: { length: 3 }, medium: { degrees: [1, 2, 4, 5, 6], mode: 'both' },
-    hard: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 5, modulation: true },
-    expert: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 6, modulation: true, sevenths: true, decoration: 'both' },
+    hard: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 5, modulation: true, leaps: true },
+    expert: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 6, modulation: true, sevenths: true, decoration: 'both', leaps: true },
   },
 };
 const BASE: DegreeSettings = { kind: 'bass', degrees: [1, 4, 5], mode: 'major', newKey: false, inversions: false, length: 4, modulation: false };

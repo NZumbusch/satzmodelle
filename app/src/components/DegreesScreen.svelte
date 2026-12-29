@@ -218,7 +218,7 @@
       <label class="check"><input type="checkbox" bind:checked={settings.focus} onchange={saveSettings} />{t('focus')}</label>
       {#if settings.focus}<p class="note">{t(s.kind === 'progression' || isPassage(s.kind) ? 'focus.note' : 'focus.note.back')}</p>{/if}
     </div>
-    {#if s.kind === 'progression'}
+    {#if s.kind === 'progression' && level !== 'hard' && level !== 'expert'}
       <div>
         <label class="check"><input type="checkbox" bind:checked={s.leaps} onchange={saveSettings} />{t('deg.leaps')}</label>
         {#if s.leaps}<p class="note">{t('deg.leaps.note')}</p>{/if}
