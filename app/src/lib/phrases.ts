@@ -177,9 +177,7 @@ function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: F
     }
     if (!i || list[i - 1].block !== x.block) {
       const own = list.filter((y) => y.block === x.block).map((y) => y.chord.bass.m);
-      // from the low C of the cello up, a semitone below it only if nothing else is left
-      const from = (low: number) => [-1, 0, 1].filter((o) => Math.min(...own) + 12 * o >= low && Math.max(...own) + 12 * o <= 64);
-      const fits = from(36).length ? from(36) : from(35);
+      const fits = [-1, 0, 1].filter((o) => Math.min(...own) + 12 * o >= 35 && Math.max(...own) + 12 * o <= 64);
       shift = fits.length ? fits.reduce((a, b) => (Math.abs(x.chord.bass.m + 12 * b - last) < Math.abs(x.chord.bass.m + 12 * a - last) ? b : a)) : 0;
     }
     const b = up(x.chord.bass, 7 * shift, 12 * shift);
