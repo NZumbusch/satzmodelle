@@ -34,6 +34,8 @@ const TOP: Record<Form, Motif[]> = {
     '4 2tttt tklktklk', '2 tklktklk 2tttt', '2 tklktklk', '2 2tt1tklk', '3 2tttS', '2 2tklm', '2 2tdef', '2 2tuvw', '3 2t1uv2ut tklktklk',
     '3 2t1tt2tt 2tklk', '3 2t1tt2t1tt', '3 2t4t2k|2t4t4k2t', '2 2tk.x', '1 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 tutdtutd', '2 6t1RS|4t6t1RS', '2 tdtuvuvw',
     '2 4t2tS', '2 2ttt1RS', '2 2t1uv2ut',
+    // off the beat, with a turn below, with a broken third
+    '2 1t2ttt1t', '2 1t2tka1t 2tttt', '2 2t1ed2tt', '2 2t1tu2vt|2t1tu2vuvt', '1 2t4a2t', '2 1tdef4e 2tttt', '1 1tu6a',
   ),
   solo: motifs(
     // across the strings
@@ -42,6 +44,8 @@ const TOP: Record<Form, Motif[]> = {
     '3 tvutdutd', '2 tuvtedte', '3 tdtuvuvw', '2 tdutvuwv', '2 tdtatdta', '3 tdeftdef', '3 tdefgQRS', '2 tuvw2yS', '2 tdtuPQRS',
     // quicker and slower notes in turn
     '4 2tttt tklktklk', '3 2tktk tlnltlnl', '4 2tt1tkKk', '4 tdtu2tk', '4 tuvu2tk', '4 4t1PQRS', '3 ~ 4t1PQRS', '3 ~ tdeftdef', '3 2takt', '3 2takt tbabtbab', '2 2t4t2k|2t4t4k2t', '3 2t1uv2ut',
+    // wide leaps against a turn, a broken off run, a quick upbeat to a long note
+    '3 tkmktuvt', '2 tknktuvt', '2 tedtetde', '3 1tdef4e', '2 1tuvw4v tdeftdef', '3 1tu6a 4t1PQRS', '2 4t2da', '2 2t4a2t', '3 3t1dtuvu', '2 2tatb|2tabcba', '2 1t2tka1t', '2 1tuta2tk',
   ),
 };
 const CADENCE: Record<Form, Motif[]> = {
@@ -49,10 +53,13 @@ const CADENCE: Record<Form, Motif[]> = {
   solo: motifs('2 tdtuPQRS', '2 tdeftdef 2tttt', '2 tvutdutd', '2 tklktklk', '1 tdtu2tk', '1 tuvu2tk', '1 2t1uv2ut', '1 6t1RS|4t6t1RS', '1 tbabtbab'),
 };
 const BASS: Record<Form | 'cadence', Motif[]> = {
-  tutti: motifs('5 2tttt', '4 2tttS', '3 2tatS', '3 2tQRS', '3 4tt', '2 4to', '3 2toto', '2 2toot', '1 6t2t|4t6t2t', '2 2t1tt2tt', '2 5t1QRS|4t5t1QRS', '1 tttttttt', '2 2tuvu', '2 2tdto', '2 2tdtS'),
-  solo: motifs('4 ~', '4 4tt', '3 4t.', '3 2tttt', '2 4to', '2 2t.t.', '2 2t.tS', '2 2tatS', '1 2tQRS', '2 4tS', '1 2toto', '1 2tdto', '1 2tuvu'),
+  tutti: motifs('5 2tttt', '4 2tttS', '3 2tatS', '3 2tQRS', '3 4tt', '2 4to', '3 2toto', '2 2toot', '1 6t2t|4t6t2t', '2 2t1tt2tt', '2 5t1QRS|4t5t1QRS', '1 tttttttt', '2 2tuvu', '2 2tdto', '2 2tdtS', '3 2t1ed2tt', '2 2tuvt|4t2uvwv', '2 2t1tu2vt|2t1tu2vuvt'),
+  solo: motifs('4 ~', '4 4tt', '3 4t.', '3 2tttt', '2 4to', '2 2t.t.', '2 2t.tS', '2 2tatS', '1 2tQRS', '2 4tS', '1 2toto', '1 2tdto', '1 2tuvu', '1 2t1ed2tt', '1 2tuvt|4t2uvwv'),
   cadence: motifs('3 4tt', '3 2tttt', '2 2tatS', '2 2toto 2tatS', '2 2tdto', '2 2tQRS', '2 4to'),
 };
+/** What all play together in octaves, as at the beginning of many tuttis. */
+const UNISON = motifs('2 2t1ed2tt', '2 2tkKk 2tttt', '2 2tttS', '2 2tabt', '2 2tt1tuvu', '1 2tuvt', '2 tutdtutd 2tttt', '1 4tt', '1 2t1tt2tt 2tklk');
+const TOGETHER = 0.2;
 const TRIES = 24;
 /** How low and how high the figures of the voices go. */
 const LIMITS: [number, number][] = [[36, 64], [50, 84], [55, 89]];
@@ -190,6 +197,18 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       }
     }
     const index = (c: Cell) => h.indexOf(c.h);
+    if (form === 'tutti' && what === 'both' && part === parts[0] && part.id !== 'pedal' && r() < TOGETHER) {
+      const m = pick(UNISON);
+      for (const c of cells) {
+        const ok = (f: Figure | null) => f?.every(({ p }) => !p || (p.m >= LIMITS[0][0] && p.m <= LIMITS[0][1] - 4)) ? f : null;
+        let at = c.at;
+        for (const { p, n } of ok(figure(m[c.k % 2] as Shape, c, 0, false)) ?? figure(REPEAT, c, 0, false)!) {
+          if (p) (['bass', 'alto', 'top'] as const).forEach((role, o) => lines.push({ midi: p.m + 12 * o, l: p.l + 7 * o, start: at, dur: n / GRID, role }));
+          at += n / GRID;
+        }
+      }
+      continue;
+    }
     const closing = part.id === 'cadence' || part.id === 'confirm';
     // suspensions that are held in both upper voices make a motif of their own
     const ties = [1, 2].map((v) => cells.filter((c) => c.first && index(c) > part.from && before(index(c), v)).length);

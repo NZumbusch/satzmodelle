@@ -22,6 +22,12 @@ for (const id of SEQUENCES) for (const minor of [false, true]) for (const form o
 const perfect = (a: number, b: number) => (mod(b - a, 12) === 0 ? 12 : mod(b - a, 12) === 7 ? 7 : 0);
 const where = (x: (typeof all)[number], i: number) => `${x.id} ${x.form} ${spelledKeyName(x.p.key)} ${i}`;
 
+/** Where a unison at the beginning ends, else 0. */
+const unison = (p: Phrase) => {
+  const same = p.harmonies.findIndex((h) => { const l = p.lines.filter((n) => Math.abs(n.start - h.at) < 1e-6); return l.length < 3 || l.some((n) => mod(n.midi - l[0].midi, 12)); });
+  return p.harmonies[same].at;
+};
+
 describe('phrases', () => {
   it('no parallel fifths or octaves, voices in order and in range', () => {
     for (const x of all) x.p.harmonies.forEach((h, i) => {
@@ -88,18 +94,30 @@ describe('phrases', () => {
   it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {
     for (const x of all) {
       const at = (role: string, t: number) => x.p.lines.find((n) => n.role === role && n.start <= t + 1e-6 && n.start + n.dur > t + 1e-6)?.midi;
-      for (const h of x.p.harmonies) (['bass', 'alto', 'top'] as const).forEach((role, v) => {
+      const from = unison(x.p);
+      for (const h of x.p.harmonies.filter((y) => y.at >= from)) (['bass', 'alto', 'top'] as const).forEach((role, v) => {
         // only the middle voice may come after the beat
         const m = at(role, h.at);
         if (role !== 'alto' || m) expect(m, where(x, h.at)).toBe(h.voices[v].m);
       });
-      for (let t = 1 / 8; t < x.p.beats; t += 1 / 8) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {
+      for (let t = from + 1 / 8; t < x.p.beats; t += 1 / 8) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {
         const [a0, a1, b0, b1] = [at(a, t - 1 / 8)!, at(a, t)!, at(b, t - 1 / 8)!, at(b, t)!];
         // an octave leap is no motion
         if (mod(a0 - a1, 12) && mod(b0 - b1, 12) && perfect(a1, b1)) expect(perfect(a0, b0), `${where(x, t)} ${a} ${b}`).not.toBe(perfect(a1, b1));
       }
       expect(Math.max(...x.p.lines.map((n) => n.start + n.dur))).toBeCloseTo(x.p.beats);
     }
+  });
+  it('some tuttis begin in unison, with the bass on its harmony; nothing else does', () => {
+    let count = 0;
+    for (const x of all) {
+      const from = unison(x.p), decorated = x.p.lines !== x.p.plain;
+      if (!from) continue;
+      count++;
+      expect(x.form === 'tutti' && decorated).toBe(true);
+      for (const h of x.p.harmonies.filter((y) => y.at < from)) expect(x.p.lines.find((n) => n.role === 'bass' && n.start === h.at)?.midi).toBe(h.voices[0].m);
+    }
+    expect(count).toBeGreaterThan(3);
   });
   it('a part keeps its motif, and upper voices take part in it', () => {
     let same = 0, count = 0, moving = 0, parts = 0;

@@ -37,13 +37,16 @@ export function dissonances(bass: LineNote, upper: LineNote[]): LineNote[] {
 }
 
 const SIGN: Record<number, string> = { [-2]: '𝄫', [-1]: '♭', 0: '♮', 1: '♯', 2: '×' };
-/** Thoroughbass figures for each time; nothing for a plain triad unless a suspension resolves there. */
+/** Thoroughbass figures for each time; nothing for a plain triad unless a suspension resolves there, "unis." where all begin to play the same. */
 export function figures(notes: LineNote[], times: number[], k: SpelledKey): string[][] {
   const sig = signature(k);
-  let held: LineNote | undefined, before: string[] = [];
+  let held: LineNote | undefined, before: string[] = [], together = false;
   return times.map((t) => {
     const { bass, upper } = sounding(notes, t);
     if (!bass) return [];
+    const was = together;
+    together = upper.length > 1 && upper.every((n) => mod(n.midi - bass.midi, 12) === 0);
+    if (together) { held = undefined; before = []; return was ? [] : ['unis.']; }
     const all = new Map<number, number>();
     for (const n of upper) all.set(mod(n.l - bass.l, 7), alteration(toPitch(n)) - (sig.find((x) => x.letter === mod(n.l, 7))?.alter ?? 0) ? alteration(toPitch(n)) : NaN);
     const has = (n: number) => all.has(n);

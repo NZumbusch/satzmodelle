@@ -46,8 +46,9 @@ export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', 
 export function untilStop(lines: LineNote[], q: WhereQuestion): LineNote[] {
   const { at, voices } = q.phrase.harmonies[q.stop];
   const last = lines.filter((n) => n.start <= at + 1e-6 && n.start + n.dur > at + 1e-6).map((n) => ({ ...n, start: at, dur: HOLD }));
-  // a middle voice that rests on the beat joins in
+  // a middle voice that rests on the beat joins in, and after a unison the full chord sounds
   const top = last.find((n) => n.role === 'top');
-  if (top && !last.some((n) => n.role === 'alto')) last.push({ ...top, role: 'alto', midi: voices[1].m, l: voices[1].l, ...(top.hand ? { hand: { notes: [], dur: 0 } } : {}) });
+  if (top && !last.some((n) => n.role === 'alto')) last.push({ ...top, role: 'alto', ...(top.hand ? { hand: { notes: [], dur: 0 } } : {}) });
+  for (const n of last) { const v = voices[n.role === 'bass' ? 0 : n.role === 'alto' ? 1 : 2]; [n.midi, n.l] = [v.m, v.l]; }
   return [...slice(lines, 0, at), ...last];
 }

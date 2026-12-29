@@ -34,6 +34,10 @@ describe('score', () => {
     expect(alters('bass')).toContain('h0');
     expect(q.lines.map((n) => 'cdefgah'[n.l % 7] + alteration({ l: n.l, m: n.midi }))).not.toContain('d1');
   });
+  it('says once where all play in unison', () => {
+    const tones = [48, 55, 48].flatMap((m, t) => (['bass', 'alto', 'top'] as const).map((role, i) => ({ midi: m + 12 * i, l: (t % 2 ? 32 : 28) + 7 * i, start: t, dur: 1, role })));
+    expect(figures(tones, [0, 1, 2], spelled(C))).toEqual([['unis.'], [], []]);
+  });
   it('accidentals do not touch the notes beside them', () => {
     const l = (role: 'bass' | 'tenor' | 'alto' | 'top', midi: number, letter: number) => ({ midi, l: letter, start: 0, dur: 1, role });
     const [s] = layout([l('bass', 45, 26), l('tenor', 60, 35), l('alto', 63, 36), l('top', 65, 38)], [0], spelled({ pc: 5, minor: false }), 400);

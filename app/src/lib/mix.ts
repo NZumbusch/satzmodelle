@@ -114,7 +114,9 @@ export function phrased(lines: LineNote[], triple = false): LineNote[] {
 /** The keyboard realises the bass, one chord for each harmony, while the other voices have their figures. */
 function realised(lines: LineNote[], p: Phrase): LineNote[] {
   let hand: number[] = [];
-  const chords = p.harmonies.map((h) => ({ at: h.at, dur: h.dur, notes: (hand = rightHand(h.voices.map((v) => v.m), hand)) }));
+  // where all play the same note the keyboard adds no chord
+  const together = (at: number) => { const l = lines.filter((n) => Math.abs(n.start - at) < 1e-6); return l.length > 2 && l.every((n) => (n.midi - l[0].midi) % 12 === 0); };
+  const chords = p.harmonies.map((h) => ({ at: h.at, dur: h.dur, notes: together(h.at) ? [] : (hand = rightHand(h.voices.map((v) => v.m), hand)) }));
   const struck = new Set<number>();
   // the bass strikes it, or where it is held over any other voice
   return [...lines].sort((a, b) => a.start - b.start || Number(b.role === 'bass') - Number(a.role === 'bass')).map((n) => {
