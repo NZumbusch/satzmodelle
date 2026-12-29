@@ -68,9 +68,9 @@ export function figures(notes: LineNote[], times: number[], k: SpelledKey): stri
   });
 }
 
-const LENGTHS = [3, 2, 1.5, 1, 0.75, 0.5, 0.375, 0.25, 1 / 6, 0.125, 1 / 12];
-/** Drawn with two beams; the quavers of a triplet have one. */
-const quick = (dur: number) => dur < 0.15;
+const LENGTHS = [3, 2, 1.5, 1, 0.75, 0.5, 0.375, 0.25, 1 / 6, 0.125, 1 / 12, 1 / 16];
+/** Beams or flags of a note; the quavers of a triplet have one. */
+const beamsOf = (dur: number) => (dur < 0.07 ? 3 : dur < 0.15 ? 2 : 1);
 const tuplet = (dur: number) => (same(dur, 1 / 6) ? '3' : same(dur, 1 / 12) ? '6' : '');
 export interface Piece { note: LineNote; start: number; dur: number; /** tied to the piece before it */ tied: boolean }
 /** Notes as they are written: upper voices are cut where the bass moves, so that a suspension shows its tie. */
@@ -268,18 +268,18 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
         const stem = (p: Piece) => x.get(p)! + (upward ? HEAD - 0.5 : 0.5);
         for (const p of g) s.lines.push({ x1: stem(p), x2: stem(p), y1: y(p.note) + (upward ? -1.5 : 1.5), y2: end, w: 1, faded: pale });
         if (g.length === 1) {
-          if (g[0].dur < 0.5) s.signs.push({ glyph: quick(g[0].dur) ? (upward ? 'flag2Up' : 'flag2Down') : upward ? 'flagUp' : 'flagDown', x: stem(g[0]) - 0.5, y: end, faded: pale });
+          if (g[0].dur < 0.5) s.signs.push({ glyph: beamsOf(g[0].dur) > 1 ? (upward ? 'flag2Up' : 'flag2Down') : upward ? 'flagUp' : 'flagDown', x: stem(g[0]) - 0.5, y: end, faded: pale });
           continue;
         }
         const d = upward ? 1 : -1;
         s.lines.push({ x1: stem(g[0]) - 0.5, x2: stem(g.at(-1)!) + 0.5, y1: end + 2 * d, y2: end + 2 * d, w: 4, faded: pale });
         const sign = tuplet(g.at(-1)!.dur);
         if (sign) s.texts.push({ x: (stem(g[0]) + stem(g.at(-1)!)) / 2, y: end + (upward ? -5 : 13), text: sign, faded: pale });
-        g.forEach((p, i) => {
-          if (!quick(p.dur)) return;
-          const n = g[i + 1], b = g[i - 1];
-          if (n && quick(n.dur)) s.lines.push({ x1: stem(p) - 0.5, x2: stem(n) + 0.5, y1: end + 8 * d, y2: end + 8 * d, w: 4, faded: pale });
-          else if (!b || !quick(b.dur)) s.lines.push({ x1: stem(p), x2: stem(p) + (b ? -7 : 7), y1: end + 8 * d, y2: end + 8 * d, w: 4, faded: pale });
+        for (const level of [2, 3]) g.forEach((p, i) => {
+          if (beamsOf(p.dur) < level) return;
+          const n = g[i + 1], b = g[i - 1], at = end + (6 * level - 4) * d;
+          if (n && beamsOf(n.dur) >= level) s.lines.push({ x1: stem(p) - 0.5, x2: stem(n) + 0.5, y1: at, y2: at, w: 4, faded: pale });
+          else if (!b || beamsOf(b.dur) < level) s.lines.push({ x1: stem(p), x2: stem(p) + (b ? -7 : 7), y1: at, y2: at, w: 4, faded: pale });
         });
       }
     }

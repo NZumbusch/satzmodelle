@@ -102,9 +102,9 @@ describe('phrases', () => {
         const m = at(role, h.at);
         if (role !== 'alto' || m) expect(m, where(x, h.at)).toBe(h.voices[v].m);
       });
-      // thirds of a semiquaver, for the triplets
-      for (let t = from + 1 / 24; t < x.p.beats; t += 1 / 24) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {
-        const [a0, a1, b0, b1] = [at(a, t - 1 / 24)!, at(a, t)!, at(b, t - 1 / 24)!, at(b, t)!];
+      // sixths of a semiquaver, for triplets and demisemiquavers
+      for (let t = from + 1 / 48; t < x.p.beats; t += 1 / 48) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {
+        const [a0, a1, b0, b1] = [at(a, t - 1 / 48)!, at(a, t)!, at(b, t - 1 / 48)!, at(b, t)!];
         // an octave leap is no motion
         if (mod(a0 - a1, 12) && mod(b0 - b1, 12) && perfect(a1, b1)) expect(perfect(a0, b0), `${where(x, t)} ${a} ${b}`).not.toBe(perfect(a1, b1));
       }

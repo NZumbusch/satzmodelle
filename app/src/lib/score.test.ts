@@ -56,6 +56,11 @@ describe('score', () => {
     expect(x).toHaveLength(3);
     expect(Math.abs(x[2] - 2 * x[1] + x[0])).toBeLessThan(3);
   });
+  it('gives demisemiquavers a third beam', () => {
+    const top = [0.375, 0.0625, 0.0625].map((dur, i) => ({ role: 'top' as const, midi: 72, l: 42, start: [0, 0.375, 0.4375][i], dur }));
+    const [s] = layout([{ role: 'bass', midi: 48, l: 28, start: 0, dur: 0.5 }, ...top], [0], spelled({ pc: 0, minor: false }), 400);
+    expect(s.lines.filter((x) => x.w === 4)).toHaveLength(3);
+  });
   it('marks prepared sevenths and the bass of a 4/2 chord', () => {
     const at = (m: (typeof MODELS)[number], t: number) => {
       const now = modelQuestion(m, C).lines.filter((n) => n.start <= t && n.start + n.dur > t);

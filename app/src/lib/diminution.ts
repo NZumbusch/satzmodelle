@@ -15,7 +15,7 @@ const GRID = 8;
 type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
 
 /**
- * A figure for one minim, written as letters. A digit gives the length in semiquavers of all that follows (at first 1).
+ * A figure for one minim, written as letters. A digit gives the length in semiquavers of all that follows (at first 1), / makes it half of one.
  *   t        the note of the voice itself; ~ the same, tied to the note before; o its octave, O the step under that; . a rest
  *   k l m n  the next notes of the chord below, in turn; K the neighbour under k
  *   a b c    the next notes of the chord above
@@ -39,6 +39,7 @@ const TOP: Record<Form, Motif[]> = {
     '3 2t1de2dt', '3 2t1de2fg', '2 2t1uv2wy', '3 2t1uv2ut tklktklk', '2 2t1ed2tt', '2 2t1edtuvw', '2 2ttt1RS', '2 2tt1def', '2 2t1tu2vt|2t1tu2vuvt', '2 4t1uvwy', '2 6t1RS|4t6t1RS',
     // semiquavers
     '3 tdefghio', '2 toihgfed 2tklm',
+    '1 1t/defghi4o', '2 3t/de3t/de', '1 1t/defghi2tt',
     '4 tdtuvuvw', '4 tdefedtu', '3 tutdefgh', '3 tdtuPQRS', '2 tuvutdtu', '2 2tu1vutd', '2 tutuvuvu', '2 tuvwyvut', '2 4t1PQRS', '1 tdutvuwv', '2 1tdef4e 2tttt', '1 1tu6a', '1 1t2ttt1t', '1 2t1tt2tt 2tklk',
   ),
   solo: motifs(
@@ -49,6 +50,8 @@ const TOP: Record<Form, Motif[]> = {
     '3 tvutdutd', '3 tvuvtvuv', '3 tvuvtudt', '2 tuvutvut', '2 tuvtedte', '2 tdtuvuvw', '2 tdutvuwv', '2 tutdedef', '2 tdefedtu', '2 tdtatdta', '2 tdefghio', '2 toihgfed tkmktkmk', '2 tdefgQRS', '2 tuvw2yS', '1 tdeftdef', '1 tedtetde',
     // quicker and slower notes in turn
     '3 2t1de2fg', '2 2t1fg2h1io', '2 1tdef2ed', '2 2tuvw', '2 2tdef', '2 2tttt tklktklk', '2 2t1edtuvw', '2 tuvu2tk', '1 tdtu2tk', '3 4t1PQRS', '2 ~ 4t1PQRS', '2 ~ tdefedtu', '2 1tu6a 4t1PQRS', '2 2t4a2t',
+    // demisemiquavers
+    '3 3t/de3t/de', '2 3t/uv3w/vu', '1 1t/tttttt1t/tttttt', '2 1t/defghi4o', '1 2t/defg2h1RS', '1 1t/dudu1t2tk',
     // triplets
     '2 *2tdefgh', '1 *2tabcba', '2 *2tkltkl', '1 *2tkttat', '1 *2tvutde', '1 *tklmlktklmlk', '1 *tktatatktata',
     '1 3t1dtuvu', '1 2takt tbabtbab', '2 2t4t2k|2t4t4k2t', '1 1t2tka1t', '1 1tuvw4v tdefedtu', '1 2tatb|2tabcba',
@@ -110,7 +113,7 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
   if (triplet && n === 12) return null;
   const list: { id: string; n: number }[] = [];
   let size = 1;
-  for (const id of n === 12 && three ? three : whole) if (id >= '1' && id <= '9') size = Number(id); else if (id !== '*') list.push({ id, n: size });
+  for (const id of n === 12 && three ? three : whole) if (id >= '1' && id <= '9') size = Number(id); else if (id === '/') size = 0.5; else if (id !== '*') list.push({ id, n: size });
   if (!three && n !== 8) {
     // the first crotchet alone, or twice before the second one
     let half = 0, sum = 0;
@@ -162,14 +165,14 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
   return null;
 }
 
-/** What sounds at every third of a semiquaver, so that triplets fit; a crotchet has 12. */
-const spread = (f: Figure) => f.flatMap(({ p, n }) => Array<Pitch | null>(Math.round(n * 3)).fill(p));
+/** What sounds at every sixth of a semiquaver, so that triplets and demisemiquavers fit; a crotchet has 24. */
+const spread = (f: Figure) => f.flatMap(({ p, n }) => Array<Pitch | null>(Math.round(n * 6)).fill(p));
 const perfect = (a: Pitch, b: Pitch) => { const s = mod(b.m - a.m, 12); return s === 0 || s === 7 ? s + 1 : 0; };
 
 /** Parallel fifths or octaves between neighbouring notes or from crotchet to crotchet, up to the first notes of the next harmony; an octave leap is no motion. */
 export function parallels(voices: Figure[], next: Pitch[]): boolean {
   const grid = voices.map((f, v) => [...spread(f), next[v]]);
-  for (let i = 0; i < grid.length; i++) for (let j = i + 1; j < grid.length; j++) for (let t = 1; t < grid[i].length; t++) for (const back of t % 12 ? [1] : [1, 12]) {
+  for (let i = 0; i < grid.length; i++) for (let j = i + 1; j < grid.length; j++) for (let t = 1; t < grid[i].length; t++) for (const back of t % 24 ? [1] : [1, 24]) {
     const [a0, a1, b0, b1] = [grid[i][t - back], grid[i][t], grid[j][t - back], grid[j][t]];
     if (!a0 || !a1 || !b0 || !b1 || mod(a0.m - a1.m, 12) === 0 || mod(b0.m - b1.m, 12) === 0) continue;
     const now = perfect(a1, b1);
@@ -186,7 +189,7 @@ function harsh(voices: Figure[], h: Harmony): boolean {
     if (!a || !b) continue;
     if (i === 0 && b.m <= a.m) return true;
     const count = Number(foreign(a)) + Number(foreign(b)), gap = mod(b.m - a.m, 12);
-    if (count && [1, 2, 10, 11].includes(gap) && (count === 2 || t % 12 === 0)) return true;
+    if (count && [1, 2, 10, 11].includes(gap) && (count === 2 || t % 24 === 0)) return true;
   }
   return false;
 }
