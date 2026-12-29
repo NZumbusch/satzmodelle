@@ -2,7 +2,9 @@
 // Usage: (cd app && npx vite build)
 //        python3 -I tools/make_demo_library.py /tmp/demo --zip /tmp/demo.zip
 //        node tools/flow_test.cjs app/dist /tmp/demo.zip [part of a test name]   (needs Playwright)
-const { chromium } = require('playwright');
+//        BROWSER=webkit runs it in Safari's engine as an iPhone, without the tests that need a microphone
+const playwright = require('playwright');
+const WEBKIT = process.env.BROWSER === 'webkit';
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 
 const [dir, zip, only] = [path.resolve(process.argv[2]), path.resolve(process.argv[3]), process.argv[4]];
@@ -17,6 +19,7 @@ const server = http.createServer((q, r) => {
 // count open microphones; "document.hidden" can be switched
 const INIT = () => {
   window.__mics = 0; window.__asked = 0;
+  if (!navigator.mediaDevices?.getUserMedia) return;
   const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = async (c) => {
     window.__asked++;
@@ -643,6 +646,26 @@ const tests = {
     await check();
   },
 
+  async 'browser version: runs offline, with its instruments'(p) {
+    // everything is kept: the app itself and all samples
+    const samples = fs.readdirSync(path.join(dir, 'samples'), { recursive: true }).filter((f) => f.endsWith('.mp3')).length;
+    const kept = () => p.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat());
+    for (let i = 0; (await kept()).filter((u) => u.endsWith('.mp3')).length < samples; i++) { assert.ok(i < 150, 'samples are kept'); await p.waitForTimeout(200); }
+    assert.ok((await kept()).some((u) => u.endsWith('index.html')));
+    await p.context().setOffline(true);
+    await p.reload();
+    await area(p, 'hearing');
+    const missing = [];
+    p.on('console', (m) => { if (/samples missing/.test(m.text())) missing.push(m.text()); });
+    await button(p, 'Barockensemble').click();
+    await button(p, 'Satzmodelle auf Zeit').click();
+    await button(p, '10 Aufgaben starten').click();
+    await p.waitForTimeout(5500);
+    while (!(await p.getByRole('status').count())) { await button(p, 'Parallelismus').click(); await p.waitForTimeout(150); }
+    await p.getByText(/Erkannt nach/).waitFor();
+    assert.deepEqual(missing, []);
+  },
+
   async 'backup, reset, restore'(p) {
     await start(p); await record(p); await submit(p); await button(p, 'Geschafft').click(); await next(p); await ready(p);
     await button(p, 'Einstellungen').click();
@@ -666,12 +689,12 @@ const tests = {
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://localhost:${server.address().port}/`;
-  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  const b = WEBKIT ? await playwright.webkit.launch() : await playwright.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   let failed = 0;
   const run = async ([name, f]) => {
-    const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'], acceptDownloads: true });
+    const ctx = await b.newContext(WEBKIT ? { ...playwright.devices['iPhone 15'], acceptDownloads: true } : { viewport: { width: 1280, height: 800 }, permissions: ['microphone'], acceptDownloads: true });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(8000);
+    p.setDefaultTimeout(WEBKIT ? 15000 : 8000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('dialog', (d) => { errors.push(`native dialog: ${d.message()}`); d.accept(); });
@@ -692,7 +715,7 @@ const tests = {
     }
     await ctx.close();
   };
-  const queue = Object.entries(tests).filter(([n]) => !only || n.includes(only));
+  const queue = Object.entries(tests).filter(([n]) => (!only || n.includes(only)) && (!WEBKIT || /^(degrees|browser|concert|listening)/.test(n)));
   await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();
   server.close();

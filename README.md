@@ -1,6 +1,6 @@
 # <img src="docs/images/icon.png" alt="" width="40" align="top"> Gehörbildung
 
-An Android app for ear training with three exercises: listening (degrees, progressions, models, passages),
+An app for ear training (Android, and in the browser for iPhone, iPad and computers) with three exercises: listening (degrees, progressions, models, passages),
 bass dictation from real recordings, and playing back **Satzmodelle** (voice-leading models such as Fauxbourdon,
 Quintfall or Parallelismus).
 
@@ -61,6 +61,9 @@ Dorico, MuseScore or Sibelius.
 Download the APK from the project page: **<https://nzumbusch.github.io/satzmodelle/>**. Android asks
 once to allow installing from this source. Later versions install from inside the app
 (*Einstellungen → Über → Nach Updates suchen*).
+
+iPhone, iPad and computers use the same app in the browser: **<https://nzumbusch.github.io/satzmodelle/app/>**. On Apple
+devices add it to the home screen (*Teilen → Zum Home-Bildschirm*); then it runs offline and keeps its data.
 
 Then import a library (*Bibliothek importieren*). To try the app without material, generate the
 synthetic demo library:

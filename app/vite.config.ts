@@ -1,5 +1,6 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
+import { serviceWorker } from './scripts/web-app.mjs';
 import { appVersion } from './scripts/app-version.mjs';
 
 const version = appVersion();
@@ -29,7 +30,7 @@ function allowUpdateOrigin() {
 
 export default defineConfig({
   base: './',
-  plugins: [svelte(), allowUpdateOrigin()],
+  plugins: [svelte(), allowUpdateOrigin(), serviceWorker()],
   define: {
     __APP_VERSION__: JSON.stringify(version.versionName),
     __APP_CODE__: JSON.stringify(version.versionCode),

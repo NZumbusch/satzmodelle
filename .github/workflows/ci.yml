@@ -30,3 +30,7 @@ jobs:
           mkdir -p /tmp/pw && npm install --prefix /tmp/pw --no-save --no-package-lock playwright@1
           /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
           NODE_PATH=/tmp/pw/node_modules node tools/flow_test.cjs app/dist /tmp/demo.zip
+      - name: The browser version in Safari's engine, as an iPhone
+        run: |
+          /tmp/pw/node_modules/.bin/playwright install --with-deps webkit
+          BROWSER=webkit NODE_PATH=/tmp/pw/node_modules node tools/flow_test.cjs app/dist /tmp/demo.zip

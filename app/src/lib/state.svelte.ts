@@ -43,6 +43,8 @@ export interface Settings {
   levels: Record<HearingKind, Difficulty>;
   /** listening: ask weak spots more often */
   focus: boolean;
+  /** browser on iPhone and iPad: how to put the app on the home screen */
+  installHint: boolean;
   speeds: Record<string, number>; // per model id, if rememberSpeed
   updates: { auto: boolean; dismissed: number };
   drive: { enabled: boolean; email: string; lastSync: string; resetAt: string; listeningResetAt: string; full: boolean; recordings: boolean; wifiOnly: boolean };
@@ -68,6 +70,7 @@ const DEFAULTS: Settings = {
   mix: DEFAULT_MIX,
   levels: DEFAULT_LEVELS,
   focus: true,
+  installHint: true,
   speeds: {},
   updates: { auto: true, dismissed: 0 },
   drive: { enabled: false, email: '', lastSync: '', resetAt: '', listeningResetAt: '', full: false, recordings: false, wifiOnly: true },

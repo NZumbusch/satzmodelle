@@ -77,6 +77,7 @@ backup imported twice give the same attempts.
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
 | `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
 | `viola.ts` | the optional fourth voice of a passage, found after the other three |
+| `web.ts`, `scripts/web-app.mjs`, `scripts/sw-template.js` | browser version: sound on Apple devices, lasting storage; the service worker for offline use, written by the build |
 | `leadin.ts` | chords before a Satzmodell with their voice leading (pure, tested) |
 | `need.ts`, `weak.ts` | weak spots in listening (pure, tested): weights that let them come more often and mistakes that come back in a round; the list in *Fortschritt*, also major/minor, tutti/solo, root position/inversion (`by` in a round) |
 | `examples.ts` | questions of the last 40 listening rounds for the history: in the store `examples`, only on this device, not in the backup or on Drive |

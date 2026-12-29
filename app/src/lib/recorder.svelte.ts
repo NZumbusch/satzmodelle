@@ -2,6 +2,7 @@
 // belongs to the attempt it was created for, so a take can never end up with another exercise.
 import { pauseActive } from './playback';
 import { stopCadence } from './cadence';
+import { soundFor } from './web';
 
 export interface Take {
   id: string;
@@ -61,6 +62,7 @@ export class TakeRecorder {
     }
     this.state = 'requesting';
     mic.busy = true;
+    soundFor('play-and-record');
     pauseActive();
     stopCadence();
     let stream: MediaStream;
@@ -151,5 +153,6 @@ export class TakeRecorder {
     this.#stream = null;
     this.#rec = null;
     mic.busy = false;
+    soundFor('playback');
   }
 }

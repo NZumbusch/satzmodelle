@@ -4,6 +4,7 @@ Every push to `main` builds the app and a signed APK and publishes them on GitHu
 
 ```
 https://<owner>.github.io/<repo>/                  download page
+https://<owner>.github.io/<repo>/app/              the app in the browser (iPhone, iPad, computer)
 https://<owner>.github.io/<repo>/android/app.apk
 https://<owner>.github.io/<repo>/android/version.json
 ```

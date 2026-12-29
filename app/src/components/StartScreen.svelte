@@ -1,5 +1,6 @@
 <script lang="ts">
   // The three exercises, and what can be continued.
+  import InstallHint from './InstallHint.svelte';
   import UpdateCard from './UpdateCard.svelte';
   import { activity } from '../lib/activity';
   import { DEFAULT_FILTER } from '../lib/library';
@@ -26,6 +27,7 @@
 {#if showBanner()}<UpdateCard banner />{/if}
 
 {#if lib.loaded}
+  <InstallHint />
   {#if !lib.models.length && !lib.concerts.length && !lib.rounds.length}
     <section class="welcome">
       <h2>{t('empty.title')}</h2>

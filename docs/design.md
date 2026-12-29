@@ -173,5 +173,8 @@ follow from that and from feedback while using it on a tablet.
 ## Platform
 
 - **Svelte + Capacitor**: one small web code base, native where it matters (background audio, file
-  saving, Google sign-in, installing updates). iOS stays possible.
+  saving, Google sign-in, installing updates).
+- **A browser version for iPhone, iPad and computers**, published beside the APK from the same build. It runs offline and
+  belongs on the home screen, because Safari may delete the data of a page that is not opened for a while. Google Drive
+  sync, playing in the background and installing updates stay with the Android app.
 - **Tablet first** (landscape and portrait, 8–13"), phone layout works. German UI, English optional.

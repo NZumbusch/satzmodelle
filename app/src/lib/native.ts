@@ -50,7 +50,9 @@ export async function saveFile(blob: Blob, name: string, onProgress?: (done: num
     const a = document.createElement('a');
     a.href = url;
     a.download = name;
+    document.body.append(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return true;
   }
@@ -78,7 +80,7 @@ export function isNative() {
 }
 
 export async function initNative() {
-  if (!native) return;
+  if (!native) return (await import('./web')).initWeb();
   App.addListener('backButton', () => {
     if (!answer(false) && !back()) App.minimizeApp();
   });

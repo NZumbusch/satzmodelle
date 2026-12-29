@@ -13,6 +13,9 @@ export function audioContext(): AudioContext {
   return sharedCtx;
 }
 
+/** Whether there is a context yet; making one before the first touch would only bring a warning. */
+export const audioStarted = () => !!sharedCtx;
+
 const decodeCache = new Map<Blob, Promise<AudioBuffer>>();
 
 export function decode(blob: Blob): Promise<AudioBuffer> {
