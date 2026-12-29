@@ -8,7 +8,7 @@ import type { WhereQuestion } from './where';
 export type Grade = 'all' | 'some' | 'none';
 export type Example = { /** seconds of a half note */ beat: number; right: boolean } & (
   | { kind: 'phrase'; phrase: Phrase; decorated: boolean; bass: Grade; models: Grade }
-  | { kind: 'where'; phrase: Phrase; decorated: boolean; stop: number; degree: number; away: boolean; key: WhereQuestion['key']; /** `target` is missing in rounds before the key was asked */ given: { degree: number | null; away: boolean | null; target?: number | null } }
+  | { kind: 'where'; phrase: Phrase; decorated: boolean; stop: number; degree: number; away: boolean; key: WhereQuestion['key']; /** a second right answer */ also?: { degree: number; key: WhereQuestion['key'] }; /** `target` is missing in rounds before the key was asked */ given: { degree: number | null; away: boolean | null; target?: number | null } }
   | { kind: 'model'; question: ModelQuestion; model: ModelId | null; bass: (number | null)[] }
 );
 export interface StoredExample { key: string; example: Example }

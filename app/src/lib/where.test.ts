@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PHRASES, NEIGHBOURS, goalId, makePhrase, phraseRound, relatedKey } from './phrases';
 import { SEQUENCES } from './sequences';
-import { bassDegree, stops, targetOf, untilStop, whereRound } from './where';
+import { alsoRight, bassDegree, readingOf, stops, targetOf, untilStop, whereRound } from './where';
 
 const all = { ...DEFAULT_PHRASES, form: 'both' as const, models: [...SEQUENCES], decoration: 'both' as const };
 describe('where am I', () => {
@@ -53,6 +53,33 @@ describe('where am I', () => {
       for (const [step, share] of Object.entries(often[mode])) expect(Math.abs((to.filter((x) => x === Number(step)).length / round.length) * 100 - share), `${mode} ${step}`).toBeLessThan(12);
     }
   }, 30000);
+  it('accepts the key whose dominant has just sounded as a second reading', () => {
+    // G major: G7 leads to C, which is IV in G and I in C
+    const G = { l: 4, pc: 7, minor: false }, names = 'cdefgab', pcs = [0, 2, 4, 5, 7, 9, 11];
+    const chord = (root: number, ...notes: string[]) => ({ root, key: G, at: 0, dur: 1, voices: notes.map((n) => ({ l: names.indexOf(n[0]), m: 48 + pcs[names.indexOf(n[0])] + (n[1] === '#' ? 1 : 0) })) });
+    const p = (...harmonies: object[]) => ({ form: 'solo', key: G, harmonies }) as unknown as Parameters<typeof alsoRight>[0];
+    const tonic = chord(3, 'c', 'g', 'e');
+    const c = alsoRight(p(chord(0, 'g', 'b', 'f'), tonic), 1)!;
+    expect(c).toMatchObject({ degree: 1, away: true, target: 3, key: { pc: 0, minor: false } });
+    expect(alsoRight(p(chord(0, 'g', 'b', 'f'), chord(3, 'e', 'g', 'c')), 1)?.degree).toBe(3);
+    expect(alsoRight(p(chord(0, 'g', 'b', 'd'), tonic), 1)).toBeUndefined();
+    expect(alsoRight(p(chord(1, 'a', 'c#', 'e'), chord(4, 'd', 'f#', 'a')), 1)).toMatchObject({ degree: 1, target: 4 });
+    expect(alsoRight(p(chord(1, 'a', 'c#', 'g'), chord(4, 'd', 'f#', 'c')), 1)).toBeUndefined();
+    const q = { ...p(), phrase: p(), stop: 1, degree: 4, away: false, key: G, target: 0, also: c };
+    expect([readingOf(q, 0).degree, readingOf(q, 3).degree, readingOf(q, 4).degree, readingOf(q, null).degree]).toEqual([4, 1, 4, 4]);
+  });
+  it('a second reading is always another key, and most questions have only one', () => {
+    let two = 0;
+    const round = Array.from({ length: 30 }, () => whereRound(all, 'both')).flat();
+    for (const q of round) if (q.also) {
+      two++;
+      expect(q.also.target).not.toBe(q.target);
+      expect(q.phrase.form).toBe('solo');
+      expect(NEIGHBOURS[q.phrase.key.minor ? 'minor' : 'major'].flat()).toContain(q.also.target);
+    }
+    expect(two).toBeGreaterThan(3);
+    expect(two).toBeLessThan(round.length / 3);
+  }, 20000);
   it('a tutti never leaves its key', () => {
     for (let i = 0; i < 100; i++) expect(stops(makePhrase(all, 'tutti', i % 2 === 0)!).every((x) => !x.away)).toBe(true);
   });

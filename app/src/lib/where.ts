@@ -4,7 +4,9 @@ import { NEIGHBOURS, phraseRound, relatedKey, type Harmony, type Phrase, type Ph
 import { mod, pitch, type SpelledKey } from './sequences';
 import { needOf, pickBy, type Need } from './need';
 
-export interface WhereQuestion { phrase: Phrase; /** harmony on which it stops */ stop: number; /** 1–7 in the key that is reached */ degree: number; away: boolean; key: SpelledKey; /** the key reached as a step of the home key, 0 = still at home */ target: number }
+/** One way to hear the chord on which a passage stops. */
+export interface Reading { /** 1–7 in the key that is reached */ degree: number; away: boolean; key: SpelledKey; /** the key reached as a step of the home key, 0 = still at home */ target: number }
+export interface WhereQuestion extends Reading { phrase: Phrase; /** harmony on which it stops */ stop: number; /** a second reading that is just as right */ also?: Reading }
 export const ROUND = 10;
 /** The last chord is held this long, in half notes. */
 const HOLD = 2;
@@ -33,7 +35,25 @@ export function stops(p: Phrase): { stop: number; degree: number; away: boolean 
 }
 
 /** Which neighbour of the home key a key is. */
-export const targetOf = (home: SpelledKey, k: SpelledKey) => NEIGHBOURS[home.minor ? 'minor' : 'major'].flat().find((step) => step && same(relatedKey(home, step), k))!;
+export const targetOf = (home: SpelledKey, k: SpelledKey) => NEIGHBOURS[home.minor ? 'minor' : 'major'].flat().find((step) => step && same(relatedKey(home, step), k)) ?? (same(home, k) ? 0 : undefined);
+
+/** After its own dominant a chord is just as well the tonic of a new key: nothing heard so far decides against it. */
+export function alsoRight(p: Phrase, stop: number): Reading | undefined {
+  const h = p.harmonies[stop], before = p.harmonies[stop - 1];
+  if (!before || h.root === 0 || !same(before.key, h.key) || ![4, 6].includes(mod(before.root - h.root, 7))) return;
+  const key = relatedKey(h.key, h.root), target = targetOf(p.key, key);
+  if (target === undefined) return;
+  const pcs = (x: Harmony, from: number) => new Set([...x.voices, ...(x.viola ? [x.viola] : [])].map((v) => mod(v.m - from, 12)));
+  const now = pcs(h, key.pc), then = pcs(before, key.pc), third = key.minor ? 3 : 4;
+  // a plain triad on the new tonic, led to by the new leading note, which is foreign to the old key or forms a tritone with the seventh
+  if (![0, third].every((x) => now.has(x)) || [...now].some((x) => ![0, third, 7].includes(x)) || !then.has(11)) return;
+  const foreign = ![0, 1, 2, 3, 4, 5, 6].some((step) => pitch(h.key, step).m % 12 === mod(key.pc + 11, 12));
+  const degree = bassDegree({ ...h, key });
+  return degree !== null && (foreign || then.has(5)) ? { degree, away: target !== 0, key, target } : undefined;
+}
+
+/** The reading an answer is measured by: the one whose key was named. */
+export const readingOf = (q: WhereQuestion, target: number | null): Reading => (q.also && q.also.target === target ? q.also : q);
 
 export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND, need?: Need): WhereQuestion[] {
   const pick = <T>(l: T[]) => l[Math.floor(r() * l.length)];
@@ -44,7 +64,7 @@ export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', 
     // every degree has the same chance, however often it occurs; with `need` the weak ones a better one
     const degree = pickBy([...new Set(list.map((x) => x.degree))], (d) => needOf(need, d), r), at = pick(list.filter((x) => x.degree === degree));
     const key = phrase.harmonies[at.stop].key;
-    return { ...at, phrase, key, target: at.away ? targetOf(phrase.key, key) : 0 };
+    return { ...at, phrase, key, target: at.away ? targetOf(phrase.key, key)! : 0, also: phrase.form === 'tutti' ? undefined : alsoRight(phrase, at.stop) };
   });
 }
 

@@ -24,7 +24,7 @@
   const keyOf = (x: Example) => (x.kind === 'model' ? spelled(x.question.key) : x.phrase.key);
   function title(x: Example): string {
     if (x.kind === 'model') return t(`mod.${x.question.model}`);
-    if (x.kind === 'where') return t('where.solution', { d: x.degree, key: spelledKeyName(x.key) });
+    if (x.kind === 'where') return [x, ...(x.also ? [x.also] : [])].map((r) => t('where.solution', { d: r.degree, key: spelledKeyName(r.key) })).join(` ${t('where.or')} `);
     return t(`phr.form.${x.phrase.form}`);
   }
   /** the wrong key; earlier rounds only asked whether it is a new one */

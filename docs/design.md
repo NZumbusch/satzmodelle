@@ -131,6 +131,7 @@ follow from that and from feedback while using it on a tablet.
 - **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos the key. The six keys
   offered are the neighbours in the circle of fifths, minor under its relative major. Noticing a modulation and naming its
   key are counted apart. It never stops on an applied dominant or while the key is still open, that is before the first dominant of the new key.
+  Where a chord follows its own dominant (G7 to C in G major), both readings count as right, IV of the old key and I of the new one.
 - **Ordinary chords may come before a Satzmodell**, as an option and at the hard level: two to five that end on the dominant,
   some of them the beginning of another model that breaks off; about every fifth model still starts at once. Only the model
   is asked. The time runs from its first chord, and a tap before that counts as a mistake.

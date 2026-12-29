@@ -16,7 +16,7 @@
   import { saveRound } from '../lib/rounds.svelte';
   import { pitch } from '../lib/sequences';
   import { lib, saveSettings, settings, t } from '../lib/state.svelte';
-  import { untilStop, whereRound, type WhereQuestion } from '../lib/where';
+  import { readingOf, untilStop, whereRound, type WhereQuestion } from '../lib/where';
 
   let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
   const s = $derived(setup.phrases);
@@ -31,7 +31,11 @@
 
   const q = $derived(round[at]);
   const a = $derived(answers[at]);
-  const isRight = (i: number) => answers[i].degree === round[i].degree && (!modulating || answers[i].target === round[i].target);
+  const reading = (i: number) => readingOf(round[i], answers[i].target);
+  const isRight = (i: number) => answers[i].degree === reading(i).degree && (!modulating || answers[i].target === reading(i).target);
+  /** what the answer is compared with, and the other right answer if there is one */
+  const sol = $derived(q && a ? reading(at) : q);
+  const other = $derived(q?.also ? (sol === q ? q.also : q) : undefined);
   const right = $derived(!!q && isRight(at));
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
   const DEGREES = [1, 2, 3, 4, 5, 6, 7];
@@ -52,8 +56,8 @@
   const hear = (cadence: boolean) => q && sound(cadence ? [...cadenceSounds(q.phrase.key), { notes: [], seconds: 0.6 }] : [], q.lines);
   /** the tonic, then a degree */
   function compare(d: number) {
-    const tonic = pitch(q.key, 0).m;
-    const own = d === q.degree ? q.phrase.harmonies[q.stop].voices[0].m : pitch(q.key, d - 1, q.key.minor && d === 7 ? 1 : 0).m;
+    const tonic = pitch(sol.key, 0).m;
+    const own = d === sol.degree ? q.phrase.harmonies[q.stop].voices[0].m : pitch(sol.key, d - 1, sol.key.minor && d === 7 ? 1 : 0).m;
     sound([{ notes: [tonic], seconds: 1 }, { notes: [own], seconds: 1.6 }]);
   }
   function start() {
@@ -86,8 +90,8 @@
 
   const done = $derived(Math.min(round.length, at + (checked ? 1 : 0)));
   const count = $derived(round.slice(0, done).filter((_, i) => isRight(i)).length);
-  const items = $derived(tally(round.slice(0, done).flatMap((x, i) => {
-    const y = answers[i], keyRight = !modulating || y.target === x.target;
+  const items = $derived(tally(round.slice(0, done).flatMap((q, i) => {
+    const x = { phrase: q.phrase, ...reading(i) }, y = answers[i], keyRight = !modulating || y.target === x.target;
     const goal = (step: number | null) => (step === null ? null : step ? goalId(x.phrase.key.minor, step) : 'home');
     // counted in the wrong key, a wrong degree says nothing about the ear for degrees
     return [{ id: x.degree, ok: y.degree === x.degree, given: keyRight ? y.degree : null }, 
@@ -98,12 +102,12 @@
   function solve() {
     checked = true;
     const now = new Date().toISOString();
-    const by = tally(round.slice(0, done).flatMap((x, i) => {
-      const ok = isRight(i), h = x.phrase.harmonies[x.stop];
-      return [{ id: x.key.minor ? 'minor' : 'major', ok }, { id: x.phrase.form, ok }, { id: h.root + 1 === x.degree ? 'root' : 'inverted', ok: answers[i].degree === x.degree }];
+    const by = tally(round.slice(0, done).flatMap((q, i) => {
+      const ok = isRight(i), h = q.phrase.harmonies[q.stop], x = reading(i);
+      return [{ id: x.key.minor ? 'minor' : 'major', ok }, { id: q.phrase.form, ok }, { id: h.root + 1 === q.degree ? 'root' : 'inverted', ok: answers[i].degree === x.degree }];
     }));
     saveRound({ id, kind: 'where', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: count, items: $state.snapshot(items) as HearingRound['items'], by },
-      { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right, stop: q.stop, degree: q.degree, away: q.away, key: q.key, given: $state.snapshot(a) });
+      { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right, stop: q.stop, degree: sol.degree, away: sol.away, key: sol.key, ...(other ? { also: { degree: other.degree, key: other.key } } : {}), given: $state.snapshot(a) });
   }
   const next = $derived(round.length && count >= round.length * 0.9 ? harder(level) : undefined);
   function raise() {
@@ -130,7 +134,7 @@
     </div>
     <div class="keys" role="group" aria-label={t('deg.degrees')}>
       {#each DEGREES as d}
-        <button class="key" class:on={!checked && a.degree === d} class:good={checked && d === q.degree} class:bad={checked && d === a.degree && d !== q.degree}
+        <button class="key" class:on={!checked && a.degree === d} class:good={checked && d === sol.degree} class:bad={checked && d === a.degree && d !== sol.degree}
           aria-pressed={a.degree === d} aria-label={t('deg.degree', { d })} onclick={() => choose(d)}>{d}</button>
       {/each}
     </div>
@@ -139,7 +143,7 @@
         <h2>{t('where.askKey')}</h2>
         <div class="circle">
           {#each NEIGHBOURS[q.phrase.key.minor ? 'minor' : 'major'].flat() as x (x)}
-            <button class="key tonality" class:on={!checked && a.target === x} class:good={checked && q.target === x} class:bad={checked && a.target === x && q.target !== x}
+            <button class="key tonality" class:on={!checked && a.target === x} class:good={checked && sol.target === x} class:bad={checked && a.target === x && sol.target !== x}
               aria-pressed={a.target === x} onclick={() => chooseKey(x)}>{spelledKeyName(keyAt(x))}<small>{x ? t('where.step', { d: ROMAN[x + 1] }) : t('where.home')}</small></button>
           {/each}
         </div>
@@ -149,7 +153,8 @@
     {#if checked}
       <div class="feedback" role="status">
         <strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong>
-        <span>{t('where.solution', { d: q.degree, key: spelledKeyName(q.key) })}</span>
+        <span>{[sol, ...(other ? [other] : [])].map((r) => t('where.solution', { d: r.degree, key: spelledKeyName(r.key) })).join(` ${t('where.or')} `)}</span>
+        {#if other}<span>{t('where.both')}</span>{/if}
         <span class="muted small">{t(modulating ? 'where.compare.key' : 'where.compare')}</span>
       </div>
       <div>
