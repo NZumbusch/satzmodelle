@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MODELS, modelQuestion, spelled } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
-import { alteration, dissonances, figures, layout, pieces, rests, signature } from './score';
+import { alteration, dissonances, figures, layout, pieces, rests, signature, written } from './score';
+import { DEFAULT_MIX, arrange } from './mix';
 import { SEQUENCES } from './sequences';
 
 const starts = (q: ReturnType<typeof modelQuestion>) => [...new Set(q.lines.map((n) => n.start))].sort((a, b) => a - b);
@@ -84,5 +85,19 @@ describe('score', () => {
         for (const s of systems) { expect(s.width).toBeLessThanOrEqual(room + 1); expect(JSON.stringify(s)).not.toMatch(/null|NaN/); }
       }
     }
+  });
+  it('writes a trill as one note with a sign, however it is played', () => {
+    let trills = 0;
+    for (let i = 0; i < 80; i++) {
+      const p = makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, i % 2 ? 'solo' : 'tutti', i % 3 === 0)!, tops = (l: typeof p.lines) => l.filter((n) => n.role === 'top').sort((a, b) => a.start - b.start).map((n) => [n.midi, n.l, +n.start.toFixed(4), +n.dur.toFixed(4), n.trill]);
+      const played = arrange(p, DEFAULT_MIX, 'both', false), copy = JSON.stringify(played), own = p.lines.filter((n) => n.trill !== undefined).length;
+      expect(tops(written(played))).toEqual(tops(p.lines));
+      layout(played, p.harmonies.map((h) => h.at), p.key, 600);
+      expect(JSON.stringify(played)).toBe(copy);
+      const signs = layout(played, p.harmonies.map((h) => h.at), p.key, 600).flatMap((x) => x.texts).filter((x) => x.trill).length;
+      expect(signs).toBe(own);
+      trills += own;
+    }
+    expect(trills).toBeGreaterThan(5);
   });
 });

@@ -20,7 +20,7 @@
       {#each s.ties as x}<path d={x.d} class:faded={x.faded} />{/each}
       {#each s.signs as g}<path d={GLYPHS[g.glyph]} transform="translate({g.x} {g.y})" class:marked={g.marked} class:faded={g.faded} />{/each}
       {#each s.dots as d}<circle cx={d.x} cy={d.y} r="1.6" class:faded={d.faded} />{/each}
-      {#each s.texts as x}<text x={x.x} y={x.y} class:faded={x.faded}>{x.text}</text>{/each}
+      {#each s.texts as x}<text x={x.x} y={x.y} class:trill={x.trill} class:faded={x.faded}>{x.text}</text>{/each}
       {#each s.spots as p}
         <rect x={p.x} y="0" width={p.width} height={s.height} rx="6" role="button" tabindex="0" aria-label={t('score.chord', { n: p.i + 1 })}
           onclick={() => onplay(p.i)} onkeydown={(e) => { if (e.key === 'Enter') onplay(p.i); }} />
@@ -35,6 +35,7 @@
   line { stroke: currentColor; }
   path, circle, text { fill: currentColor; }
   text { font-size: 12px; text-anchor: middle; }
+  .trill { font: italic 700 17px Georgia, 'Noto Serif', 'Times New Roman', serif; }
   .marked { fill: var(--accent); }
   .faded { opacity: 0.4; }
   rect { fill: transparent; cursor: pointer; }

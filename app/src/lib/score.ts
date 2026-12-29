@@ -110,12 +110,24 @@ export function rests(notes: LineNote[], total: number): { role: LineNote['role'
   });
 }
 
+/** The quick notes of a trill as the one note that is written. */
+export function written(notes: LineNote[]): LineNote[] {
+  const out: LineNote[] = [];
+  for (const n of [...notes].sort((a, b) => a.start - b.start)) {
+    const before = out.findLast((x) => x.role === n.role);
+    if (!n.quick) out.push(n);
+    else if (before?.trill === n.quick.trill && before.midi === n.quick.midi && same(before.start + before.dur, n.start)) before.dur += n.dur;
+    else { const { quick, ...own } = n; out.push({ ...own, ...quick }); }
+  }
+  return out;
+}
+
 export interface Sign { glyph: Glyph; x: number; y: number; marked?: boolean; faded?: boolean }
 export interface Line { x1: number; y1: number; x2: number; y2: number; w: number; faded?: boolean }
 export interface System {
   width: number; height: number;
   signs: Sign[]; lines: Line[]; ties: { d: string; faded: boolean }[]; dots: { x: number; y: number; faded: boolean }[];
-  texts: { x: number; y: number; text: string; faded: boolean }[];
+  texts: { x: number; y: number; text: string; faded: boolean; /** a trill */ trill?: boolean }[];
   /** the place of each chord (index in `times`), to be tapped */
   spots: { i: number; x: number; width: number }[];
 }
@@ -126,7 +138,8 @@ const ACC: Record<number, Glyph> = { [-2]: 'doubleFlat', [-1]: 'flat', 0: 'natur
 const PLACE: Record<number, number[]> = { 1: [42, 43, 44, 45, 46, 40, 41], [-1]: [42, 43, 44, 38, 39, 40, 41] };
 
 /** `ends`: from here on the notes belong to the next part and are drawn pale. `begins`: so are those before. `inner`: a viola is written on the lower staff, not under the violins. */
-export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false, begins = 0): System[] {
+export function layout(played: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false, begins = 0): System[] {
+  const notes = written(played);
   const split = inner && notes.some((n) => n.role === 'tenor');
   /** on the lower staff; there the viola's stems go up and those of the bass down */
   const low = (role: string) => role === 'bass' || (split && role === 'tenor');
@@ -153,7 +166,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
 
   // heights: enough space for the highest and the lowest notes
   const upper = notes.filter((n) => !low(n.role)), lower = notes.filter((n) => low(n.role));
-  const top = STEM + 12 + Math.max(0, Math.max(...upper.map((n) => n.l)) - 43) * HALF;
+  const top = STEM + (notes.some((n) => n.trill !== undefined) ? 18 : 12) + Math.max(0, Math.max(...upper.map((n) => n.l)) - 43) * HALF;
   const middle = top + 32 + Math.max(44, (37 - Math.min(...upper.map((n) => n.l))) * HALF + STEM + 10 + Math.max(0, Math.max(...lower.map((n) => n.l)) - BASS + (split ? 5 : 0)) * HALF);
   const y = (n: { l: number; role: string }) => (low(n.role) ? middle + (BASS - n.l) * HALF : top + (TREBLE - n.l) * HALF);
   /** Notes that share a beam within a crotchet, with the side and the end of their stems. */
@@ -247,7 +260,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
         const free = Math.min(xAt(p.start)!, ...mine.filter((q) => same(q.start, p.start) && low(q.note.role) === low(p.note.role) && Math.abs(y(q.note) - py) < 16).map((q) => x.get(q)!));
         s.signs.push({ glyph: ACC[alter], x: free - 10 - (near ? 8 : 0), y: py, marked: marked.has(p), faded: pale });
       }
-      if (p.note.trill !== undefined && !p.tied) s.texts.push({ x: px + HEAD / 2, y: py - STEM - 6, text: 'tr', faded: pale });
+      if (p.note.trill !== undefined && !p.tied) s.texts.push({ x: px + HEAD / 2, y: py - STEM - 6, text: 'tr', faded: pale, trill: true });
       // ties, also over the end of a line
       const arc = (x1: number, x2: number) => {
         const d = p.note.role === 'top' || (split && p.note.role === 'tenor') ? -1 : 1, ay = py + d * 7;

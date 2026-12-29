@@ -124,7 +124,7 @@ const LOUDER = 1.2;
 /** A trill begins with the upper note and comes to rest before the end. */
 function trilled(n: LineNote): LineNote[] {
   if (n.trill === undefined) return [n];
-  const { trill, ...own } = n, size = 1 / 16, pairs = Math.floor((n.dur * 0.7) / size / 2);
+  const { trill, ...rest } = n, own: LineNote = { ...rest, quick: { midi: n.midi, trill } }, size = 1 / 16, pairs = Math.floor((n.dur * 0.7) / size / 2);
   const quick = Array.from({ length: pairs * 2 }, (_, i): LineNote => ({ ...own, midi: i % 2 ? n.midi : trill, start: n.start + i * size, dur: size }));
   return [...quick, { ...own, start: n.start + pairs * 2 * size, dur: n.dur - pairs * 2 * size }];
 }
