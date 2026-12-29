@@ -68,7 +68,10 @@ export function figures(notes: LineNote[], times: number[], k: SpelledKey): stri
   });
 }
 
-const LENGTHS = [3, 2, 1.5, 1, 0.75, 0.5, 0.375, 0.25, 0.125];
+const LENGTHS = [3, 2, 1.5, 1, 0.75, 0.5, 0.375, 0.25, 1 / 6, 0.125, 1 / 12];
+/** Drawn with two beams; the quavers of a triplet have one. */
+const quick = (dur: number) => dur < 0.15;
+const tuplet = (dur: number) => (same(dur, 1 / 6) ? '3' : same(dur, 1 / 12) ? '6' : '');
 export interface Piece { note: LineNote; start: number; dur: number; /** tied to the piece before it */ tied: boolean }
 /** Notes as they are written: upper voices are cut where the bass moves, so that a suspension shows its tie. */
 export function pieces(notes: LineNote[], times: number[]): Piece[] {
@@ -126,7 +129,7 @@ const PLACE: Record<number, number[]> = { 1: [42, 43, 44, 45, 46, 40, 41], [-1]:
 export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity): System[] {
   const all = pieces(notes, times), sig = signature(k), figure = figures(notes, times, k);
   const total = Math.max(...notes.map((n) => n.start + n.dur)), silent = rests(notes, total);
-  const starts = [...new Set([...all, ...silent].map((p) => Math.round(p.start * 1e4) / 1e4))].sort((a, b) => a - b);
+  const starts = [...new Set([...all, ...silent].map((p) => Math.round(p.start * 1e6) / 1e6))].sort((a, b) => a - b);
   const marked = new Set<Piece>();
   for (const t of times) {
     const { bass, upper } = sounding(notes, t);
@@ -169,11 +172,13 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
 
   // columns, broken into systems between crotchets
   const left = 30 + sig.length * 8 + 14;
+  // a quaver between the notes of a triplet takes no room of its own
+  const fast = (t: number) => all.some((p) => p.note.role === 'top' && Math.abs(p.start - t) < 1e-5);
   const widths = starts.map((s, i) => {
     const gap = (starts[i + 1] ?? total) - s;
     const next = all.filter((p) => same(p.start, starts[i + 1] ?? -1) && accidentals.has(p)).length;
     const moved = all.some((p) => same(p.start, starts[i + 1] ?? -1) && p.note.role === 'tenor' && all.some((q) => q.note.role === 'alto' && same(q.start, p.start) && q.note.l - p.note.l === 1));
-    return (moved ? HEAD : 0) + (gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
+    return (moved ? HEAD : 0) + (gap < 0.1 && !(fast(s) && fast(s + gap)) ? 8 : gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
   });
   const groups: number[][] = [];
   starts.forEach((s, i) => { if (!i || same(s * 2, Math.round(s * 2))) groups.push([i]); else groups.at(-1)!.push(i); });
@@ -263,16 +268,18 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
         const stem = (p: Piece) => x.get(p)! + (upward ? HEAD - 0.5 : 0.5);
         for (const p of g) s.lines.push({ x1: stem(p), x2: stem(p), y1: y(p.note) + (upward ? -1.5 : 1.5), y2: end, w: 1, faded: pale });
         if (g.length === 1) {
-          if (g[0].dur < 0.5) s.signs.push({ glyph: g[0].dur < 0.25 ? (upward ? 'flag2Up' : 'flag2Down') : upward ? 'flagUp' : 'flagDown', x: stem(g[0]) - 0.5, y: end, faded: pale });
+          if (g[0].dur < 0.5) s.signs.push({ glyph: quick(g[0].dur) ? (upward ? 'flag2Up' : 'flag2Down') : upward ? 'flagUp' : 'flagDown', x: stem(g[0]) - 0.5, y: end, faded: pale });
           continue;
         }
         const d = upward ? 1 : -1;
         s.lines.push({ x1: stem(g[0]) - 0.5, x2: stem(g.at(-1)!) + 0.5, y1: end + 2 * d, y2: end + 2 * d, w: 4, faded: pale });
+        const sign = tuplet(g.at(-1)!.dur);
+        if (sign) s.texts.push({ x: (stem(g[0]) + stem(g.at(-1)!)) / 2, y: end + (upward ? -5 : 13), text: sign, faded: pale });
         g.forEach((p, i) => {
-          if (p.dur >= 0.25) return;
+          if (!quick(p.dur)) return;
           const n = g[i + 1], b = g[i - 1];
-          if (n && n.dur < 0.25) s.lines.push({ x1: stem(p) - 0.5, x2: stem(n) + 0.5, y1: end + 8 * d, y2: end + 8 * d, w: 4, faded: pale });
-          else if (!b || b.dur >= 0.25) s.lines.push({ x1: stem(p), x2: stem(p) + (b ? -7 : 7), y1: end + 8 * d, y2: end + 8 * d, w: 4, faded: pale });
+          if (n && quick(n.dur)) s.lines.push({ x1: stem(p) - 0.5, x2: stem(n) + 0.5, y1: end + 8 * d, y2: end + 8 * d, w: 4, faded: pale });
+          else if (!b || !quick(b.dur)) s.lines.push({ x1: stem(p), x2: stem(p) + (b ? -7 : 7), y1: end + 8 * d, y2: end + 8 * d, w: 4, faded: pale });
         });
       }
     }

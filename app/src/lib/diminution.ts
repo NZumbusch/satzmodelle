@@ -21,6 +21,7 @@ type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
  *   a b c    the next notes of the chord above
  *   d e f g h i  one to six steps down the scale; u v w y one to four steps up
  *   P Q R S  the last four steps that lead into the next note; x that note itself, early
+ * A * makes triplets of it: twelve parts to the minim instead of eight.
  * In 3/4 the first half is played twice; where no note begins in the middle, the form for three crotchets follows a |.
  */
 type Shape = string;
@@ -46,6 +47,8 @@ const TOP: Record<Form, Motif[]> = {
     '3 tvutdutd', '3 tvuvtvuv', '3 tvuvtudt', '2 tuvutvut', '2 tuvtedte', '2 tdtuvuvw', '2 tdutvuwv', '2 tutdedef', '2 tdefedtu', '2 tdtatdta', '2 tdefghio', '2 toihgfed tkmktkmk', '2 tdefgQRS', '2 tuvw2yS', '1 tdeftdef', '1 tedtetde',
     // quicker and slower notes in turn
     '3 2t1de2fg', '2 2t1fg2h1io', '2 1tdef2ed', '2 2tuvw', '2 2tdef', '2 2tttt tklktklk', '2 2t1edtuvw', '2 tuvu2tk', '1 tdtu2tk', '3 4t1PQRS', '2 ~ 4t1PQRS', '2 ~ tdefedtu', '2 1tu6a 4t1PQRS', '2 2t4a2t',
+    // triplets
+    '2 *2tdefgh', '1 *2tabcba', '2 *2tkltkl', '1 *2tkttat', '1 *2tvutde', '1 *tklmlktklmlk', '1 *tktatatktata',
     '1 3t1dtuvu', '1 2takt tbabtbab', '2 2t4t2k|2t4t4k2t', '1 1t2tka1t', '1 1tuvw4v tdefedtu', '1 2tatb|2tabcba',
   ),
 };
@@ -101,15 +104,16 @@ interface Cell { h: Harmony; /** voices that follow */ next: Harmony; at: number
 function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null {
   const { h, next, n } = c, t = h.voices[v], x = next.voices[v];
   if (shape === HOLD || ![4, 8, 12].includes(n)) return [{ p: t, n, tie: shape === HOLD || n > 2 }];
-  const [whole, three] = shape.split('|');
+  const [whole, three] = shape.split('|'), triplet = shape[0] === '*', beat = triplet ? 6 : 4;
+  if (triplet && n === 12) return null;
   const list: { id: string; n: number }[] = [];
   let size = 1;
-  for (const id of n === 12 && three ? three : whole) if (id >= '1' && id <= '9') size = Number(id); else list.push({ id, n: size });
+  for (const id of n === 12 && three ? three : whole) if (id >= '1' && id <= '9') size = Number(id); else if (id !== '*') list.push({ id, n: size });
   if (!three && n !== 8) {
     // the first crotchet alone, or twice before the second one
     let half = 0, sum = 0;
-    while (sum < 4) sum += list[half++].n;
-    if (sum > 4) return null;
+    while (sum < beat) sum += list[half++].n;
+    if (sum > beat) return null;
     if (n === 4) list.length = half; else list.unshift(...list.slice(0, half).map((y) => (y.id === '~' ? { ...y, id: 't' } : y)));
     if (n === 12 && list[half].id === '~') [list[0], list[half]] = [list[half], list[0]];
   } else if (n === 4) return null;
@@ -149,21 +153,21 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
     const far = (p: Pitch, q?: Pitch | null) => !!q && Math.abs(p.l - q.l) > 1;
     const loose = out.some(({ p }, i) => p && !own.some((z) => mod(z.l - p.l, 7) === 0) && far(p, out[i - 1]?.p) && far(p, i + 1 < out.length ? out[i + 1].p : x));
     // on a crotchet only notes of the chord, but the bass may pass; no note twice where a step leads on
-    const good = out.every((y, i) => !y.p || !against(y.p) && (y.at % 4 || inChord(y.p) || (v === 0 && 'PQRS'.includes(y.id))) && !(y.id === 'S' && i && out[i - 1].p?.m === y.p.m && y.n < 2));
-    if (good && !loose) return out.map(({ p, n: length, id }) => ({ p, n: length, ...(id === '~' ? { tie: true } : {}) }));
+    const good = out.every((y, i) => !y.p || !against(y.p) && (y.at % beat || inChord(y.p) || (v === 0 && 'PQRS'.includes(y.id))) && !(y.id === 'S' && i && out[i - 1].p?.m === y.p.m && y.n < 2));
+    if (good && !loose) return out.map(({ p, n: length, id }) => ({ p, n: (length * 4) / beat, ...(id === '~' ? { tie: true } : {}) }));
     if (!list.some((y) => 'PQRS'.includes(y.id))) return null;
   }
   return null;
 }
 
-/** What sounds at every semiquaver. */
-const spread = (f: Figure) => f.flatMap(({ p, n }) => Array<Pitch | null>(n).fill(p));
+/** What sounds at every third of a semiquaver, so that triplets fit; a crotchet has 12. */
+const spread = (f: Figure) => f.flatMap(({ p, n }) => Array<Pitch | null>(Math.round(n * 3)).fill(p));
 const perfect = (a: Pitch, b: Pitch) => { const s = mod(b.m - a.m, 12); return s === 0 || s === 7 ? s + 1 : 0; };
 
 /** Parallel fifths or octaves between neighbouring notes or from crotchet to crotchet, up to the first notes of the next harmony; an octave leap is no motion. */
 export function parallels(voices: Figure[], next: Pitch[]): boolean {
   const grid = voices.map((f, v) => [...spread(f), next[v]]);
-  for (let i = 0; i < grid.length; i++) for (let j = i + 1; j < grid.length; j++) for (let t = 1; t < grid[i].length; t++) for (const back of t % 4 ? [1] : [1, 4]) {
+  for (let i = 0; i < grid.length; i++) for (let j = i + 1; j < grid.length; j++) for (let t = 1; t < grid[i].length; t++) for (const back of t % 12 ? [1] : [1, 12]) {
     const [a0, a1, b0, b1] = [grid[i][t - back], grid[i][t], grid[j][t - back], grid[j][t]];
     if (!a0 || !a1 || !b0 || !b1 || mod(a0.m - a1.m, 12) === 0 || mod(b0.m - b1.m, 12) === 0) continue;
     const now = perfect(a1, b1);
@@ -180,7 +184,7 @@ function harsh(voices: Figure[], h: Harmony): boolean {
     if (!a || !b) continue;
     if (i === 0 && b.m <= a.m) return true;
     const count = Number(foreign(a)) + Number(foreign(b)), gap = mod(b.m - a.m, 12);
-    if (count && [1, 2, 10, 11].includes(gap) && (count === 2 || t % 4 === 0)) return true;
+    if (count && [1, 2, 10, 11].includes(gap) && (count === 2 || t % 12 === 0)) return true;
   }
   return false;
 }
@@ -241,8 +245,8 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
      * the answer comes within the bar, so that the steps stay alike.
      */
     const varied = (table: Motif[]): Motif => {
-      const m = pick(table), [a, b] = m.figures, [c, d] = [pick(table).figures[0], pick(table).figures[0]];
-      if (a === SUSPEND || r() < 0.3) return m;
+      const m = pick(table), [a, b] = m.figures, plain = table.filter((x) => x.figures[0][0] !== '*'), [c, d] = [pick(plain).figures[0], pick(plain).figures[0]];
+      if (a === SUSPEND || a[0] === '*' || r() < 0.3) return m;
       if ((SEQUENCES as readonly string[]).includes(part.id)) return b ? m : { ...m, figures: [a, c] };
       const x = b ?? c;
       return { ...m, figures: [[a, x, a, d], [a, x, d, x], [a, a, x, d], [a, x, d, c]][Math.floor(r() * 4)] };

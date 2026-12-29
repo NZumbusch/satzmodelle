@@ -48,6 +48,14 @@ describe('score', () => {
     const heads = s.signs.filter((g) => g.glyph === 'half').map((g) => g.x), sharp = s.signs.find((g) => g.glyph === 'sharp')!;
     expect(sharp.x + 8).toBeLessThanOrEqual(Math.min(...heads));
   });
+  it('writes triplets as three evenly spaced notes under one beam', () => {
+    const at = (role: 'bass' | 'top', midi: number, letter: number, start: number, dur: number) => ({ role, midi, l: letter, start, dur });
+    const [s] = layout([at('bass', 48, 28, 0, 0.25), at('bass', 48, 28, 0.25, 0.25), ...[0, 1, 2].map((i) => at('top', 72, 42, i / 6, 1 / 6))], [0], spelled({ pc: 0, minor: false }), 400);
+    expect(s.texts.map((t) => t.text)).toEqual(['3']);
+    const x = s.signs.filter((g) => g.glyph === 'black' && g.y < s.height / 2).map((g) => g.x);
+    expect(x).toHaveLength(3);
+    expect(Math.abs(x[2] - 2 * x[1] + x[0])).toBeLessThan(3);
+  });
   it('marks prepared sevenths and the bass of a 4/2 chord', () => {
     const at = (m: (typeof MODELS)[number], t: number) => {
       const now = modelQuestion(m, C).lines.filter((n) => n.start <= t && n.start + n.dur > t);
