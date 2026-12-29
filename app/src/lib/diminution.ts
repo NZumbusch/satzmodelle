@@ -16,7 +16,7 @@ type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
 
 /**
  * A figure for one minim, written as letters. A digit gives the length in semiquavers of all that follows (at first 1).
- *   t        the note of the voice itself; ~ the same, tied to the note before; o its octave; . a rest
+ *   t        the note of the voice itself; ~ the same, tied to the note before; o its octave, O the step under that; . a rest
  *   k l m n  the next notes of the chord below, in turn; K the neighbour under k
  *   a b c    the next notes of the chord above
  *   d e f g h i  one to six steps down the scale; u v w y one to four steps up
@@ -31,37 +31,38 @@ type Motif = [Shape, Shape, number];
 const motifs = (...list: string[]) => list.map((x): Motif => { const [n, a, b] = x.split(' '); return [a, b ?? a, Number(n)]; });
 const TOP: Record<Form, Motif[]> = {
   tutti: motifs(
-    '4 2tttt tklktklk', '2 tklktklk 2tttt', '2 tklktklk', '2 2tt1tklk', '3 2tttS', '2 2tklm', '2 2tdef', '2 2tuvw', '3 2t1uv2ut tklktklk',
-    '3 2t1tt2tt 2tklk', '3 2t1tt2t1tt', '3 2t4t2k|2t4t4k2t', '2 2tk.x', '1 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 tutdtutd', '2 6t1RS|4t6t1RS', '2 tdtuvuvw',
-    '2 4t2tS', '2 2ttt1RS', '2 2t1uv2ut',
-    // off the beat, with a turn below, with a broken third
-    '2 1t2ttt1t', '2 1t2tka1t 2tttt', '2 2t1ed2tt', '1 2t1edtuvw', '2 2t1tu2vt|2t1tu2vuvt', '1 2t4a2t', '2 1tdef4e 2tttt', '1 1tu6a',
+    '3 2tttt', '3 2tttt tklktklk', '3 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 2tttS', '2 tklktklk 2tttt', '1 tklktklk',
+    // quavers along the scale and across the chord
+    '3 2tdef', '2 2tded', '2 2tuvw', '3 2tklm', '2 2tbab', '3 2ttuu 2tttt', '2 2t4t2k|2t4t4k2t', '2 2t4a2t', '3 2tk.x', '2 4t2tS',
+    // quavers with a turn
+    '3 2t1de2dt', '3 2t1de2fg', '2 2t1uv2wy', '3 2t1uv2ut tklktklk', '2 2t1ed2tt', '2 2t1edtuvw', '2 2ttt1RS', '2 2tt1def', '2 2t1tu2vt|2t1tu2vuvt', '2 4t1uvwy', '2 6t1RS|4t6t1RS',
+    // semiquavers
+    '3 tdtuvuvw', '2 tdefedtu', '2 tutdefgh', '2 tutuvuvu', '2 tuvwyvut', '2 4t1PQRS', '1 tdutvuwv', '2 1tdef4e 2tttt', '1 1tu6a', '1 1t2ttt1t', '1 2t1tt2tt 2tklk',
   ),
   solo: motifs(
     // across the strings
-    '3 tklktklk', '3 tkKktkKk', '3 tlnltlnl', '2 tlnnnltt', '2 takataka', '2 tadatada', '1 taaataaa', '1 tllltlll', '2 tkkttkkt', '2 tklmtklm', '3 tbabtbab', '2 tatktatk', '2 tktatkta',
+    '4 tbabtbab', '3 tlnltlnl', '3 tklktklk', '3 tkKktkKk', '2 tavatava', '2 tatatata', '2 tklttklt', '2 tatktatk', '2 tktatkta', '2 tkkttkkt', '2 tkkktkkk', '1 tlnnnltt', '1 taaataaa', '1 tllltlll', '1 tadatada', '1 tklmtklm', '1 tkmktuvt',
     // along the scale
-    '3 tvutdutd', '2 tuvtedte', '3 tdtuvuvw', '2 tdutvuwv', '2 tdtatdta', '3 tdeftdef', '3 tdefgQRS', '2 tuvw2yS', '2 tdtuPQRS',
+    '3 tvutdutd', '3 tvuvtvuv', '3 tvuvtudt', '2 tuvutvut', '2 tuvtedte', '2 tdtuvuvw', '2 tdutvuwv', '2 tutdedef', '2 tdefedtu', '2 tdtatdta', '2 tdefghio', '2 toihgfed tkmktkmk', '2 tdefgQRS', '2 tuvw2yS', '1 tdeftdef', '1 tedtetde',
     // quicker and slower notes in turn
-    '4 2tttt tklktklk', '3 2tktk tlnltlnl', '4 2tt1tkKk', '4 tdtu2tk', '4 tuvu2tk', '4 4t1PQRS', '3 ~ 4t1PQRS', '3 ~ tdeftdef', '3 2takt', '3 2takt tbabtbab', '2 2t4t2k|2t4t4k2t', '3 2t1uv2ut',
-    // wide leaps against a turn, a broken off run, a quick upbeat to a long note
-    '3 tkmktuvt', '3 toihgfed tkmktkmk', '2 2t1edtuvw', '2 tkkktkkk', '1 tmmmtmmm', '2 tknktuvt', '2 tedtetde', '3 1tdef4e', '2 1tuvw4v tdeftdef', '3 1tu6a 4t1PQRS', '2 4t2da', '2 2t4a2t', '3 3t1dtuvu', '2 2tatb|2tabcba', '2 1t2tka1t', '2 1tuta2tk',
+    '3 2t1de2fg', '2 2t1fg2h1io', '2 1tdef2ed', '2 2tuvw', '2 2tdef', '2 2tttt tklktklk', '2 2t1edtuvw', '2 tuvu2tk', '1 tdtu2tk', '3 4t1PQRS', '2 ~ 4t1PQRS', '2 ~ tdefedtu', '2 1tu6a 4t1PQRS', '2 2t4a2t',
+    '1 3t1dtuvu', '1 2takt tbabtbab', '2 2t4t2k|2t4t4k2t', '1 1t2tka1t', '1 1tuvw4v tdefedtu', '1 2tatb|2tabcba',
   ),
 };
 const CADENCE: Record<Form, Motif[]> = {
-  tutti: motifs('2 2tttt tklktklk', '2 2t1uv2ut 2tktk', '2 2tttS', '1 tutdtutd 2tktk', '2 2t1tt2tt', '1 2tktk', '2 4tt', '1 2ttt1RS'),
-  solo: motifs('2 tdtuPQRS', '2 tdeftdef 2tttt', '2 tvutdutd', '2 tklktklk', '1 tdtu2tk', '1 tuvu2tk', '1 2t1uv2ut', '1 6t1RS|4t6t1RS', '1 tbabtbab'),
+  tutti: motifs('3 2tttt', '2 2tttt tklktklk', '2 2t1uv2ut 2tktk', '2 2tttS', '1 tdefedtu 2tktk', '2 2t1de2dt', '1 2tktk', '2 4tt', '1 2ttt1RS'),
+  solo: motifs('2 tdtuPQRS', '2 tdefedtu', '2 tvutdutd', '2 tklktklk', '1 tdtu2tk', '1 tuvu2tk', '1 2t1de2dt', '1 6t1RS|4t6t1RS', '2 tbabtbab', '1 tvuvtvuv'),
 };
 const BASS: Record<Form | 'cadence', Motif[]> = {
-  tutti: motifs('5 2tttt', '4 2tttS', '3 2tatS', '3 2tQRS', '3 4tt', '2 4to', '3 2toto', '2 2toot', '1 6t2t|4t6t2t', '2 2t1tt2tt', '2 5t1QRS|4t5t1QRS', '1 tttttttt', '2 2tuvu', '2 2tdto', '2 2tdtS', '3 2t1ed2tt', '2 2tuvt|4t2uvwv', '2 2t1tu2vt|2t1tu2vuvt'),
-  solo: motifs('4 ~', '4 4tt', '3 4t.', '3 2tttt', '2 4to', '2 2t.t.', '2 2t.tS', '2 2tatS', '1 2tQRS', '2 4tS', '1 2toto', '1 2tdto', '1 2tuvu', '1 2t1ed2tt', '1 2tuvt|4t2uvwv'),
+  tutti: motifs('7 2tttt', '4 4tt', '1 ~', '2 6t2t|4t6t2t', '3 2t1oO2ot', '3 2tuvu', '2 tttttttt', '2 2tuvt|4t2uvwv', '3 2tttS', '2 2tatS', '2 2tQRS', '2 4to', '2 2toto', '1 2toot', '2 2tktt', '1 4t2t1de', '1 2tdtk', '2 2tdto', '1 2tdtS', '1 5t1QRS|4t5t1QRS', '1 2t1ed2tt', '1 2t1tu2vt|2t1tu2vuvt'),
+  solo: motifs('8 ~', '4 4tt', '2 4t.', '3 2tttt', '2 2tuvt|4t2uvwv', '1 2tuvu', '1 2t.t.', '1 2t.tS', '1 2tatS', '1 2tQRS', '2 4tS', '1 4tk', '1 2tdtk', '1 2tdef', '1 2tdto', '1 2toot', '1 4to'),
   cadence: motifs('3 4tt', '3 2tttt', '2 2tatS', '2 2toto 2tatS', '2 2tdto', '2 2tQRS', '2 4to'),
 };
 /** What all play together in octaves, as at the beginning of many tuttis. */
-const UNISON = motifs('2 2t1ed2tt', '2 2tkKk 2tttt', '2 2tttS', '2 2tabt', '2 2tt1tuvu', '1 2tuvt', '2 tutdtutd 2tttt', '1 4tt', '1 2t1tt2tt 2tklk');
+const UNISON = motifs('2 2t1ed2tt', '2 2tkKk 2tttt', '2 2tttS', '2 2tabt', '2 2tt1tuvu', '1 2tuvt', '2 tdefedtu 2tttt', '1 4tt', '1 2t1tt2tt 2tklk');
 const TOGETHER = 0.2;
 /** Sometimes the bass has the quick figure and the violins its quavers. */
-const RUNS = motifs('3 tdtuvutd', '3 2t1edtuvw', '2 tuvutdtu', '2 tdtuPQRS', '2 tkKktdtu 2tttt', '2 tklktdtu', '1 toihgfed 2tttt');
+const RUNS = motifs('2 tdtuvutd', '2 2t1edtuvw', '2 tuvwyvut', '2 tdefedtu', '2 tdefghio', '1 tuvutdtu', '2 tdtuPQRS', '2 tkKktdtu 2tttt', '2 tklktdtu', '1 toihgfed 2tttt');
 const CALM = motifs('4 2tttt', '3 4tt', '2 ~', '2 2tttS', '1 4t2t.');
 const EXCHANGE: Record<Form, number> = { tutti: 0.16, solo: 0.05 };
 const TRIES = 24;
@@ -132,6 +133,7 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
     const note = (id: string): Pitch | null => {
       if (id === '.') return null;
       if (id === 'o') return octave;
+      if (id === 'O') return neighbour(h.key, own, octave, -1);
       if (id === 'x') return soon;
       if (id === 'K') return neighbour(h.key, own, under[0], -1);
       for (const [ids, notes] of [['klmn', under], ['abc', over], ['defghi', down], ['uvwy', rise], ['SRQP', back]] as [string, Pitch[]][]) if (ids.includes(id)) return notes[ids.indexOf(id)];
