@@ -88,8 +88,10 @@ function ordinary(k: SpelledKey, r: Random): Chord[] {
 
 /** The way from the last root (a step of `k`) through the dominant to the tonic; null if it would step back. */
 function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[] | null {
+  // now and then a major key borrows the chords before the dominant from its minor
+  const m = { ...k, minor: k.minor || r() < 0.15 };
   const n = (s: number, a = 0) => pitch(k, s, a), seven = n(6, k.minor ? 1 : 0);
-  const pre = pick<() => Chord>([() => chord(k, 3, 'root', 1), () => chord(k, 1, 'sixth', 1),
+  const pre = pick<() => Chord>([() => chord(m, 3, 'root', 1), () => chord(m, 1, 'sixth', 1),
     () => ({ bass: n(3), pairs: [[n(1), n(0)]], dur: 1, root: 1 })], r);
   const V = (): Chord[] => {
     const x = r();
@@ -98,12 +100,12 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
   };
   const I = chord(k, 0, 'root', 2);
   // 3 – 4 – 5 – 1 in the bass, the usual close of a ritornello
-  const quick = (): Chord[] => [chord(k, 0, 'sixth', 0.5), pick([chord(k, 3, 'root', 0.5), chord(k, 1, 'sixth', 0.5)], r)];
+  const quick = (): Chord[] => [chord(k, 0, 'sixth', 0.5), pick([chord(m, 3, 'root', 0.5), chord(m, 1, 'sixth', 0.5)], r)];
   // the Neapolitan sixth goes straight to the leading note
   if (k.minor && [0, 5].includes(last) && r() < 0.15) return [{ bass: n(3), pairs: [[n(5), n(1, -1)]], dur: 1, root: 1 }, { bass: n(4), pairs: [[n(4), seven]], dur: 1, root: 4, dominant: true }, I];
   if (((last === 4 && !sixth) || last === 5) && r() < 0.35) return [...quick(), ...V(), I];
   if (last === 4 && !sixth) return [chord(k, 0, r() < 0.5 ? 'sixth' : 'root', 1), pre(), ...V(), I];
-  if ([1, 3].includes(last)) return [...(r() < 0.3 && last === 3 ? [chord(k, 1, 'sixth', 1)] : []), ...V(), I];
+  if ([1, 3].includes(last)) return [...(r() < 0.3 && last === 3 ? [chord(m, 1, 'sixth', 1)] : []), ...V(), I];
   if ([0, 5].includes(last)) return [pre(), ...V(), I];
   return null;
 }
@@ -114,6 +116,15 @@ function dominantPedal(k: SpelledKey): Chord[] {
   return [
     { bass: n(4), pairs: [[seven, n(1)]], dur: 1, root: 4, dominant: true }, { bass: n(4), pairs: [[n(0), n(2)]], dur: 1, root: 0, pedal: true },
     { bass: n(4), pairs: [[seven, n(1)]], dur: 1, root: 4, dominant: true }, { bass: n(4), pairs: [[seven, n(3)]], dur: 1, root: 4, dominant: true }, chord(k, 0, 'root', 2),
+  ];
+}
+
+/** The bass climbs from the tonic to the dominant, then the close: the rule of the octave as a cadence. */
+function climb(k: SpelledKey): Chord[] {
+  const n = (s: number) => pitch(k, s), seven = pitch(k, 6, k.minor ? 1 : 0);
+  return [
+    chord(k, 0, 'root', 0.5), { bass: n(1), pairs: [[seven, n(3)]], dur: 0.5, root: 6, dominant: true }, chord(k, 0, 'sixth', 0.5), chord(k, 1, 'sixth', 0.5),
+    { bass: n(4), pairs: [[n(0), n(1)], [n(0), n(2)]], dur: 1, root: 4 }, { bass: n(4), pairs: [[seven, n(1)]], dur: 1, root: 4, dominant: true }, chord(k, 0, 'root', 2),
   ];
 }
 
@@ -160,6 +171,8 @@ const VARIANTS: ((v: Pair) => Pair)[] = [-1, 0, 1].flatMap((o) => [
   // further apart
   ([a, t]: Pair): Pair => [up(a, 7 * (o - 1), 12 * (o - 1)), up(t, 7 * o, 12 * o)],
 ]);
+/** The bass of a solo lies higher, often without the low instruments. */
+const LOW: Record<Form, number> = { tutti: 45, solo: 50 };
 const inRange = ([a, t]: Pair, bass: Pitch, form: Form) => a.m >= ALTO[0] && a.m <= ALTO[1] && t.m >= TOP[0] && t.m <= TOP[1] && a.m < t.m && t.m - a.m <= PLACE[form].widest && a.m > bass.m;
 
 function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: Form): Slot[] {
@@ -170,7 +183,7 @@ function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: F
     const near = (p: Pitch) => [-1, 0, 1].map((o) => up(p, 7 * o, 12 * o)).filter((q) => q.m >= 36 && q.m <= 62);
     if (x.block < 0) {
       const options = near(x.chord.bass);
-      const b = options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - 47) * 0.25 < Math.abs(p.m - last) + Math.abs(p.m - 47) * 0.25 ? q : p));
+      const b = options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - LOW[form]) * 0.3 < Math.abs(p.m - last) + Math.abs(p.m - LOW[form]) * 0.3 ? q : p));
       out.push({ ...x, bass: b, pairs: free(x.chord, b, form) });
       last = b.m;
       return;
@@ -348,7 +361,8 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   if (!end) return null;
   add('cadence', key, end);
   // the new key is confirmed
-  add('confirm', key, r() < 0.4 ? dominantPedal(key) : [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);
+  const how = r();
+  add('confirm', key, how < 0.35 ? dominantPedal(key) : how < 0.6 ? climb(key) : [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);
   return { list, parts, end: key };
 }
 

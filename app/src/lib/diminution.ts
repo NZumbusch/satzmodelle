@@ -81,6 +81,8 @@ function upperFigure(id: Upper, cell: Cell, v: 1 | 2, tied: boolean): Figure | n
   const own = next.root === h.root ? around(h, next) : h.voices;
   const near = (p: Pitch, d: 1 | -1) => neighbour(k, own, p, d);
   const fill = (cell: Pitch[], size = 1) => each(size, Array.from({ length: n / size }, (_, i) => cell[i % cell.length]));
+  // the next note as an upbeat, unless it contradicts an accidental of this chord
+  const soon = h.voices.some((y) => mod(y.l - x.l, 7) === 0 && mod(y.m - x.m, 12)) ? t : x;
   const inChord = (p: Pitch) => h.voices.some((y) => mod(y.l - p.l, 7) === 0);
   switch (id) {
     case 'hold': return [{ p: t, n, tie: true }];
@@ -94,7 +96,7 @@ function upperFigure(id: Upper, cell: Cell, v: 1 | 2, tied: boolean): Figure | n
       return n < 8 ? [{ p: t, n: 2 }, { p: a, n: 1 }, { p: t, n: 1 }] : [{ p: t, n: 2 }, ...each(1, [a, b]), ...each(2, [a, t])];
     }
     // two quavers, a breath, and the next note already as an upbeat
-    case 'sigh': return n < 8 ? each(2, [t, c]) : [...each(2, [t, c]), { p: null, n: 2 }, { p: x, n: 2 }];
+    case 'sigh': return n < 8 ? each(2, [t, c]) : [...each(2, [t, c]), { p: null, n: 2 }, { p: soon, n: 2 }];
     case 'suspend':
       if (!tied) return [{ p: t, n }];
       return [{ p: t, n: 2, tie: true }, ...each(2, ({ 4: [c], 8: [low, c, t], 12: [low, c, t, c, t] } as Record<number, Pitch[]>)[n] ?? [])];
@@ -121,7 +123,7 @@ function upperFigure(id: Upper, cell: Cell, v: 1 | 2, tied: boolean): Figure | n
       return inChord(rise[1]) ? [...each(1, [t, rise[0], rise[1], rise[0]]), ...each(2, [rise[1], t])] : null;
     }
     // the note of the last chord comes early
-    case 'close': return n < 8 ? null : [{ p: t, n: n - 2 }, { p: x, n: 2 }];
+    case 'close': return n < 8 ? null : [{ p: t, n: n - 2 }, { p: soon, n: 2 }];
     case 'run': {
       if (n < 8) return fill([t, near(t, 1), t, near(t, -1)]);
       // the last four notes run into the next one, if possible from the side that is further away

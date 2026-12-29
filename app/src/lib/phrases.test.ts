@@ -48,8 +48,21 @@ describe('phrases', () => {
   it('dissonances that are not dominants are prepared', () => {
     for (const x of all) x.p.harmonies.forEach((h, i) => {
       if (!i || h.dominant || h.pedal || h.bassDissonant) return;
-      for (const v of [1, 2]) if ([1, 6].includes(mod(h.voices[v].l - h.voices[0].l, 7))) expect(x.p.harmonies[i - 1].voices[v].m, where(x, i)).toBe(h.voices[v].m);
+      for (const v of [1, 2]) if ([1, 6].includes(mod(h.voices[v].l - h.voices[0].l, 7))) {
+        // after an applied dominant the note is lowered on its way
+        const before = x.p.harmonies[i - 1], p = before.voices[v];
+        expect(p.l, where(x, i)).toBe(h.voices[v].l);
+        expect(p.m - h.voices[v].m, where(x, i)).toBeLessThanOrEqual(before.dominant ? 1 : 0);
+      }
     });
+  });
+  it('fifths come with applied dominants too, and a bass in a solo lies higher', () => {
+    const run = (form: 'tutti' | 'solo') => Array.from({ length: 60 }, (_, i) => makePhrase(set({ models: ['fifths7', 'risingFifths'] }), form, false, random(i))!);
+    const sharp = run('tutti').filter((p) => p.parts.some((x) => ['fifths7', 'risingFifths'].includes(x.id) && p.harmonies.slice(x.from, x.to).some((h) => h.dominant && h.root !== 4)));
+    expect(sharp.length).toBeGreaterThan(8);
+    expect(sharp.length).toBeLessThan(45);
+    const low = (l: Phrase[]) => { const b = l.flatMap((p) => p.harmonies.map((h) => h.voices[0].m)); return b.reduce((x, y) => x + y) / b.length; };
+    expect(low(run('solo'))).toBeGreaterThan(low(run('tutti')) + 1);
   });
   it('end with the dominant and the tonic of the last key', () => {
     for (const x of all) {

@@ -40,7 +40,7 @@ export const SEQUENCES = [
 ] as const;
 export type SequenceId = (typeof SEQUENCES)[number];
 /** How often Vivaldi leads one to expect them; the rest counts 1. */
-export const WEIGHT: Partial<Record<SequenceId, number>> = { fifths7: 5, risingFifths: 3, up56chrom: 3, lament: 2, octaveRule: 2, thirds65: 2 };
+export const WEIGHT: Partial<Record<SequenceId, number>> = { fifths7: 5, risingFifths: 3, up56chrom: 3, lament: 2, octaveRule: 3, thirds65: 2, thirds65chrom: 2 };
 
 const N = (k: SpelledKey) => (s: number, alter = 0) => pitch(k, s, alter);
 /** Triad on a step is diminished: no applied dominant leads there. */
@@ -55,6 +55,17 @@ function applied(k: SpelledKey, t: number, dur = 1): Chord[] {
   ];
 }
 
+/** Applied dominants in root position: the third is raised, the seventh lowered where the root goes a fifth down to a major or minor chord. */
+function sharpened(k: SpelledKey, list: Chord[]): Chord[] {
+  return list.map((c, i) => {
+    if (i === list.length - 1 || diminished(k, c.root) || diminished(k, c.root + 3) || list[i + 1].root !== mod(c.root + 3, 7)) return c;
+    const tone = (p: Pitch): Pitch => { const o = p.l - c.bass.l, at = 12 * Math.floor(o / 7) + [0, 2, 4, 5, 7, 9, 10][mod(o, 7)]; return { l: p.l, m: c.bass.m + at }; };
+    // the fifth of a rising pair gives way to the seventh
+    const upper = c.upper!.map((p) => tone(mod(p.l - c.bass.l, 7) === 4 ? up(p, 2, 0) : p)) as [Pitch, Pitch];
+    return { ...c, upper, dominant: true };
+  });
+}
+
 /** Where a sequence can start, how it moves, and how many cells are usual. */
 interface Kind {
   starts: { major: number[]; minor: number[] };
@@ -63,18 +74,20 @@ interface Kind {
   /** chords per cell after which it may stop, besides the end of a cell */
   stops?: number[];
   cell?: (k: SpelledKey, s: number) => Chord[] | null;
+  /** how often its dominants are sharpened */
+  applied?: number;
   /** not a repeated cell: the whole passage */
   whole?: (k: SpelledKey, s: number, r: () => number) => Chord[];
 }
 
 const KINDS: Record<SequenceId, Kind> = {
   // I7 IV7 | VII7 III7 | … each seventh is held over and falls
-  fifths7: { starts: { major: [7, 8, 5], minor: [7, 8, 5] }, shift: -1, cells: [2, 4], stops: [1], cell: (k, s) => {
+  fifths7: { starts: { major: [7, 8, 5], minor: [7, 8, 5] }, shift: -1, cells: [2, 4], stops: [1], applied: 0.35, cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 13)], dur: 1, root: mod(s, 7) }, { bass: n(s - 4), upper: [n(s + 9), n(s + 12)], dur: 1, root: mod(s - 4, 7) }];
   } },
   // C–F, D–G, E–A
-  risingFifths: { starts: { major: [0, 1], minor: [2, 0] }, shift: 1, cells: [2, 3], cell: (k, s) => {
+  risingFifths: { starts: { major: [0, 1], minor: [2, 0] }, shift: 1, cells: [2, 3], applied: 0.45, cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 11)], dur: 1, root: mod(s, 7) }, { bass: n(s + 3), upper: [n(s + 10), n(s + 12)], dur: 1, root: mod(s + 3, 7) }];
   } },
@@ -194,5 +207,5 @@ export function sequence(id: SequenceId, k: SpelledKey, start: number, r: () => 
     out.push(...cell);
   }
   if (kind.stops && r() < 0.5) out.length -= size - kind.stops[0];
-  return out;
+  return kind.applied && r() < kind.applied ? sharpened(k, out) : out;
 }
