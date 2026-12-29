@@ -10,8 +10,10 @@ export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 's
 /** Exercises on the Satzmodelle, and on passages. */
 export const isModel = (k: HearingKind): k is 'model' | 'speed' => k === 'model' || k === 'speed';
 export const isPassage = (k: HearingKind): k is 'phrase' | 'where' => k === 'phrase' || k === 'where';
-export const DIFFICULTIES = ['easy', 'medium', 'hard', 'own'] as const;
+export const DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'own'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
+/** Only the progressions have a fourth level. */
+export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => x !== 'expert' || k === 'progression');
 export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', speed: 'easy', phrase: 'easy', where: 'easy' };
 
 /** Everything a round needs. */
@@ -23,12 +25,13 @@ export interface HearingSetup {
 }
 
 const ALL = [1, 2, 3, 4, 5, 6, 7];
-const DEGREES: Record<'bass' | 'chord' | 'progression', Record<'easy' | 'medium' | 'hard', Partial<DegreeSettings>>> = {
+const DEGREES: Record<'bass' | 'chord' | 'progression', Partial<Record<Difficulty, Partial<DegreeSettings>>>> = {
   bass: { easy: {}, medium: { degrees: ALL }, hard: { degrees: ALL, mode: 'both', newKey: true } },
   chord: { easy: {}, medium: { degrees: [1, 2, 4, 5, 6], mode: 'both' }, hard: { degrees: ALL, mode: 'both', newKey: true, inversions: true } },
   progression: {
     easy: { length: 3 }, medium: { degrees: [1, 2, 4, 5, 6], mode: 'both' },
     hard: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 5, modulation: true },
+    expert: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 6, modulation: true, sevenths: true, decoration: 'both' },
   },
 };
 const BASE: DegreeSettings = { kind: 'bass', degrees: [1, 4, 5], mode: 'major', newKey: false, inversions: false, length: 4, modulation: false };
@@ -39,7 +42,7 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
   if (level === 'own') return kind === 'speed' ? { ...own, models: { ...own.models, bass: false } } : own;
   const degrees = { ...BASE, ...(isModel(kind) || isPassage(kind) ? {} : DEGREES[kind][level]), kind };
   if (level !== 'easy') Object.assign(degrees, isModel(kind) || isPassage(kind) ? { mode: 'both', newKey: level === 'hard' } : {});
-  const byLevel = <T>(easy: T, medium: T, hard: T) => ({ easy, medium, hard })[level];
+  const byLevel = <T>(easy: T, medium: T, hard: T) => ({ easy, medium, hard, expert: hard })[level];
   return {
     degrees,
     models: byLevel<ModelSettings>(
@@ -52,8 +55,13 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
       { form: 'both', models: SEQUENCES.filter((x) => WEIGHT[x]), decoration: 'upper', ordinary: true, tempo: 'medium' },
       { form: 'both', models: [...SEQUENCES], decoration: 'both', ordinary: true, whole: true, tempo: 'fast' },
     ),
-    mix: byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),
+    // held chords are balanced as they always were; figures sound like a recording
+    mix: kind === 'progression' ? (level === 'expert' ? { ...DEFAULT_MIX, bass: 'recording', dynamics: true, continuo: 'mixed' } : DEFAULT_MIX) : byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),
   };
 }
 
-export const harder = (level: Difficulty): Difficulty | undefined => (level === 'easy' ? 'medium' : level === 'medium' ? 'hard' : undefined);
+/** The next level of an exercise. */
+export function harder(level: Difficulty, kind: HearingKind): Difficulty | undefined {
+  const next = levelsOf(kind)[levelsOf(kind).indexOf(level) + 1];
+  return next === 'own' ? undefined : next;
+}

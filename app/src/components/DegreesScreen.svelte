@@ -6,14 +6,17 @@
   import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreePc, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreePc, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
-  import { BALANCES, CONTINUOS } from '../lib/mix';
-  import { ROUND as PHRASES } from '../lib/phrases';
+  import { BALANCES, CONTINUOS, arrange, bassInFront } from '../lib/mix';
+  import { ROUND as PHRASES, excerpt, spelledKeyName } from '../lib/phrases';
+  import PhraseScore from './PhraseScore.svelte';
+  import type { I18nKey } from '../lib/i18n';
+  import type { LineNote } from '../lib/models';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { DIFFICULTIES, KINDS, harder, isModel, isPassage, setupFor } from '../lib/levels';
+  import { KINDS, harder, levelsOf, isModel, isPassage, setupFor } from '../lib/levels';
   import { itemName, mixedText } from '../lib/labels';
   import { comeBack } from '../lib/need';
   import { needs } from '../lib/weak';
@@ -26,6 +29,8 @@
   const MODES = ['major', 'minor', 'both'] as const;
   const ALL = [1, 2, 3, 4, 5, 6, 7];
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+
+  const FIGURES = { root: '', sixth: '6', seventh: '7', sixfive: '6/5', second: '4/2' };
 
   const s = settings.degrees, m = settings.models, ph = settings.phrases, mix = settings.mix;
   // s, m, ph and mix are the own choice; a round runs on `setup`
@@ -40,7 +45,7 @@
   let checked = $state(false);
   let slot = $state(0);
   /** in the solution: the bass louder than the rest */
-  let front = $state(false);
+  let front = $state(false), plain = $state(false);
   /** questions that repeat a mistake */
   let back: number[] = [];
   let id = '', startedAt = '';
@@ -59,13 +64,14 @@
   onDestroy(stopCadence);
 
   /* ---- sound */
-  function play(sounds: Sound[]) {
+  function play(sounds: Sound[], lines: LineNote[] = []) {
     pauseActive();
-    playSounds(sounds, settings.synthVoice);
+    playSounds(sounds, settings.synthVoice, 1, { lines: checked && front ? bassInFront(lines) : lines, beat: paceOf(u) });
   }
-  const itself = (x: Question): Sound[] =>
+  const itself = (x: Question): Sound[] => x.phrase ? [] :
     x.chords.map((notes, i) => ({ notes, front: checked && front, seconds: i === x.chords.length - 1 ? 2.2 : 1.3 }));
-  const hear = (withCadence = true) => q && play([...(withCadence ? [...cadenceSounds(q.key), { notes: [], seconds: 0.6 }] : []), ...itself(q)]);
+  const hear = (withCadence = true) => q && play([...(withCadence ? [...cadenceSounds(q.key), { notes: [], seconds: 0.6 }] : []), ...itself(q)], q.phrase && (checked && plain ? q.phrase.plain : q.phrase.lines));
+  const hearChord = (x: Question, i: number) => play([], x.phrase && excerpt(x.phrase, i, i + 1, false));
   const hearOne = (notes: number[]) => play([{ notes, front: checked && front, seconds: 1.8 }]);
 
   /* ---- round */
@@ -78,7 +84,8 @@
       models = true;
       return;
     }
-    round = makeRound($state.snapshot(u), Math.random, ROUND, settings.focus ? needs(lib.rounds, s.kind) : undefined);
+    round = makeRound($state.snapshot(u), Math.random, ROUND, settings.focus ? needs(lib.rounds, s.kind) : undefined)
+      .map((x) => (x.phrase ? { ...x, phrase: { ...x.phrase, lines: arrange(x.phrase, setup.mix, u.decoration ?? 'none', settings.synthVoice === 'ensemble') } } : x));
     back = [];
     answers = round.map(emptyAnswer);
     id = crypto.randomUUID();
@@ -88,7 +95,7 @@
   function open(i: number) {
     at = i;
     slot = 0;
-    checked = front = false;
+    checked = front = plain = false;
     scrollTo(0, 0);
     if (round[i]) hear();
     else stopCadence();
@@ -148,7 +155,7 @@
   }
   const secure = $derived(right >= round.length * 0.9);
   const more = $derived(secure && own ? nextDegree(s.degrees) : undefined);
-  const next = $derived(secure ? harder(level) : undefined);
+  const next = $derived(secure ? harder(level, s.kind) : undefined);
   /** switch to the next level and go on */
   function raise() {
     if (next) settings.levels[s.kind] = next;
@@ -187,8 +194,8 @@
     {@render pick(t('deg.kind'), KINDS.map((k) => ({ on: s.kind === k, text: t(`deg.kind.${k}`), set: () => (s.kind = k) })))}
     <p class="muted">{t(s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}</p>
     <div>
-      {@render pick(t('lvl.title'), DIFFICULTIES.map((x) => ({ on: level === x, text: t(`lvl.${x}`), set: () => (settings.levels[s.kind] = x) })))}
-      {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}`)}</p>{/if}
+      {@render pick(t('lvl.title'), levelsOf(s.kind).map((x) => ({ on: level === x, text: t(`lvl.${x}`), set: () => (settings.levels[s.kind] = x) })))}
+      {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}` as I18nKey)}</p>{/if}
     </div>
     <div>
       <label class="check"><input type="checkbox" bind:checked={settings.focus} onchange={saveSettings} />{t('focus')}</label>
@@ -241,6 +248,10 @@
     {/if}
     {#if s.kind === 'chord' || s.kind === 'progression'}
       <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
+      {#if s.kind === 'progression'}
+        <label class="check"><input type="checkbox" bind:checked={s.sevenths} onchange={saveSettings} />{t('deg.sevenths')}</label>
+        {@render pick(t('phr.decoration'), DECORATIONS.map((x) => ({ on: (s.decoration ?? 'none') === x, text: t(`phr.decoration.${x}`), set: () => (s.decoration = x) })))}
+      {/if}
     {/if}
     {#if isModel(s.kind) || isPassage(s.kind)}
       <div>
@@ -277,7 +288,7 @@
         {#each a.degrees as d, i}
           <button class="slot" class:on={!checked && slot === i} class:good={checked && result?.degrees[i]} class:bad={checked && !result?.degrees[i]}
             aria-label={checked ? t('deg.slot.play', { i: i + 1 }) : d ? t('deg.slot.of', { i: i + 1, d: name(d) }) : t('deg.slot', { i: i + 1 })}
-            onclick={() => (checked ? hearOne(q.chords[i]) : (slot = i))}>{d ? name(d) : '·'}</button>
+            onclick={() => (checked ? hearChord(q, i) : (slot = i))}>{d ? name(d) : '·'}</button>
         {/each}
       </div>
     {/if}
@@ -308,14 +319,15 @@
         </strong>
         {#if q.kind === 'progression'}
           <span>{t('deg.solution', { list: q.accepted.map((x) => x.join('=')).join(' – ') })}</span>
-          {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.degrees.map((d) => ROMAN[d] + (x.sixth ? '6' : '')).join('=')).join(' – ') })}</span>{/if}
+          {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('=')).join(' – ') })}</span>{/if}
           {#if modulation}
-            <span>{q.target ? t('deg.sol.mod', { d: ROMAN[q.target], key: keyName(targetKey(q.key, q.target)) }) : t('deg.sol.stay')}</span>
+            <span>{q.target ? t('deg.sol.mod', { d: ROMAN[q.target], key: q.phrase ? spelledKeyName(q.phrase.end) : keyName(targetKey(q.key, q.target)) }) : t('deg.sol.stay')}</span>
           {/if}
         {/if}
         <span class="muted small">{t(q.kind === 'progression' ? 'deg.compare.progression' : 'deg.compare')}</span>
       </div>
-      {#if q.kind !== 'bass'}<label class="check"><input type="checkbox" bind:checked={front} onchange={() => hear(false)} />{t('mix.front')}</label>{/if}
+      {#if q.phrase}<PhraseScore p={q.phrase} decorated={!!u.decoration && u.decoration !== 'none'} beat={paceOf(u)} onswitch={() => hear(false)} bind:plain bind:front />
+      {:else if q.kind === 'chord'}<label class="check"><input type="checkbox" bind:checked={front} onchange={() => hear(false)} />{t('mix.front')}</label>{/if}
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
     {:else if q.kind === 'progression'}
       <button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button>

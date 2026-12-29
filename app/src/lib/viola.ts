@@ -33,7 +33,7 @@ export function choices(h: Harmony): Choice[] {
     if (s === 4 && mod(p.m - root.m, 12) !== 7) continue;
     if (!sensitive(p)) tones.push({ p, cost: [-2, -3, -1][s / 2] });
   }
-  if (h.root === 4 && h.dominant && !found.has(6) && !held.length) tones.push({ p: pitch(k, h.root + 6), cost: -6, seventh: true });
+  if (h.root === 4 && h.dominant && !h.bare && !found.has(6) && !held.length) tones.push({ p: pitch(k, h.root + 6), cost: -6, seventh: true });
   const out: Choice[] = [{ p: null, cost: 24 }];
   for (const { p, cost, seventh } of tones) for (let o = -4; o <= 5; o++) {
     const q = at(p, o);

@@ -126,7 +126,7 @@
   }
   const secure = $derived(right >= round.length * 0.9);
   const more = $derived(secure && level === 'own' ? nextModel(s.models) : undefined);
-  const next = $derived(secure ? harder(level) : undefined);
+  const next = $derived(secure ? harder(level, speed ? 'speed' : 'model') : undefined);
   function raise() {
     if (next) settings.levels[kind] = next;
     saveSettings();

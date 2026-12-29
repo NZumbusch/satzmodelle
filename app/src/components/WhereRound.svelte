@@ -109,7 +109,7 @@
     saveRound({ id, kind: 'where', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: count, items: $state.snapshot(items) as HearingRound['items'], by },
       { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right, stop: q.stop, degree: sol.degree, away: sol.away, key: sol.key, ...(other ? { also: { degree: other.degree, key: other.key } } : {}), given: $state.snapshot(a) });
   }
-  const next = $derived(round.length && count >= round.length * 0.9 ? harder(level) : undefined);
+  const next = $derived(round.length && count >= round.length * 0.9 ? harder(level, 'where') : undefined);
   function raise() {
     if (next) settings.levels.where = next;
     saveSettings();

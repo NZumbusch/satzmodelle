@@ -1,10 +1,9 @@
 // Hearing Satzmodelle: a model from the tonic with a cadence at its end. Asked are its name and the bass.
 // Pure: the models as steps of the scale, the questions, the lines to play and the answers.
-import { shuffle, type Random } from './degrees';
 import type { Continuo, Role } from './ensemble';
 import type { Key } from './keys';
 import { leadIn, type Step } from './leadin';
-import { share, type Need } from './need';
+import { share, shuffle, type Need, type Random } from './need';
 import { NATURAL, type SpelledKey } from './sequences';
 
 /** From simple to hard; in this order further models are suggested. */

@@ -57,7 +57,7 @@ export function spelledKeyName(k: SpelledKey): string {
 }
 
 /* ---- ordinary chords */
-type Shape = 'root' | 'sixth' | 'seventh' | 'sixfive' | 'second';
+export type Shape = 'root' | 'sixth' | 'seventh' | 'sixfive' | 'second';
 function chord(k: SpelledKey, degree: number, shape: Shape, dur: number, natural = false): Chord {
   const lead = !natural && k.minor && (degree === 4 || degree === 6) ? 1 : 0;
   const n = (s: number) => pitch(k, s, mod(s, 7) === 6 ? lead : 0);
@@ -290,7 +290,7 @@ function step(p: Slot, pv: Pair, n: Slot, nv: Pair, inside: boolean): number {
       if (Math.abs(move) > 9) return Infinity;
       // the leading note of a dominant rises; an inner one may fall a third
       const k = p.key, lead = mod(k.pc + 11, 12);
-      if (p.chord.root === 4 && mod(from.m, 12) === lead && n.chord.root === 0 && n.key === k && !(letters === 1 && move === 1) && !(i === 1 && letters === -2)) return Infinity;
+      if ((p.chord.root === 4 || p.chord.root === 6) && mod(from.m, 12) === lead && n.chord.root === 0 && n.key === k && !(letters === 1 && move === 1) && !(i === 1 && letters === -2)) return Infinity;
     }
     cost += Math.abs(move) + (Math.abs(letters) > 2 ? 3 : 0);
   }
@@ -308,7 +308,7 @@ function dissonantVoice(v: Pitch[], i: number): boolean {
   return (gap === 1 && low === v[i]) || (gap === 6 && high === v[i]);
 }
 
-function search(list: Slot[]): Pair[] | null {
+function search(list: Slot[], bent = false): Pair[] | null {
   let front = list[0].pairs.map((p) => ({ p, cost: p.cost, way: [p.v] }));
   for (let i = 1; i < list.length; i++) {
     const a = list[i - 1], b = list[i], inside = a.block >= 0 && a.block === b.block && !!a.chord.upper && !!b.chord.upper;
@@ -316,7 +316,7 @@ function search(list: Slot[]): Pair[] | null {
       let best: (typeof front)[number] | null = null;
       for (const f of front) {
         if (inside && f.p.variant !== p.variant) continue;
-        const c = f.cost + p.cost + step(a, f.p.v, b, p.v, inside);
+        const way = step(a, f.p.v, b, p.v, inside), c = f.cost + p.cost + (bent ? Math.min(way, 500) : way);
         if (c < Infinity && (!best || c < best.cost)) best = { p, cost: c, way: f.way };
       }
       return best ? [{ ...best, way: [...best.way, p.v] }] : [];
@@ -327,7 +327,7 @@ function search(list: Slot[]): Pair[] | null {
   const goal = list.at(-1)!;
   front = front.map((x) => (mod(x.p.v[1].l - goal.bass.l, 7) ? { ...x, cost: x.cost + 3 } : x));
   const end = front.reduce((x, y) => (y.cost < x.cost ? y : x));
-  return end.cost / list.length < 14 ? end.way : null;
+  return bent || end.cost / list.length < 14 ? end.way : null;
 }
 
 /* ---- a whole phrase */
@@ -467,6 +467,47 @@ function toLines(h: Harmony[]): LineNote[] {
   return out;
 }
 
+/** Voices, figures and viola for a row of chords; null where the rules allow no way. `bent`: better a broken rule than nothing. */
+function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'>, r: Random, bent = false): Phrase | null {
+  const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form).map((x) => ({ ...x, four: true })) : slots(d.list, form);
+  // two different chords in a row, and a playable bass
+  if (!bent && list.some((x, i) => i && Math.abs(x.bass.m - list[i - 1].bass.m) > 12)) return null;
+  if (!bent && list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) return null;
+  const way = search(list, bent);
+  if (!way) return null;
+  // the figures tell the metre; a bar of three crotchets has one harmony
+  const triple = s.decoration !== 'none' && list.every((x) => x.chord.dur % 1 === 0) && r() < 0.4, long = triple ? 1.5 : 1;
+  let at = 0;
+  const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
+  const plain = toLines(harmonies);
+  let phrase: Phrase = { form, triple, key: d.list[0].key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, triple, r) ?? plain, beats: at };
+  if (s.four) {
+    const notes = violaNotes(harmonies, phrase.plain, phrase.lines);
+    harmonies.forEach((h, i) => (h.viola = notes[i]));
+    const same = phrase.lines === plain, slow = [...plain, ...violaLine(harmonies, notes, [])];
+    phrase = { ...phrase, plain: slow, lines: same ? slow : [...phrase.lines, ...violaLine(harmonies, notes, phrase.lines)] };
+  }
+  return phrase;
+}
+
+/** A chord by its degree (0–6), its form and its length. */
+export interface Step { key: SpelledKey; degree: number; shape: Shape; dur: number }
+/** Any row of chords, set like a passage. */
+export function setChords(steps: Step[], form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'>, r: Random, bent = false): Phrase | null {
+  const list = steps.map(({ key, degree, shape, dur }): Draft => {
+    const c = { ...chord(key, degree, shape, dur), bare: true };
+    // the diminished triads: no doubled leading note, and their tritone needs no preparation
+    const soft = degree === 6 || (key.minor && degree === 1);
+    return { key, block: -1, chord: soft ? { ...c, dominant: true, pairs: degree === 6 ? c.pairs!.slice(0, 1) : c.pairs } : c };
+  });
+  // no augmented second in the bass
+  if (!bent && list.some((x, i) => { const y = list[i - 1]?.chord.bass; if (!y) return false; const l = mod(x.chord.bass.l - y.l, 7), m = mod(x.chord.bass.m - y.m, 12); return (l === 1 && m === 3) || (l === 6 && m === 9); })) return null;
+  const phrase = compose({ list, parts: [{ id: 'chords', key: list[0].key, from: 0, to: list.length }], end: list.at(-1)!.key }, form, s, r, bent);
+  // the leading note in the bass goes up
+  const lost = phrase?.harmonies.some((h, i, all) => i && h.root === 0 && all[i - 1].key === h.key && mod(all[i - 1].bass.m + 1, 12) === mod(h.key.pc, 12) && h.voices[0].m !== all[i - 1].voices[0].m + 1);
+  return lost && !bent ? null : phrase;
+}
+
 /** So many tries keep to the chosen key; with few sequences some keys cannot be reached. */
 const AIMED = 200;
 export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Random = Math.random, wanted?: SequenceId | null, home?: SpelledKey): Phrase | null {
@@ -483,24 +524,8 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     const second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r, s.need) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r, s.need) : null;
     const d = draft(form, key, id, second, r, whole, tries < AIMED ? aim : undefined);
     if (!d) continue;
-    const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form).map((x) => ({ ...x, four: true })) : slots(d.list, form);
-    // two different chords in a row, and a playable bass
-    if (list.some((x, i) => i && Math.abs(x.bass.m - list[i - 1].bass.m) > 12)) continue;
-    if (list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) continue;
-    const way = search(list);
-    if (!way) continue;
-    // the figures tell the metre; a bar of three crotchets has one harmony
-    const triple = s.decoration !== 'none' && list.every((x) => x.chord.dur % 1 === 0) && r() < 0.4, long = triple ? 1.5 : 1;
-    let at = 0;
-    const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
-    const plain = toLines(harmonies);
-    let phrase: Phrase = { form, triple, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, triple, r) ?? plain, beats: at };
-    if (s.four) {
-      const notes = violaNotes(harmonies, phrase.plain, phrase.lines);
-      harmonies.forEach((h, i) => (h.viola = notes[i]));
-      const same = phrase.lines === plain, slow = [...plain, ...violaLine(harmonies, notes, [])];
-      phrase = { ...phrase, plain: slow, lines: same ? slow : [...phrase.lines, ...violaLine(harmonies, notes, phrase.lines)] };
-    }
+    let phrase = compose(d, form, s, r);
+    if (!phrase) continue;
     // the last bars come once more in nearly half of the ritornellos, the head in a third
     if (whole && d.parts.at(-1)!.id === 'confirm' && r() < 0.6) phrase = repeated(phrase, phrase.parts.length - 1);
     if (whole && r() < 0.35) phrase = repeated(phrase, 0);

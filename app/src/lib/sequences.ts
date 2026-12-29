@@ -30,6 +30,8 @@ export interface Chord {
   pairs?: [Pitch, Pitch][];
   /** a dominant: its dissonances may enter without preparation */
   dominant?: boolean;
+  /** the viola adds no seventh */
+  bare?: boolean;
   /** the bass is the dissonance (4/2) and resolves down */
   bassDissonant?: boolean;
   /** over a held bass note dissonances are free */

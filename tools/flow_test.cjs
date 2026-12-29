@@ -402,13 +402,37 @@ const tests = {
     await button(p, 'Prüfen').click();
     assert.match(await p.getByRole('status').innerText(), /Bass: [1-7].*Akkorde: [IV].*(keine Modulation|Modulation nach)/s);
     await p.getByLabel('Bass hervorheben').check();
-    await button(p, 'Akkord 1 hören').click();
+    await p.locator('.slot').first().click();
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
     await button(p, 'Weiter').click();
     await p.getByText('Aufgabe 2 von 10').waitFor();
     assert.equal(await p.getByLabel('Bass hervorheben').count(), 0);
     await button(p, 'Auswahl ändern').click();
     await button(p, '10 Aufgaben starten').waitFor();
+  },
+
+  async 'degrees: very hard progressions with diminutions'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Basstöne').click();
+    assert.equal(await button(p, 'sehr schwer').count(), 0);
+    await button(p, 'Folgen').click();
+    await button(p, 'sehr schwer').click();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await p.locator('.score').count(), 0);
+      const slots = await p.locator('.slot').count();
+      for (let k = 0; k < slots; k++) await button(p, 'Stufe 1').click();
+      await button(p, 'nein').click();
+      await button(p, 'Prüfen').click();
+      assert.equal(await p.locator('.score').count(), 1);
+      await p.getByLabel('Ohne Verzierungen hören').check();
+      await p.getByLabel('Ohne Verzierungen hören').uncheck();
+      await p.locator('.slot').first().click();
+      if (process.env.SHOT && i < 4) await p.screenshot({ path: process.env.SHOT.replace('.png', `${i}.png`), fullPage: true });
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
   },
 
   async 'degrees: weak spots come back, are listed and can be practised'(p) {

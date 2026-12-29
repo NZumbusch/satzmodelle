@@ -1,11 +1,20 @@
 // Asking weak spots more often: weights, and mistakes that come back in the same round (pure, tested).
-type Random = () => number;
+export type Random = () => number;
 
 /** How often something should be asked, 1 = secure. What is missing here counts as new. */
 export type Need = Record<string, number>;
 /** Share of errors assumed for something new, and how much errors weigh: always wrong = asked five times as often as secure. */
 export const PRIOR = 0.25, STRENGTH = 4;
 export const needOf = (need: Need | undefined, id: string | number) => (need ? need[id] ?? 1 + STRENGTH * PRIOR : 1);
+
+export function shuffle<T>(list: T[], r: Random): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 export function pickBy<T>(list: T[], weight: (x: T) => number, r: Random): T {
   let at = r() * list.reduce((a, x) => a + weight(x), 0);

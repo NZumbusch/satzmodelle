@@ -9,8 +9,8 @@
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { settings, t } from '../lib/state.svelte';
 
-  let { p, beat, decorated, until, plain = $bindable(false), front = $bindable(false) }: {
-    p: Phrase; /** seconds of a half note */ beat: number; /** there are figures that can be left out */ decorated: boolean; /** the last chord that was heard */ until?: number; plain?: boolean; front?: boolean;
+  let { p, beat, decorated, until, onswitch, plain = $bindable(false), front = $bindable(false) }: {
+    p: Phrase; /** seconds of a half note */ beat: number; /** there are figures that can be left out */ decorated: boolean; /** the last chord that was heard */ until?: number; /** after a change of the two switches */ onswitch?: () => void; plain?: boolean; front?: boolean;
   } = $props();
 
   const stop = $derived(until === undefined ? p.harmonies.length : until + 1);
@@ -28,16 +28,16 @@
 </script>
 
 {#if decorated}
-  <label class="check"><input type="checkbox" bind:checked={plain} />{t('phr.plain')}</label>
+  <label class="check"><input type="checkbox" bind:checked={plain} onchange={onswitch} />{t('phr.plain')}</label>
 {/if}
-<label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
+<label class="check"><input type="checkbox" bind:checked={front} onchange={onswitch} />{t('mix.front')}</label>
 {#each p.parts as part, i}{#if !part.again && part.from < stop}
   {@const end = Math.min(part.to, stop)}
   {@const to = Math.min(part.to + 1, stop)}
   {@const from = p.harmonies[part.from].at}
   <div class="part">
     <div class="head">
-      <span><span class="muted small">{place(i)}</span><strong>{partName(part)}</strong>{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>
+      {#if p.parts.length > 1}<span><span class="muted small">{place(i)}</span><strong>{partName(part)}</strong>{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>{:else}<strong>{t('phr.score')}</strong>{/if}
       <button class="btn" aria-label={t('phr.hear', { part: partName(part) })} onclick={() => play(excerpt(p, part.from, end, !plain))}>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
       </button>
@@ -47,7 +47,7 @@
     {#if isSequence(part.id)}<p class="muted small">{t(`seq.${part.id}.hint`)}</p>{/if}
   </div>
 {/if}{/each}
-<p class="muted small">{t('score.legend')} {t('phr.pale')}</p>
+<p class="muted small">{t('score.legend')}{p.parts.length > 1 ? ` ${t('phr.pale')}` : ''}</p>
 
 <style>
   p { margin: 0; }

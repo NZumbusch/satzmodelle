@@ -77,7 +77,7 @@
       by: tally(done.flatMap((y, i) => [round[i].key.minor ? 'minor' : 'major', round[i].form].map((id) => ({ id, ok: y.bass === 'all' && y.models === 'all' })))),
     }, { kind: 'phrase', phrase: slim(round[at]), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right: g.bass === 'all' && g.models === 'all', bass: g.bass, models: g.models });
   }
-  const next = $derived(round.length && grades.filter((x) => x.bass === 'all' && x.models === 'all').length >= round.length * 0.9 ? harder(level) : undefined);
+  const next = $derived(round.length && grades.filter((x) => x.bass === 'all' && x.models === 'all').length >= round.length * 0.9 ? harder(level, 'phrase') : undefined);
   function raise() {
     if (next) settings.levels.phrase = next;
     saveSettings();

@@ -1,8 +1,11 @@
 // Hearing scale degrees after a cadence: bass notes, chords and progressions, also with a modulation.
-// Pure: builds the questions as MIDI chords (bass first) and checks the answers.
+// Pure: builds the questions as MIDI chords (bass first) and checks the answers. Progressions are set by the engine of the passages.
 import { cadence } from './cadence';
 import type { Key } from './keys';
-import { needOf, share, type Need } from './need';
+import type { Decoration } from './diminution';
+import { needOf, share, shuffle, type Need, type Random } from './need';
+import { homeKey, relatedKey, setChords, type Phrase, type Shape } from './phrases';
+import type { SpelledKey } from './sequences';
 
 export type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
@@ -19,6 +22,10 @@ export interface DegreeSettings {
   length: number;
   /** progressions: some of them modulate */
   modulation: boolean;
+  /** progressions: dominants and II also with their sevenths */
+  sevenths?: boolean;
+  /** progressions: diminutions in the voices */
+  decoration?: Decoration;
 }
 
 export interface Question {
@@ -28,7 +35,9 @@ export interface Question {
   /** accepted degrees per chord; the first is the one shown. After a modulation: in the new key. In a progression they are those of the bass note. */
   accepted: number[][];
   /** progressions: the degrees of the chords themselves, for the solution */
-  chordDegrees?: { degrees: number[]; sixth: boolean }[];
+  chordDegrees?: { degrees: number[]; shape: Shape }[];
+  /** progressions: the voices */
+  phrase?: Phrase;
   /** degree of the home key that becomes the new tonic; 0 = no modulation */
   target: number;
   /** index of the first chord counted in the new key */
@@ -47,7 +56,6 @@ export const MIN_MODULATING = 5;
 export const TARGETS = { major: [2, 3, 4, 5, 6], minor: [3, 4, 5, 6] };
 export const targets = (k: Key) => (k.minor ? TARGETS.minor : TARGETS.major);
 
-export type Random = () => number;
 const pick = <T>(list: T[], r: Random): T => list[Math.floor(r() * list.length)];
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 
@@ -83,73 +91,16 @@ const LOW = 41, HIGH = 59; // bass F2–B3
 const bassNotes = (pc: number) => [pc + 36, pc + 48].filter((m) => m >= LOW && m <= HIGH);
 const nearest = (list: number[], to: number) => list.reduce((a, b) => (Math.abs(b - to) < Math.abs(a - to) ? b : a));
 
-/** A chord to be voiced: its key, degree and the pitch class in the bass if that is not the root. */
-interface Step { key: Key; degree: number; bass?: number }
-const DIM = 6;
-
 /** Every complete chord of bass and three upper voices without a doubled leading note, with what speaks against it. */
-function voicings({ key, degree, bass }: Step): { v: number[]; cost: number }[] {
-  const pcs = triad(key, degree), leading = degreePc(key, 7), low = bass ?? pcs[0], out: { v: number[]; cost: number }[] = [];
+function voicings(key: Key, pcs: number[], low: number): { v: number[]; cost: number }[] {
+  const leading = degreePc(key, 7), out: { v: number[]; cost: number }[] = [];
   const notes = Array.from({ length: 25 }, (_, i) => 55 + i).filter((m) => pcs.includes(mod12(m)));
-  const soft = mod12(pcs[2] - pcs[0]) === DIM; // a diminished chord likes its third doubled
   for (const b of bassNotes(low)) for (const x of notes) for (const y of notes) for (const z of notes) {
-    if (x > y || y > z || z - x > 12 || x <= b) continue;
-    const v = [b, x, y, z], have = v.map(mod12), times = (p: number) => have.filter((q) => q === p).length;
+    if (!(x < y && y < z) || z - x > 12 || x <= b) continue;
+    const have = [b, x, y, z].map(mod12), times = (p: number) => have.filter((q) => q === p).length;
     if (!pcs.every((p) => have.includes(p)) || times(leading) > 1) continue;
-    const third = times(pcs[1]) > 1;
-    out.push({ v, cost: (soft ? (third ? 0 : 4) : third ? (low === pcs[1] ? 10 : 3) : 0) + Math.max(0, x - b - 16) + (x === y || y === z ? 4 : 0) });
+    out.push({ v: [b, x, y, z], cost: (times(pcs[1]) > 1 ? 3 : 0) + Math.max(0, x - b - 16) });
   }
-  return out;
-}
-
-/** What speaks against going from one chord to the next. */
-function motion(p: number[], v: number[], from: Step, to: Step): number {
-  let s = Math.abs(v[0] - p[0]) * 0.3;
-  const bass = Math.abs(v[0] - p[0]);
-  if (bass > 7) s += bass === 12 ? 3 : 12;
-  if (bass === 6) s += 3;
-  const leading = degreePc(from.key, 7), sixth = [from.key, to.key].filter((k) => k.minor).map((k) => degreePc(k, 6));
-  // the leading note of a dominant goes up
-  const leads = (from.degree === 5 || from.degree === 7) && [leading, mod12(leading + 1)].some((x) => triad(to.key, to.degree).includes(x));
-  for (let i = 0; i < 4; i++) {
-    const step = v[i] - p[i], size = Math.abs(step);
-    if (leads && mod12(p[i]) === leading && step !== 1 && step !== 0) s += 80;
-    // no augmented second between the sixth and seventh of a minor key
-    if (size === 3 && sixth.some((x) => (mod12(p[i]) === x && mod12(v[i]) === mod12(x + 3)) || (mod12(v[i]) === x && mod12(p[i]) === mod12(x + 3)))) s += 80;
-    if (i) {
-      s += size + (size > 7 ? 12 : size === 6 ? 10 : size > 4 ? 2 : 0);
-      if (v[i] < p[i - 1] || (i < 3 && v[i] > p[i + 1])) s += 5;
-    }
-    for (let j = i + 1; j < 4; j++) {
-      const now = mod12(v[j] - v[i]);
-      if (now !== 0 && now !== 7) continue;
-      if (step && v[j] !== p[j] && now === mod12(p[j] - p[i])) s += 80;
-      // hidden ones between the outer voices
-      else if (i === 0 && j === 3 && step * (v[3] - p[3]) > 0 && Math.abs(v[3] - p[3]) > 2) s += 8;
-    }
-  }
-  return s;
-}
-
-/** The smoothest way through all chords, from the last chord of the cadence on. */
-function voiceAll(list: Step[], start?: number[]): number[][] {
-  const home: Step = { key: list[0].key, degree: 1 };
-  let ways: { v: number[]; cost: number; before?: (typeof ways)[number] }[] = start ? [{ v: start, cost: 0 }] : [];
-  list.forEach((to, i) => {
-    const from = i ? list[i - 1] : home;
-    ways = voicings(to).map(({ v, cost }) => {
-      if (!ways.length) return { v, cost: cost + Math.abs(v[3] - 72) };
-      let best = ways[0], least = Infinity;
-      for (const w of ways) {
-        if (w.cost >= least) continue;
-        const c = w.cost + motion(w.v, v, from, to);
-        if (c < least) [best, least] = [w, c];
-      }
-      return { v, cost: least + cost, before: best };
-    });
-  });
-  const out: number[][] = [];
-  for (let w: (typeof ways)[number] | undefined = ways.reduce((a, b) => (b.cost < a.cost ? b : a)); w && out.length < list.length; w = w.before) out.unshift(w.v);
   return out;
 }
 
@@ -180,40 +131,67 @@ function walks(length: number, to: number): number[][] {
   return fit.length ? fit : list.filter((w) => w.at(-1) !== to);
 }
 
-function modulating(key: Key, s: DegreeSettings, r: Random): Question {
-  const target = pick(targets(key), r), to = targetKey(key, target);
-  const all = pivots(key, to);
-  const chosen = all.filter(([h, n]) => s.degrees.includes(h) || s.degrees.includes(n));
-  const [h, n] = pick(chosen.length ? chosen : all, r);
-  // usual steps from I to the common chord, then the cadence in the new key
-  const start = pick(walks(Math.max(MIN_MODULATING, s.length) - 3, h), r);
-  const list = [...start.map((degree) => ({ key, degree })), { key, degree: h }, { key: to, degree: 5 }, { key: to, degree: 1 }];
-  const accepted = [...start.map((d) => [d]), [...new Set([h, n])], [5], [1]];
-  return {
-    kind: 'progression', key, target, chords: voiceAll(list, cadence(key).at(-1)),
-    accepted, chordDegrees: accepted.map((degrees) => ({ degrees, sixth: false })), newFrom: start.length + 1,
-  };
+/** The degree in the bass of a chord (1–7). */
+const BASS: Record<Shape, number> = { root: 0, sixth: 2, seventh: 0, sixfive: 2, second: 6 };
+const bassOf = (degree: number, shape: Shape) => ((degree - 1 + BASS[shape]) % 7) + 1;
+/** Degrees that can be in the bass of a progression without modulation. */
+export const bassDegrees = (s: DegreeSettings) =>
+  [...new Set(s.degrees.flatMap((d) => [d, ...(s.inversions ? [bassOf(d, 'sixth')] : []), ...(s.inversions && s.sevenths && d === 5 ? [4] : [])]))].sort((a, b) => a - b);
+
+/** Root position, inversions and sevenths where they fit; `common`: the place of a chord that belongs to two keys. */
+function shapes(list: number[], s: DegreeSettings, minor: boolean, r: Random, common = -1): Shape[] {
+  const out: Shape[] = [];
+  list.forEach((d, i) => {
+    const next = list[i + 1], before = out[i - 1], x = r();
+    if (before === 'second') return out.push('sixth');
+    // a progression ends in root position, and the leading note in the bass leads to the root
+    if (next === undefined || (i && d === 1 && bassOf(list[i - 1], before) === 7)) return out.push('root');
+    if (d === 5 && next === 1) {
+      if (s.inversions && s.sevenths && x < 0.15 && i + 2 < list.length) return out.push('second');
+      if (s.inversions && x < 0.4) return out.push(s.sevenths && r() < 0.6 ? 'sixfive' : 'sixth');
+      return out.push(s.sevenths && r() < 0.5 ? 'seventh' : 'root');
+    }
+    if (s.inversions && s.sevenths && i !== common && d === 2 && next === 5 && x < 0.3) return out.push('sixfive');
+    // diminished triads like the sixth chord best
+    out.push(s.inversions && d !== 5 && x < (d === 7 || (d === 2 && minor) ? 0.7 : 0.3) ? 'sixth' : 'root');
+  });
+  return out;
 }
 
-/** The bass of a chord as a degree: its root, or its third in a first inversion. */
-const bassOf = (degree: number, sixth: boolean) => (sixth ? ((degree + 1) % 7) + 1 : degree);
-/** Degrees that can be in the bass of a progression without modulation. */
-export const bassDegrees = (s: DegreeSettings) => [...new Set(s.degrees.flatMap((d) => (s.inversions ? [d, bassOf(d, true)] : [d])))].sort((a, b) => a - b);
+/** Seconds of a minim: held chords slower than figures. */
+export const paceOf = (s: DegreeSettings) => (s.decoration && s.decoration !== 'none' ? 1 : 1.3);
 
-/** Where a first inversion fits: not at the end, and a dominant with its leading note in the bass only before I. */
-const sixthFits = (list: number[], i: number) => i < list.length - 1 && (list[i] !== 5 || list[i + 1] === 1);
+/** One progression, set by the engine of the passages. */
+function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulates: boolean, r: Random): Question {
+  const degrees = s.degrees.length ? s.degrees : DEFAULT_DEGREES.degrees, length = s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length;
+  const rich = !!s.decoration && s.decoration !== 'none';
+  for (let tries = 0; ; tries++) {
+    let list = progression(degrees, modulates ? 0 : length, r), target = 0, to = home, both: number[] = [];
+    if (modulates) {
+      target = pick(targets(home), r);
+      to = relatedKey(home, target - 1);
+      const all = pivots(home, to), chosen = all.filter(([h, n]) => s.degrees.includes(h) || s.degrees.includes(n));
+      both = pick(chosen.length ? chosen : all, r);
+      // usual steps from I to the common chord, then the cadence in the new key
+      list = [...pick(walks(length - 3, both[0]), r), both[0], 5, 1];
+    }
+    const newFrom = modulates ? list.length - 2 : undefined, inNew = (i: number) => newFrom !== undefined && i >= newFrom;
+    const form = shapes(list, s, home.minor, r, modulates ? list.length - 3 : -1);
+    // with figures the last chord comes on a strong beat
+    const dur = (i: number) => (i === list.length - 1 || (rich && i === list.length - 2 && i % 2 === 0) ? 2 : 1);
+    const phrase = setChords(list.map((d, i) => ({ key: inNew(i) ? to : home, degree: d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true }, r, tries > 60);
+    if (!phrase) continue;
+    const chordDegrees = list.map((d, i) => ({ degrees: modulates && i === newFrom! - 1 ? [...new Set(both)] : [d], shape: form[i] }));
+    return {
+      kind: 'progression', key: home, target, newFrom, phrase, chordDegrees,
+      accepted: chordDegrees.map((x) => x.degrees.map((d) => bassOf(d, x.shape))),
+      chords: phrase.harmonies.map((h) => [...h.voices, ...(h.viola ? [h.viola] : [])].map((p) => p.m).sort((a, b) => a - b)),
+    };
+  }
+}
 
 /* ---- questions */
 export const playsMinor = (s: DegreeSettings, r: Random) => s.mode === 'minor' || (s.mode === 'both' && r() < 0.5);
-
-export function shuffle<T>(list: T[], r: Random): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 /** The same degree again, in another octave, position or key. */
 export function again(q: Question, s: DegreeSettings, r: Random = Math.random): Question {
@@ -235,29 +213,24 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND,
     return all[worth.indexOf(Math.max(...worth))];
   };
   const modulates = shuffle(order.map((_, i) => i % 2 === 0), r);
-  let key = newKey();
+  let key = newKey(), home = homeKey(key.minor, r);
   return order.map((degree, i) => {
-    if (i && s.newKey) key = newKey();
+    if (i && s.newKey) [key, home] = [newKey(), homeKey(playsMinor(s, r), r)];
     if (s.kind === 'bass') {
       const chords = [[pick(bassNotes(degreePc(key, degree)), r)]];
       return { kind: s.kind, key, target: 0, chords, accepted: [[degree]] };
     }
     if (s.kind !== 'progression') return { kind: 'chord', key, target: 0, chords: [chordOn(key, degree, s.inversions && r() < 0.5)], accepted: [[degree]] };
-    if (s.modulation && modulates[i]) return useful(() => modulating(key, s, r), (x) => x.accepted.map(([d]) => d));
-    const list = useful(() => progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r).map((d, i, all) => ({ d, sixth: s.inversions && sixthFits(all, i) && r() < 0.5 }))
-      // the leading note in the bass leads to the root
-      .map((x, i, all) => ({ ...x, sixth: x.sixth && !(i && x.d === 1 && bassOf(all[i - 1].d, all[i - 1].sixth) === 7) })),
-      (x) => x.map(({ d, sixth }) => bassOf(d, sixth)));
-    return {
-      kind: s.kind, key, target: 0, accepted: list.map(({ d, sixth }) => [bassOf(d, sixth)]), chordDegrees: list.map(({ d, sixth }) => ({ degrees: [d], sixth })),
-      chords: voiceAll(list.map(({ d, sixth }) => ({ key, degree: d, bass: sixth ? triad(key, d)[1] : undefined })), cadence(key).at(-1)),
-    };
+    return useful(() => progressionQuestion(home, s, s.modulation && modulates[i], r), (x) => x.accepted.map(([d]) => d));
   });
 }
 
 /** One chord as it is heard after the cadence. */
 export function chordOn(key: Key, degree: number, inverted = false): number[] {
-  return voiceAll([{ key, degree, bass: triad(key, degree)[inverted ? 1 : 0] }], cadence(key).at(-1))[0];
+  const pcs = triad(key, degree), before = cadence(key).at(-1)!;
+  // near the last chord of the cadence
+  const far = (x: { v: number[]; cost: number }) => x.cost + x.v.reduce((n, m, i) => n + Math.abs(m - before[i]), 0);
+  return voicings(key, pcs, pcs[inverted ? 1 : 0]).reduce((a, b) => (far(b) < far(a) ? b : a)).v;
 }
 
 /** A degree to compare with, played like the question. */
