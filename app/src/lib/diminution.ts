@@ -24,20 +24,20 @@ type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
  * In 3/4 the first half is played twice; where no note begins in the middle, the form for three crotchets follows a |.
  */
 type Shape = string;
-const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', SUSPEND = '2~lkt';
+const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', SUSPEND = '2~lkt', STEPS = ['2tuvu', '2t1de2dt', '2tdtS'];
 /** A motif is one to four figures in turn. */
 interface Motif { figures: Shape[]; weight: number }
 /** "weight figure" or "weight figure figure" */
 const motifs = (...list: string[]) => list.map((x): Motif => { const [weight, ...figures] = x.split(' '); return { figures, weight: Number(weight) }; });
 const TOP: Record<Form, Motif[]> = {
   tutti: motifs(
-    '3 2tttt', '3 2tttt tklktklk', '3 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 2tttS', '2 tklktklk 2tttt', '1 tklktklk',
+    '1 2tttt', '2 2tttt tklktklk', '1 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 2tttS', '1 tklktklk 2tttt', '1 tklktklk',
     // quavers along the scale and across the chord
-    '3 2tdef', '2 2tded', '2 2tuvw', '3 2tklm', '2 2tbab', '3 2ttuu 2tttt', '2 2t4t2k|2t4t4k2t', '2 2t4a2t', '3 2tk.x', '2 4t2tS',
+    '3 2tdef', '2 2tded', '2 2tuvw', '3 2tklm', '2 2tbab', '1 2ttuu 2tttt', '3 2tuvu', '2 2tudt', '3 2tdtS', '3 2tQRS', '2 2t4t2k|2t4t4k2t', '2 2t4a2t', '3 2tk.x', '2 4t2tS',
     // quavers with a turn
     '3 2t1de2dt', '3 2t1de2fg', '2 2t1uv2wy', '3 2t1uv2ut tklktklk', '2 2t1ed2tt', '2 2t1edtuvw', '2 2ttt1RS', '2 2tt1def', '2 2t1tu2vt|2t1tu2vuvt', '2 4t1uvwy', '2 6t1RS|4t6t1RS',
     // semiquavers
-    '3 tdtuvuvw', '2 tdefedtu', '2 tutdefgh', '2 tutuvuvu', '2 tuvwyvut', '2 4t1PQRS', '1 tdutvuwv', '2 1tdef4e 2tttt', '1 1tu6a', '1 1t2ttt1t', '1 2t1tt2tt 2tklk',
+    '4 tdtuvuvw', '4 tdefedtu', '3 tutdefgh', '3 tdtuPQRS', '2 tuvutdtu', '2 2tu1vutd', '2 tutuvuvu', '2 tuvwyvut', '2 4t1PQRS', '1 tdutvuwv', '2 1tdef4e 2tttt', '1 1tu6a', '1 1t2ttt1t', '1 2t1tt2tt 2tklk',
   ),
   solo: motifs(
     // across the strings
@@ -50,12 +50,12 @@ const TOP: Record<Form, Motif[]> = {
   ),
 };
 const CADENCE: Record<Form, Motif[]> = {
-  tutti: motifs('3 2tttt', '2 2tttt tklktklk', '2 2t1uv2ut 2tktk', '2 2tttS', '1 tdefedtu 2tktk', '2 2t1de2dt', '1 2tktk', '2 4tt', '1 2ttt1RS'),
+  tutti: motifs('1 2tttt', '1 2tttt tklktklk', '2 2tuvu', '2 2tQRS', '2 tdtuPQRS', '2 2t1uv2ut 2tktk', '2 2tttS', '1 tdefedtu 2tktk', '2 2t1de2dt', '1 2tktk', '2 4tt', '1 2ttt1RS'),
   solo: motifs('2 tdtuPQRS', '2 tdefedtu', '2 tvutdutd', '2 tklktklk', '1 tdtu2tk', '1 tuvu2tk', '1 2t1de2dt', '1 6t1RS|4t6t1RS', '2 tbabtbab', '1 tvuvtvuv'),
 };
 const BASS: Record<Form | 'cadence', Motif[]> = {
   tutti: motifs('7 2tttt', '4 4tt', '1 ~', '2 6t2t|4t6t2t', '3 2t1oO2ot', '3 2tuvu', '2 tttttttt', '2 2tuvt|4t2uvwv', '3 2tttS', '2 2tatS', '2 2tQRS', '2 4to', '2 2toto', '1 2toot', '2 2tktt', '1 4t2t1de', '1 2tdtk', '2 2tdto', '1 2tdtS', '1 5t1QRS|4t5t1QRS', '1 2t1ed2tt', '1 2t1tu2vt|2t1tu2vuvt'),
-  solo: motifs('8 ~', '4 4tt', '2 4t.', '3 2tttt', '2 2tuvt|4t2uvwv', '1 2tuvu', '1 2t.t.', '1 2t.tS', '1 2tatS', '1 2tQRS', '2 4tS', '1 4tk', '1 2tdtk', '1 2tdef', '1 2tdto', '1 2toot', '1 4to'),
+  solo: motifs('7 ~', '3 4tt', '2 4t.', '1 2tttt', '3 2tuvt|4t2uvwv', '2 2tuvu', '2 2tklk', '1 2totS', '1 2t.t.', '1 2t.tS', '1 2tatS', '2 2tQRS', '3 4tS', '2 4tk', '1 2tdtk', '2 2tdef', '2 2tdto', '1 2toot', '2 4to', '2 2tkKt', '1 2t1de2dt', '1 2tt1PQRS'),
   cadence: motifs('3 4tt', '3 2tttt', '2 2tatS', '2 2toto 2tatS', '2 2tdto', '2 2tQRS', '2 4to'),
 };
 /** What all play together in octaves, as at the beginning of many tuttis. */
@@ -286,7 +286,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       if (!chosen) {
         const [b, a, t] = wanted(c, motif!);
         const plain = (x: Shape, ...simple: Shape[]) => (x === HOLD ? [x] : [x, ...simple]);
-        search: for (const bass of plain(b, REPEAT, HOLD)) for (const top of plain(t, BROKEN, '2tt1tklk', REPEAT, HOLD)) for (const alto of plain(a, REPEAT, HOLD))
+        search: for (const bass of plain(b, REPEAT, HOLD)) for (const top of plain(t, ...(form === 'tutti' ? STEPS : []), BROKEN, '2tt1tklk', REPEAT, HOLD)) for (const alto of plain(a, REPEAT, HOLD))
           if ((chosen = figures(c, bass, alto, top))) break search;
       }
       (chosen ?? c.h.voices.map((p): Figure => [{ p, n: c.n, tie: true }])).forEach((notes, v) => {

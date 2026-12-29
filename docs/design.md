@@ -92,6 +92,7 @@ follow from that and from feedback while using it on a tablet.
   together, in solos the bass is calmer and the middle voice held, after the beat or silent. Two bars seldom repeat one
   figure: others answer it and it returns; in a sequence the answer comes within the bar, so that the steps stay alike.
   Now and then the bass has the semiquavers and the violins go in quavers.
+  Repeated notes, steps and leaps of each voice are about as frequent as there.
 - **Openings and closes follow the bass steps of the scores**: to and fro between tonic and dominant or fourth degree,
   closes on 4 – 5 – 1, 3 – 4 – 5 – 1 or 4 – 1 – 5 – 1, some of them hurried, with a harmony on each quaver.
 - **A tutti may begin in unison and end with an epilogue**, as about every tenth bar of the tuttis is in unison. The
