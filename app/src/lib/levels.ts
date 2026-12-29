@@ -40,7 +40,7 @@ const BASE: DegreeSettings = { kind: 'bass', degrees: [1, 4, 5], mode: 'major', 
 export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup): HearingSetup {
   // against the clock only the name is asked
   if (level === 'own') return kind === 'speed' || (kind === 'model' && own.models.hidden) ? { ...own, models: { ...own.models, bass: false } } : own;
-  const degrees = { ...BASE, ...(isModel(kind) || isPassage(kind) ? {} : DEGREES[kind][level]), kind };
+  const degrees = { ...BASE, ...(isModel(kind) || isPassage(kind) ? {} : DEGREES[kind][level]), kind, ...(kind === 'progression' && own.degrees.leaps ? { leaps: true } : {}) };
   if (level !== 'easy') Object.assign(degrees, isModel(kind) || isPassage(kind) ? { mode: 'both', newKey: level !== 'medium' } : {});
   const byLevel = <T>(easy: T, medium: T, hard: T) => ({ easy, medium, hard, expert: hard })[level];
   return {

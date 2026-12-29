@@ -26,7 +26,12 @@ export interface DegreeSettings {
   sevenths?: boolean;
   /** progressions: diminutions in the voices */
   decoration?: Decoration;
+  /** progressions: the bass leaps a lot, also to other octaves, and to the leading note of the dominant */
+  leaps?: boolean;
 }
+/** The raised fourth degree, as an answer beside 1–7. */
+export const RAISED = 8;
+export const degreeName = (d: number) => (d === RAISED ? '♯4' : String(d));
 
 export interface Question {
   kind: DegreeKind;
@@ -35,7 +40,7 @@ export interface Question {
   /** accepted degrees per chord; the first is the one shown. After a modulation: in the new key. In a progression they are those of the bass note. */
   accepted: number[][];
   /** progressions: the degrees of the chords themselves, for the solution */
-  chordDegrees?: { degrees: number[]; shape: Shape }[];
+  chordDegrees?: { degrees: number[]; shape: Shape; /** dominant of the next chord */ applied?: boolean }[];
   /** progressions: the voices */
   phrase?: Phrase;
   /** degree of the home key that becomes the new tonic; 0 = no modulation */
@@ -134,9 +139,10 @@ function walks(length: number, to: number): number[][] {
 /** The degree in the bass of a chord (1–7). */
 const BASS: Record<Shape, number> = { root: 0, sixth: 2, seventh: 0, sixfive: 2, second: 6 };
 const bassOf = (degree: number, shape: Shape) => ((degree - 1 + BASS[shape]) % 7) + 1;
+const ordered = (list: number[]) => list.sort((a, b) => (a === RAISED ? 4.5 : a) - (b === RAISED ? 4.5 : b));
 /** Degrees that can be in the bass of a progression without modulation. */
 export const bassDegrees = (s: DegreeSettings) =>
-  [...new Set(s.degrees.flatMap((d) => [d, ...(s.inversions ? [bassOf(d, 'sixth')] : []), ...(s.inversions && s.sevenths && d === 5 ? [4] : [])]))].sort((a, b) => a - b);
+  ordered([...new Set([...(s.leaps ? [RAISED] : []), ...s.degrees.flatMap((d) => [d, ...(s.inversions ? [bassOf(d, 'sixth')] : []), ...(s.inversions && s.sevenths && d === 5 ? [4] : [])])])]);
 
 /** Root position, inversions and sevenths where they fit; `common`: the place of a chord that belongs to two keys. */
 function shapes(list: number[], s: DegreeSettings, minor: boolean, r: Random, common = -1): Shape[] {
@@ -177,14 +183,17 @@ function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulates: boo
     }
     const newFrom = modulates ? list.length - 2 : undefined, inNew = (i: number) => newFrom !== undefined && i >= newFrom;
     const form = shapes(list, s, home.minor, r, modulates ? list.length - 3 : -1);
+    // II or IV before the dominant becomes the dominant of the dominant, with the raised fourth degree in the bass
+    const applied = list.map((d, i) => !!s.leaps && i > 0 && [2, 4].includes(d) && list[i + 1] === 5 && !inNew(i + 1) && r() < 0.7);
+    applied.forEach((x, i) => { if (x) [form[i], form[i + 1]] = [r() < 0.6 ? 'sixfive' : 'sixth', 'root']; });
     // with figures the last chord comes on a strong beat
     const dur = (i: number) => (i === list.length - 1 || (rich && i === list.length - 2 && i % 2 === 0) ? 2 : 1);
-    const phrase = setChords(list.map((d, i) => ({ key: inNew(i) ? to : home, degree: d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true }, r, tries > 60);
+    const phrase = setChords(list.map((d, i) => ({ key: applied[i] ? relatedKey(home, 4) : inNew(i) ? to : home, degree: applied[i] ? 4 : d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true, leaps: s.leaps }, r, tries > 60);
     if (!phrase) continue;
-    const chordDegrees = list.map((d, i) => ({ degrees: modulates && i === newFrom! - 1 ? [...new Set(both)] : [d], shape: form[i] }));
+    const chordDegrees = list.map((d, i) => ({ degrees: modulates && i === newFrom! - 1 ? [...new Set(both)] : [applied[i] ? 5 : d], shape: form[i], ...(applied[i] ? { applied: true } : {}) }));
     return {
       kind: 'progression', key: home, target, newFrom, phrase, chordDegrees,
-      accepted: chordDegrees.map((x) => x.degrees.map((d) => bassOf(d, x.shape))),
+      accepted: chordDegrees.map((x) => x.applied ? [RAISED] : x.degrees.map((d) => bassOf(d, x.shape))),
       chords: phrase.harmonies.map((h) => [...h.voices, ...(h.viola ? [h.viola] : [])].map((p) => p.m).sort((a, b) => a - b)),
     };
   }

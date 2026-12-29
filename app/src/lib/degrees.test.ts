@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DEGREES, bassDegrees, check, chordOn, degreePc, emptyAnswer, example, makeRound, nextDegree, pivots, progression, targetKey, targets, triad, type DegreeSettings } from './degrees';
+import { DEFAULT_DEGREES, bassDegrees, check, RAISED, chordOn, degreePc, emptyAnswer, example, makeRound, nextDegree, pivots, progression, targetKey, targets, triad, type DegreeSettings } from './degrees';
 import type { Key } from './keys';
 
 /** repeatable random numbers */
@@ -77,7 +77,7 @@ describe('a round', () => {
   });
   const levels: Partial<DegreeSettings>[] = [{ degrees: [1, 4, 5], length: 3 }, { degrees: [1, 2, 4, 5, 6] }, { degrees: [1, 2, 3, 4, 5, 6, 7], length: 5, inversions: true, newKey: true, modulation: true },
     { degrees: [1, 2, 3, 4, 5, 6, 7], length: 6, inversions: true, newKey: true, modulation: true, sevenths: true, decoration: 'both' }];
-  const rounds = (seeds: number) => levels.flatMap((over) => Array.from({ length: seeds }, (_, i) => makeRound(set({ kind: 'progression', mode: 'both', ...over }), random(i + 1))).flat());
+  const rounds = (seeds: number) => [...levels, ...levels.map((x) => ({ ...x, leaps: true }))].flatMap((over) => Array.from({ length: seeds }, (_, i) => makeRound(set({ kind: 'progression', mode: 'both', ...over }), random(i + 1))).flat());
   const mod = (n: number) => ((n % 12) + 12) % 12;
   it('the voices keep the rules: no parallels, no augmented seconds, the leading note does not leap away', () => {
     const faults: string[] = [];
@@ -104,7 +104,7 @@ describe('a round', () => {
       if (q.newFrom !== undefined) modulated++;
       if (q.phrase!.lines !== q.phrase!.plain) asked++;
       q.chords.forEach((c, i) => {
-        const x = chords[i], k = q.newFrom !== undefined && i >= q.newFrom ? targetKey(q.key, q.target) : q.key, own = triad(k, x.degrees[0]);
+        const x = chords[i], k = x.applied ? targetKey(q.key, 5) : q.newFrom !== undefined && i >= q.newFrom ? targetKey(q.key, q.target) : q.key, own = triad(k, x.degrees[0]);
         const seventh = degreePc(k, ((x.degrees[0] + 5) % 7) + 1), may = ['root', 'sixth'].includes(x.shape) ? own : [...own, seventh];
         forms.add(x.shape);
         all++;
@@ -112,16 +112,40 @@ describe('a round', () => {
         for (const m of c) expect(may).toContain(m % 12);
         // the third is always there
         expect(c.some((m) => m % 12 === own[1])).toBe(true);
-        expect(c[0] % 12).toBe(degreePc({ ...k, minor: k.minor }, q.accepted[i][0]) - (k.minor && q.accepted[i][0] === 7 && own.includes(mod(k.pc + 10)) ? 1 : 0));
+        expect(c[0] % 12).toBe(degreePc(k, x.applied ? 7 : q.accepted[i][0]) - (k.minor && q.accepted[i][0] === 7 && own.includes(mod(k.pc + 10)) ? 1 : 0));
       });
       const end = q.phrase!.harmonies.at(-1)!;
       expect(chords.at(-1)!.shape).toBe('root');
       if (q.phrase!.lines !== q.phrase!.plain) expect(end.at % (q.phrase!.triple ? 3 : 2)).toBe(0);
     }
     expect([...forms].sort()).toEqual(['root', 'second', 'seventh', 'sixfive', 'sixth']);
-    expect(modulated).toBe(300);
-    expect(asked).toBe(300);
+    expect(modulated).toBe(600);
+    expect(asked).toBe(600);
     expect(four / all).toBeGreaterThan(0.9);
+  }, 30000);
+  it('with leaps the bass changes its register, and the raised fourth degree goes up to the dominant', () => {
+    const share = (leaps: boolean) => {
+      let far = 0, n = 0, raised = 0;
+      for (const over of levels) for (let seed = 1; seed <= 25; seed++) for (const q of makeRound(set({ kind: 'progression', mode: 'both', ...over, leaps }), random(seed))) {
+        const bass = q.phrase!.harmonies.map((h) => h.voices[0].m);
+        q.chords.forEach((c, i) => {
+          expect(c[0]).toBe(bass[i]);
+          if (i) { n++; if (Math.abs(bass[i] - bass[i - 1]) >= 7) far++; expect(Math.abs(bass[i] - bass[i - 1])).toBeLessThanOrEqual(12); }
+          if (q.accepted[i][0] !== RAISED) return;
+          raised++;
+          expect(mod(bass[i] - q.key.pc)).toBe(6);
+          expect(bass[i + 1]).toBe(bass[i] + 1);
+          expect(q.accepted[i + 1]).toEqual([5]);
+          expect(q.chordDegrees![i].applied).toBe(true);
+        });
+        for (const [d] of q.accepted) if (!q.target) expect(bassDegrees(set({ ...over, leaps }))).toContain(d);
+      }
+      return { far: far / n, raised };
+    };
+    const few = share(false), many = share(true);
+    expect(few.raised).toBe(0);
+    expect(many.raised).toBeGreaterThan(200);
+    expect(many.far).toBeGreaterThan(few.far + 0.15);
   }, 30000);
   it('any choice of degrees gives a round', () => {
     for (let a = 1; a <= 7; a++) for (let b = a + 1; b <= 7; b++) for (const mode of ['major', 'minor'] as const) for (const over of levels.slice(1))

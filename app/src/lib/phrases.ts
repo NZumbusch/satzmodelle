@@ -229,7 +229,14 @@ const VARIANTS: ((v: Pair) => Pair)[] = [-1, 0, 1].flatMap((o) => [
 const LOW: Record<Form, number> = { tutti: 50, solo: 53 };
 const inRange = ([a, t]: Pair, bass: Pitch, form: Form) => a.m >= ALTO[0] && a.m <= ALTO[1] && t.m >= TOP[0] && t.m <= TOP[1] && a.m < t.m && t.m - a.m <= PLACE[form].widest && a.m > bass.m;
 
-function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: Form): Slot[] {
+/** For practising leaps: another octave of the bass where that makes a sixth, a minor seventh or an octave; leading notes and basses of 4/2 chords keep their step. */
+function thrown(options: Pitch[], near: Pitch, before: Slot | undefined, r: Random): Pitch {
+  if (!before || before.chord.bassDissonant || (before.chord.dominant && near.m - before.bass.m === 1) || r() < 0.35) return near;
+  const far = options.filter((q) => [7, 8, 9, 10, 12].includes(Math.abs(q.m - before.bass.m)));
+  return far.length ? pick(far, r) : near;
+}
+
+function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: Form, leaps?: Random): Slot[] {
   // the bass stays near; a sequence keeps its own line and is moved as a whole
   const out: Slot[] = [];
   let last = LOW[form], shift = 0;
@@ -238,7 +245,8 @@ function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: F
     if (x.block < 0) {
       const options = near(x.chord.bass);
       const lower = x.chord.falls && out.at(-1)!.bass.m >= 48 && up(out.at(-1)!.bass, -7, -12);
-      const b = lower || options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - LOW[form]) * 0.3 < Math.abs(p.m - last) + Math.abs(p.m - LOW[form]) * 0.3 ? q : p));
+      const next = lower || options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - LOW[form]) * 0.3 < Math.abs(p.m - last) + Math.abs(p.m - LOW[form]) * 0.3 ? q : p));
+      const b = leaps && !lower ? thrown(options, next, out.at(-1), leaps) : next;
       out.push({ ...x, bass: b, pairs: free(x.chord, b, form) });
       last = b.m;
       return;
@@ -470,8 +478,8 @@ function toLines(h: Harmony[]): LineNote[] {
 }
 
 /** Voices, figures and viola for a row of chords; null where the rules allow no way. `bent`: better a broken rule than nothing. */
-function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'>, r: Random, bent = false): Phrase | null {
-  const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form).map((x) => ({ ...x, four: true })) : slots(d.list, form);
+function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'> & { leaps?: boolean }, r: Random, bent = false): Phrase | null {
+  const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form, s.leaps ? r : undefined).map((x) => ({ ...x, four: true })) : slots(d.list, form, s.leaps ? r : undefined);
   // two different chords in a row, and a playable bass
   if (!bent && list.some((x, i) => i && Math.abs(x.bass.m - list[i - 1].bass.m) > 12)) return null;
   if (!bent && list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) return null;
@@ -495,7 +503,7 @@ function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: For
 /** A chord by its degree (0–6), its form and its length. */
 export interface Step { key: SpelledKey; degree: number; shape: Shape; dur: number }
 /** Any row of chords, set like a passage. */
-export function setChords(steps: Step[], form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'>, r: Random, bent = false): Phrase | null {
+export function setChords(steps: Step[], form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'> & { /** the bass leaps to other octaves */ leaps?: boolean }, r: Random, bent = false): Phrase | null {
   const list = steps.map(({ key, degree, shape, dur }): Draft => {
     const c = { ...chord(key, degree, shape, dur), bare: true };
     // the diminished triads: no doubled leading note, and their tritone needs no preparation
