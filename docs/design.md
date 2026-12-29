@@ -127,6 +127,9 @@ follow from that and from feedback while using it on a tablet.
   lists the weakest spots, but only where there are enough answers.
 - **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos whether the home key was
   left. It never stops on an applied dominant or while the key is still open, that is before the first dominant of the new key.
+- **Ordinary chords may come before a Satzmodell**, as an option and at the hard level: two to five that end on the dominant,
+  some of them the beginning of another model that breaks off; about every fifth model still starts at once. Only the model
+  is asked. The time runs from its first chord, and a tap before that counts as a mistake.
 - **Satzmodelle auf Zeit**: one play, a tap as soon as the model is recognised. Only right answers enter the average.
 - **Easy, medium, hard, own choice.** One tap starts a round; degrees, sequences, bass and continuo only show under
   *eigene Wahl*, which no level ever changes. After nine of ten right the next level is suggested.

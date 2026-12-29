@@ -66,9 +66,10 @@
                 <button class="btn" onclick={stopCadence}>{t('phr.stop')}</button>
               </div>
               {#if x.kind === 'model'}
+                {#if x.question.lead}<span class="muted">{t('mod.lead.solution', { n: x.question.lead })}</span>{/if}
                 {@const times = [...new Set(lines.map((n) => n.start))].sort((a, b) => a - b)}
                 <span>{t('mod.solution', { model: t(`mod.${x.question.model}`), list: x.question.bass.map(step).join(' – ') })}</span>
-                <Score notes={lines} {times} key={spelled(x.question.key)} onplay={(k) => play(x, slice(lines, times[k], times[k + 1] ?? times[k] + 2))} />
+                <Score notes={lines} {times} begins={x.question.lead} key={spelled(x.question.key)} onplay={(k) => play(x, slice(lines, times[k], times[k + 1] ?? times[k] + 2))} />
               {:else}
                 <PhraseScore p={x.phrase} decorated={x.decorated} beat={x.beat} until={x.kind === 'where' ? x.stop : undefined} />
               {/if}

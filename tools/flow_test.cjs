@@ -520,6 +520,36 @@ const tests = {
     await p.getByText('2 von 10 beantwortet').waitFor();
   },
 
+  async 'degrees: chords before a model, with the time from the model on'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Satzmodelle auf Zeit').click();
+    await button(p, 'eigene Wahl').click();
+    await p.getByLabel('Akkorde vor dem Modell').check();
+    await button(p, '10 Aufgaben starten').click();
+    let lead = 0;
+    for (let i = 1; i <= 4; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      await p.getByText('Die Zeit läuft erst ab dem Modell').waitFor();
+      while (!(await p.getByRole('status').count())) { await button(p, 'Parallelismus').click(); await p.waitForTimeout(100); }
+      const text = await p.getByRole('status').innerText();
+      if (/Akkorde vor dem Modell: [2-5]/.test(text)) {
+        assert.ok(!/^Richtig/.test(text), 'a tap before the model is no right answer');
+        assert.match(text, /Zu früh getippt/);
+        assert.ok(!/Erkannt nach/.test(text));
+        assert.ok(await p.locator('.score .faded').count() > 5);
+        if (!lead++ && process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+        await button(p, 'Nur das Modell').click();
+      } else assert.match(text, /Erkannt nach 0,\d s/);
+      await button(p, 'Weiter').click();
+    }
+    assert.ok(lead > 0);
+    await button(p, 'Auswahl ändern').click();
+    await button(p, 'Satzmodelle').click();
+    await button(p, 'schwer').click();
+    await button(p, '10 Aufgaben starten').click();
+    await p.getByText('Gefragt ist nur das Modell').waitFor();
+  },
+
   async 'degrees: where am I, with modulation'(p) {
     await area(p, 'hearing');
     await button(p, 'Wo bin ich?').click();

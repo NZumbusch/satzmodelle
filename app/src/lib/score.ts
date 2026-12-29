@@ -125,8 +125,8 @@ const ACC: Record<number, Glyph> = { [-2]: 'doubleFlat', [-1]: 'flat', 0: 'natur
 /** Where the signs of a signature stand on the treble staff; the bass staff is two octaves lower. */
 const PLACE: Record<number, number[]> = { 1: [42, 43, 44, 45, 46, 40, 41], [-1]: [42, 43, 44, 38, 39, 40, 41] };
 
-/** `ends`: from here on the notes belong to the next part and are drawn pale. `inner`: a viola is written on the lower staff, not under the violins. */
-export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false): System[] {
+/** `ends`: from here on the notes belong to the next part and are drawn pale. `begins`: so are those before. `inner`: a viola is written on the lower staff, not under the violins. */
+export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false, begins = 0): System[] {
   const split = inner && notes.some((n) => n.role === 'tenor');
   /** on the lower staff; there the viola's stems go up and those of the bass down */
   const low = (role: string) => role === 'bass' || (split && role === 'tenor');
@@ -232,7 +232,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
       if (!split && p.note.role === 'tenor' && alto && alto.note.l - p.note.l === 1) shift = -HEAD;
       x.set(p, xAt(p.start)! + shift);
     }
-    const faded = (p: Piece) => p.start > ends - EPS;
+    const faded = (p: Piece) => p.start > ends - EPS || p.start < begins - EPS;
 
     for (const p of mine) {
       const px = x.get(p)!, py = y(p.note), pale = faded(p), base = low(p.note.role) ? middle : top;

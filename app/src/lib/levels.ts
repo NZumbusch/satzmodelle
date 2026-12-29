@@ -45,7 +45,7 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
     models: byLevel<ModelSettings>(
       { ...DEFAULT_MODELS, bass: false, tempo: kind === 'speed' ? 'medium' : 'slow' },
       { models: [...DEFAULT_MODELS.models, 'fifths65', 'down76', 'up56'], bass: kind === 'model', tempo: 'medium' },
-      { models: [...MODELS], bass: kind === 'model', tempo: 'fast' },
+      { models: [...MODELS], bass: kind === 'model', tempo: 'fast', lead: true },
     ),
     phrases: byLevel<HearingSetup['phrases']>(
       { ...DEFAULT_PHRASES, ordinary: false, tempo: 'slow' },

@@ -3,7 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
   import Score from './Score.svelte';
   import { cadenceSounds, heardSeconds, playSounds, stopCadence } from '../lib/cadence';
-  import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
+  import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, withLead, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
   import { bassInFront, continuo, joined, mix } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { lib, saveSettings, settings, t } from '../lib/state.svelte';
@@ -22,6 +22,8 @@
   let id = '', startedAt = '';
   const kind = $derived(speed ? 'speed' as const : 'model' as const);
   let seconds = $state<(number | null)[]>([]);
+  /** against the clock: tapped while the chords before the model still sounded */
+  let early = $state<boolean[]>([]);
 
   let round = $state.raw<ModelQuestion[]>([]);
   let answers = $state<ModelAnswer[]>([]);
@@ -36,7 +38,9 @@
   const a = $derived(answers[at]);
   const shown = $derived(compared ?? q);
   const times = $derived([...new Set(shown?.lines.map((n) => n.start))].sort((x, y) => x - y));
-  const result = $derived(q && a ? checkModel(q, a, s.bass) : null);
+  /** a tap before the model began is a guess */
+  const judge = (i: number) => { const r = checkModel(round[i], answers[i], s.bass); return early[i] ? { ...r, model: false, all: false } : r; };
+  const result = $derived(q && a ? judge(at) : null);
   const complete = $derived(!!a && a.model !== null && (!s.bass || a.bass.every((d) => d !== null)));
   const degrees = $derived([1, 2, 3, 4, ...(s.models.includes('monte') ? [4.5] : []), 5, 6, 7]);
   const name = (d: number) => (d === 4.5 ? '♯4' : String(d));
@@ -62,6 +66,7 @@
     back = [];
     answers = round.map((x) => ({ model: null, bass: x.bass.map(() => null) }));
     seconds = round.map(() => null);
+    early = round.map(() => false);
     id = crypto.randomUUID();
     startedAt = new Date().toISOString();
     open(0);
@@ -85,7 +90,10 @@
       const s = heardSeconds();
       if (s !== null && s < 0) return; // the cadence is still sounding
       a.model = m;
-      seconds[at] = s;
+      // the time runs from the first chord of the model
+      const own = s === null ? null : s - (q.lead ?? 0) * TEMPI[setup.models.tempo];
+      early[at] = own !== null && own < 0;
+      seconds[at] = early[at] ? null : own;
       stopCadence();
       solve();
     }
@@ -98,7 +106,7 @@
   }
 
   const done = $derived(Math.min(round.length, at + (checked ? 1 : 0)));
-  const results = $derived(round.slice(0, done).map((x, i) => checkModel(x, answers[i], s.bass)));
+  const results = $derived(round.slice(0, done).map((_, i) => judge(i)));
   const right = $derived(results.filter((r) => r.all).length);
   const basses = $derived(results.filter((r) => r.bass.every(Boolean)).length);
   const items = $derived(tally(results.map((r, i) => ({ id: round[i].model, ok: r.model, given: answers[i].model, time: seconds[i] }))));
@@ -106,12 +114,12 @@
     checked = true;
     const now = new Date().toISOString();
     saveRound({ id, kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'], by: tally(results.map((r, i) => ({ id: round[i].key.minor ? 'minor' : 'major', ok: r.all }))) },
-      { kind: 'model', question: round[at], beat: TEMPI[s.tempo], right: checkModel(round[at], a, s.bass).all, model: a.model, bass: s.bass ? $state.snapshot(a.bass) : [] });
-    if (settings.focus && a.model !== round[at].model) {
+      { kind: 'model', question: round[at], beat: TEMPI[s.tempo], right: judge(at).all, model: a.model, bass: s.bass ? $state.snapshot(a.bass) : [] });
+    if (settings.focus && !judge(at).model) {
       const i = comeBack(round.map((x) => x.model), at, back), { model, key } = round[at];
       if (i !== null) {
         back.push(i);
-        round = round.with(i, voiced(modelQuestion(model, setup.degrees.newKey ? { ...key, pc: Math.floor(Math.random() * 12) } : key)));
+        round = round.with(i, voiced((s.lead ? withLead : modelQuestion)(model, setup.degrees.newKey ? { ...key, pc: Math.floor(Math.random() * 12) } : key)));
         answers[i] = { model: null, bass: round[i].bass.map(() => null) };
       }
     }
@@ -142,8 +150,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>{t('deg.play')}
       </button>
       <button class="btn big" onclick={() => play(q.lines)}>{t('deg.playOnly')}</button>
+      {#if checked && q.lead}<button class="btn big" onclick={() => play(slice(q.lines, q.lead!, Infinity))}>{t('mod.lead.only')}</button>{/if}
     </div>
     {/if}
+    {#if s.lead && !checked}<p class="muted">{t(speed ? 'mod.lead.speed' : 'mod.lead.hint')}</p>{/if}
 
     <h2>{t('mod.ask')}</h2>
     <div class="row" role="group" aria-label={t('mod.models')}>
@@ -175,6 +185,8 @@
       <div class="feedback" role="status">
         <strong class:goodText={result.all} class:badText={!result.all}>{result.all ? t('deg.right') : t('deg.wrong.progression')}</strong>
         <span>{t('mod.solution', { model: model(q.model), list: q.bass.map(name).join(' – ') })}</span>
+        {#if q.lead}<span>{t('mod.lead.solution', { n: q.lead })}</span>{/if}
+        {#if early[at]}<span>{t('mod.lead.early')}</span>{/if}
         {#if seconds[at] !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: seconds[at]! }]), i: Math.min(q.bass.length, Math.floor(seconds[at]! / TEMPI[s.tempo]) + 1), n: q.bass.length })}</span>{/if}
         <span>{t(`mod.${q.model}.hint`)}</span>
         <span class="muted small">{t(s.bass ? 'mod.compare.bass' : 'mod.compare')}</span>
@@ -183,7 +195,7 @@
       {#if shown}
         <div>
           <strong>{model(shown.model)}</strong>
-          <Score notes={shown.lines} {times} key={spelled(shown.key)} onplay={(i) => play(slice(shown.lines, times[i], times[i + 1] ?? times[i] + 2))} />
+          <Score notes={shown.lines} {times} begins={shown.lead} key={spelled(shown.key)} onplay={(i) => play(slice(shown.lines, times[i], times[i + 1] ?? times[i] + 2))} />
           <span class="muted small">{t('score.legend')}</span>
         </div>
       {/if}

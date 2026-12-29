@@ -3,6 +3,7 @@
 import { shuffle, type Random } from './degrees';
 import type { Continuo, Role } from './ensemble';
 import type { Key } from './keys';
+import { leadIn, type Step } from './leadin';
 import { share, type Need } from './need';
 import { NATURAL, type SpelledKey } from './sequences';
 
@@ -71,21 +72,23 @@ export interface ModelQuestion {
   /** degrees of the bass; 4.5 = raised fourth */
   bass: number[];
   lines: LineNote[];
+  /** chords before the model, each as long as one of its bass notes; the time at which it begins */
+  lead?: number;
 }
 
 const degreeOf = (step: number) => (step % 7) + 1;
 const roleOf = (voice: number, voices: number): Role =>
   voice === 0 ? 'bass' : voice === voices - 1 ? 'top' : voice === voices - 2 ? 'alto' : 'tenor';
 
-export function modelQuestion(model: ModelId, key: Key): ModelQuestion {
-  const chords = CHORDS[model];
+export function modelQuestion(model: ModelId, key: Key, lead: Step[] = []): ModelQuestion {
+  const chords: Chord[] = [...lead, ...CHORDS[model]];
   const bass: number[] = [];
   const lines: LineNote[] = [];
   const last: LineNote[] = [];
   let at = 0;
   chords.forEach((ch, i) => {
     const first = i === 0 || chords[i - 1].bass !== ch.bass;
-    if (first) bass.push(degreeOf(ch.bass));
+    if (first && i >= lead.length) bass.push(degreeOf(ch.bass));
     const shared = !first || chords[i + 1]?.bass === ch.bass;
     const dur = shared ? 0.5 : i === chords.length - 1 ? 2 : 1;
     const steps = [ch.bass, ...ch.upper];
@@ -97,16 +100,18 @@ export function modelQuestion(model: ModelId, key: Key): ModelQuestion {
     });
     at += dur;
   });
-  return { model, key, bass, lines };
+  return { model, key, bass, lines, ...(lead.length ? { lead: lead.length } : {}) };
 }
+/** The same with other chords before it. */
+export const withLead = (model: ModelId, key: Key, r: Random = Math.random) => modelQuestion(model, key, leadIn(model, CHORDS[model][0], key.minor, r));
 
 /** What sounds over one bass note, from 0 on. */
 export function overBass(q: ModelQuestion, index: number): LineNote[] {
-  const b = q.lines.filter((n) => n.role === 'bass')[index];
+  const b = q.lines.filter((n) => n.role === 'bass')[index + (q.lead ?? 0)];
   return slice(q.lines, b.start, b.start + b.dur);
 }
 
-export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo }
+export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo; /** ordinary chords may come before the model */ lead?: boolean }
 export const DEFAULT_MODELS: ModelSettings = { models: ['fifths7', 'parallel', 'fauxbourdon'], bass: true, tempo: 'medium' };
 export const nextModel = (have: ModelId[]) => MODELS.find((m) => !have.includes(m));
 
@@ -119,7 +124,8 @@ export function modelRound(s: ModelSettings, mode: 'major' | 'minor' | 'both', n
   let key = make();
   return shuffle(need ? share(models, n, need, r) : bag.slice(0, n), r).map((model, i) => {
     if (i && newKey) key = make();
-    return modelQuestion(model, MAJOR_ONLY.includes(model) ? { ...key, minor: false } : key);
+    const k = MAJOR_ONLY.includes(model) ? { ...key, minor: false } : key;
+    return s.lead ? withLead(model, k, r) : modelQuestion(model, k);
   });
 }
 
