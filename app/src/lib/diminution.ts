@@ -118,6 +118,8 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
   // over a suspension the note it resolves to already counts
   const own = next.root === h.root ? around(h, next) : h.voices;
   const chord = h.voices.filter((_, i) => i || !h.bassDissonant);
+  /** Another form of a note of the chord: a natural seventh beside the leading note. */
+  const against = (p: Pitch) => h.voices.some((y) => mod(y.l - p.l, 7) === 0 && mod(y.m - p.m, 12) !== 0);
   const inChord = (p: Pitch) => h.voices.some((y) => mod(y.l - p.l, 7) === 0);
   /** The notes of the chord on one side, in turn. */
   const ladder = (d: 1 | -1) => [0, 1, 2].flatMap((o) => chord.filter((y) => mod(y.l - t.l, 7)).map((y) => {
@@ -144,7 +146,7 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
     let at = 0;
     const out = list.map((y) => ({ p: note(y.id), n: y.n, id: y.id, at: (at += y.n) - y.n }));
     // on a crotchet only notes of the chord, but the bass may pass; no note twice where a step leads on
-    const good = out.every((y, i) => !y.p || (y.at % 4 || inChord(y.p) || (v === 0 && 'PQRS'.includes(y.id))) && !(y.id === 'S' && i && out[i - 1].p?.m === y.p.m && y.n < 2));
+    const good = out.every((y, i) => !y.p || !against(y.p) && (y.at % 4 || inChord(y.p) || (v === 0 && 'PQRS'.includes(y.id))) && !(y.id === 'S' && i && out[i - 1].p?.m === y.p.m && y.n < 2));
     if (good) return out.map(({ p, n: length, id }) => ({ p, n: length, ...(id === '~' ? { tie: true } : {}) }));
     if (!list.some((y) => 'PQRS'.includes(y.id))) return null;
   }

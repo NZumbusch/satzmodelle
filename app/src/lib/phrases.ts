@@ -49,7 +49,7 @@ export function spelledKeyName(k: SpelledKey): string {
 }
 
 /* ---- ordinary chords */
-type Shape = 'root' | 'sixth' | 'seventh' | 'sixfive';
+type Shape = 'root' | 'sixth' | 'seventh' | 'sixfive' | 'second';
 function chord(k: SpelledKey, degree: number, shape: Shape, dur: number, natural = false): Chord {
   const lead = !natural && k.minor && (degree === 4 || degree === 6) ? 1 : 0;
   const n = (s: number) => pitch(k, s, mod(s, 7) === 6 ? lead : 0);
@@ -57,14 +57,18 @@ function chord(k: SpelledKey, degree: number, shape: Shape, dur: number, natural
   const base = { dur, root: degree, dominant: degree === 4 && !natural };
   if (shape === 'sixth') return { ...base, bass: b, pairs: [[a, c]] };
   if (shape === 'seventh') return { ...base, bass: a, pairs: [[b, d]] };
+  if (shape === 'second') return { ...base, bass: d, pairs: [[c, b], [a, b]], bassDissonant: true };
   if (shape === 'sixfive') return { ...base, bass: b, pairs: [[d, c], [d, a]] };
   return { ...base, bass: a, pairs: [[b, c], [b, a]] };
 }
 
+/** The diminished seventh on the leading note, for the dominant in minor. */
+const diminished = (k: SpelledKey, dur: number): Chord => ({ bass: pitch(k, 6, 1), pairs: [[pitch(k, 3), pitch(k, 5)], [pitch(k, 1), pitch(k, 5)]], dur, root: 6, dominant: true });
+
 function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
   const I = (dur = 2) => chord(k, 0, 'root', dur), seven = pitch(k, 6, k.minor ? 1 : 0), n = (s: number) => pitch(k, s);
   if (id === 'pendulum') {
-    const V = (dur: number) => chord(k, 4, r() < 0.5 ? 'root' : 'sixth', dur), IV = () => chord(k, 3, r() < 0.7 ? 'root' : 'sixth', 1);
+    const V = (dur: number) => k.minor && r() < 0.25 ? diminished(k, dur) : chord(k, 4, r() < 0.5 ? 'root' : 'sixth', dur), IV = () => chord(k, 3, r() < 0.7 ? 'root' : 'sixth', 1);
     // most tuttis go to and fro several times, to the dominant or to the fourth degree
     return pick([() => [I(), V(2), I()], () => [I(1), V(1), I(1), V(1), I()], () => [I(1), IV(), I(1), V(1), I()], () => [I(1), IV(), I(1), IV(), I()]], r)();
   }
@@ -77,6 +81,7 @@ function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
     () => [I(), chord(k, 0, 'sixth', 1), chord(k, 4, 'sixth', 1), I()],
     () => [I(3), chord(k, 4, 'root', 1), I()],
     () => [I(), chord(k, 3, 'root', 1), chord(k, 4, 'root', 1), I()],
+    () => [I(), chord(k, 4, 'second', 1), chord(k, 0, 'sixth', 1), k.minor && r() < 0.5 ? diminished(k, 1) : chord(k, 4, 'sixfive', 1), I(1)],
     // the bass climbs to the third and comes back over the leading note
     (): Chord[] => [I(), { bass: n(1), pairs: [[seven, n(3)]], dur: 1, root: 6, dominant: true }, chord(k, 0, 'sixth', 1), chord(k, 4, 'sixfive', 1), I(1)],
   ], r)();
@@ -102,7 +107,8 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
     () => ({ bass: n(3), pairs: [[n(1), n(0)]], dur: 1, root: 1 })], r);
   const V = (): Chord[] => {
     const x = r();
-    if (x < 0.3) return [{ bass: n(4), pairs: [[n(0), n(1)]], dur: 0.5, root: 4 }, { bass: n(4), pairs: [[seven, n(1)]], dur: 0.5, root: 4, dominant: true }];
+    // half of the fourths resolve over the lower octave of the bass, as in the figured basses of opp. 1, 2 and 8
+    if (x < 0.3) return [{ bass: n(4), pairs: [[n(0), n(1)]], dur: 0.5, root: 4 }, { bass: n(4), pairs: [[seven, n(1)]], dur: 0.5, root: 4, dominant: true, falls: r() < 0.5 }];
     return [chord(k, 4, x < 0.6 ? 'seventh' : 'root', 1)];
   };
   const I = chord(k, 0, 'root', 2);
@@ -172,7 +178,7 @@ function land(chords: Chord[], at: number, r: Random): Chord[] | null {
   if (dominant.length === 1 && r() < 0.6) {
     // the third of the dominant is held back by the fourth
     const [x] = dominant, third = x.pairs![0][0], fourth = tonic.bass, fifth = up(x.bass, 4, 7);
-    return [...before, { bass: x.bass, pairs: [[fourth, fifth]], dur: 1, root: 4 }, { bass: x.bass, pairs: [[third, fifth]], dur: 1, root: 4, dominant: true }, tonic];
+    return [...before, { bass: x.bass, pairs: [[fourth, fifth]], dur: 1, root: 4 }, { bass: x.bass, pairs: [[third, fifth]], dur: 1, root: 4, dominant: true, falls: r() < 0.5 }, tonic];
   }
   return [...before, ...dominant.map((c) => ({ ...c, dur: c.dur * 2 })), tonic];
 }
@@ -212,7 +218,8 @@ function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: F
     const near = (p: Pitch) => [-1, 0, 1].map((o) => up(p, 7 * o, 12 * o)).filter((q) => q.m >= 36 && q.m <= 62);
     if (x.block < 0) {
       const options = near(x.chord.bass);
-      const b = options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - LOW[form]) * 0.3 < Math.abs(p.m - last) + Math.abs(p.m - LOW[form]) * 0.3 ? q : p));
+      const lower = x.chord.falls && out.at(-1)!.bass.m >= 48 && up(out.at(-1)!.bass, -7, -12);
+      const b = lower || options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - LOW[form]) * 0.3 < Math.abs(p.m - last) + Math.abs(p.m - LOW[form]) * 0.3 ? q : p));
       out.push({ ...x, bass: b, pairs: free(x.chord, b, form) });
       last = b.m;
       return;

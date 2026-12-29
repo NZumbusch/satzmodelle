@@ -20,6 +20,8 @@ export function pitch(k: SpelledKey, step: number, alter = 0): Pitch {
 /** One harmony: upper voices either written out or as pairs of steps to choose from. */
 export interface Chord {
   bass: Pitch;
+  /** the bass falls an octave to it from the same note */
+  falls?: boolean;
   dur: number;
   /** root of the chord as a step of the key, 0–6 */
   root: number;
