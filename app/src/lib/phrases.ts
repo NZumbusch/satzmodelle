@@ -180,7 +180,7 @@ function land(chords: Chord[], at: number, r: Random): Chord[] | null {
 /* ---- voices: the smoothest way through all chords */
 const ALTO = [53, 79], TOP = [60, 88];
 /** Where the top voice lies, and how far it keeps from the middle one: a solo violin plays high above the others. */
-const PLACE: Record<Form, { top: number; gap: number; widest: number }> = { tutti: { top: 74, gap: 3, widest: 16 }, solo: { top: 80, gap: 7, widest: 24 } };
+const PLACE: Record<Form, { top: number; gap: number; widest: number }> = { tutti: { top: 74, gap: 3, widest: 16 }, solo: { top: 78, gap: 7, widest: 24 } };
 const placed = ([a, t]: Pair, form: Form) => Math.abs(t.m - PLACE[form].top) * 0.12 + Math.max(0, PLACE[form].gap - (t.m - a.m)) * 0.3;
 const dissonant = (a: Pitch, b: Pitch) => [1, 3, 6].includes(mod(b.l - a.l, 7)) || [6, 1, 2, 10, 11].includes(mod(b.m - a.m, 12));
 /** a perfect interval: 7 or 12, else 0 */
@@ -200,14 +200,14 @@ const VARIANTS: ((v: Pair) => Pair)[] = [-1, 0, 1].flatMap((o) => [
   // further apart
   ([a, t]: Pair): Pair => [up(a, 7 * (o - 1), 12 * (o - 1)), up(t, 7 * o, 12 * o)],
 ]);
-/** The bass of a solo lies higher, often without the low instruments. */
-const LOW: Record<Form, number> = { tutti: 45, solo: 50 };
+/** Where the bass lies, as in the scores; in a solo higher, often without the low instruments. */
+const LOW: Record<Form, number> = { tutti: 50, solo: 53 };
 const inRange = ([a, t]: Pair, bass: Pitch, form: Form) => a.m >= ALTO[0] && a.m <= ALTO[1] && t.m >= TOP[0] && t.m <= TOP[1] && a.m < t.m && t.m - a.m <= PLACE[form].widest && a.m > bass.m;
 
 function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: Form): Slot[] {
   // the bass stays near; a sequence keeps its own line and is moved as a whole
   const out: Slot[] = [];
-  let last = 45, shift = 0;
+  let last = LOW[form], shift = 0;
   list.forEach((x, i) => {
     const near = (p: Pitch) => [-1, 0, 1].map((o) => up(p, 7 * o, 12 * o)).filter((q) => q.m >= 36 && q.m <= 62);
     if (x.block < 0) {
