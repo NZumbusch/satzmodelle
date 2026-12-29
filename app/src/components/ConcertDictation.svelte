@@ -55,7 +55,8 @@
 
   async function resume() {
     nowPlaying({ id: playerId, toggle, stop }, title());
-    await audio.play();
+    // pausing or stopping before the first sound is no error
+    await audio.play().catch((e) => { if (e.name !== 'AbortError') throw e; });
   }
 
   async function play(f: string) {
@@ -68,7 +69,7 @@
       audio.src = url;
       file = f;
       await resume();
-      await addPlay(d, f);
+      if (file === f) await addPlay(d, f);
     } catch {
       stop();
       error = t('con.error');
