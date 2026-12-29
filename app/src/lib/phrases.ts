@@ -231,7 +231,9 @@ const inRange = ([a, t]: Pair, bass: Pitch, form: Form) => a.m >= ALTO[0] && a.m
 
 /** For practising leaps: another octave of the bass where that makes a sixth, a minor seventh or an octave; leading notes and basses of 4/2 chords keep their step. */
 function thrown(options: Pitch[], near: Pitch, before: Slot | undefined, r: Random): Pitch {
-  if (!before || before.chord.bassDissonant || (before.chord.dominant && near.m - before.bass.m === 1) || r() < 0.35) return near;
+  const rising = before?.chord.dominant && options.find((q) => q.m - before.bass.m === 1);
+  if (rising) return rising;
+  if (!before || before.chord.bassDissonant || r() < 0.35) return near;
   const far = options.filter((q) => [7, 8, 9, 10, 12].includes(Math.abs(q.m - before.bass.m)));
   return far.length ? pick(far, r) : near;
 }
@@ -514,7 +516,7 @@ export function setChords(steps: Step[], form: Form, s: Pick<PhraseSettings, 'de
   if (!bent && list.some((x, i) => { const y = list[i - 1]?.chord.bass; if (!y) return false; const l = mod(x.chord.bass.l - y.l, 7), m = mod(x.chord.bass.m - y.m, 12); return (l === 1 && m === 3) || (l === 6 && m === 9); })) return null;
   const phrase = compose({ list, parts: [{ id: 'chords', key: list[0].key, from: 0, to: list.length }], end: list.at(-1)!.key }, form, s, r, bent);
   // the leading note in the bass goes up
-  const lost = phrase?.harmonies.some((h, i, all) => i && h.root === 0 && all[i - 1].key === h.key && mod(all[i - 1].bass.m + 1, 12) === mod(h.key.pc, 12) && h.voices[0].m !== all[i - 1].voices[0].m + 1);
+  const lost = phrase?.harmonies.some((h, i, all) => i && all[i - 1].dominant && mod(all[i - 1].bass.m + 1 - h.bass.m, 12) === 0 && h.voices[0].m !== all[i - 1].voices[0].m + 1);
   return lost && !bent ? null : phrase;
 }
 

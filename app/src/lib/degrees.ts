@@ -5,7 +5,7 @@ import type { Key } from './keys';
 import type { Decoration } from './diminution';
 import { needOf, share, shuffle, type Need, type Random } from './need';
 import { homeKey, relatedKey, setChords, type Phrase, type Shape } from './phrases';
-import type { SpelledKey } from './sequences';
+import { pitch, type Pitch, type SpelledKey } from './sequences';
 
 export type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
@@ -26,12 +26,17 @@ export interface DegreeSettings {
   sevenths?: boolean;
   /** progressions: diminutions in the voices */
   decoration?: Decoration;
-  /** progressions: the bass leaps a lot, also to other octaves, and to the leading note of the dominant */
+  /** progressions: the bass leaps a lot, also to other octaves and to notes outside the key */
   leaps?: boolean;
 }
-/** The raised fourth degree, as an answer beside 1–7. */
-export const RAISED = 8;
-export const degreeName = (d: number) => (d === RAISED ? '♯4' : String(d));
+/** Degrees with an accidental, as answers beside 1–7: raised 11–17, lowered 21–27. (8 was the raised fourth in a few saved rounds.) */
+export const RAISED = 10, LOWERED = 20;
+export const degreeName = (d: number) => (d === 8 ? '♯4' : d > LOWERED ? `♭${d - LOWERED}` : d > RAISED ? `♯${d - RAISED}` : String(d));
+/** A note as a degree of the key, counted from its signature: in minor the leading note is ♯7. */
+export function noteDegree(k: SpelledKey, p: Pitch): number {
+  const step = mod7(p.l - k.l), alter = mod12(p.m - pitch(k, step).m + 6) - 6;
+  return step + 1 + (alter > 0 ? RAISED : alter < 0 ? LOWERED : 0);
+}
 
 export interface Question {
   kind: DegreeKind;
@@ -40,7 +45,7 @@ export interface Question {
   /** accepted degrees per chord; the first is the one shown. After a modulation: in the new key. In a progression they are those of the bass note. */
   accepted: number[][];
   /** progressions: the degrees of the chords themselves, for the solution */
-  chordDegrees?: { degrees: number[]; shape: Shape; /** dominant of the next chord */ applied?: boolean }[];
+  chordDegrees?: { degrees: number[]; shape: Shape; /** dominant of the next chord */ applied?: boolean; /** from the minor key on the same tonic */ borrowed?: boolean }[];
   /** progressions: the voices */
   phrase?: Phrase;
   /** degree of the home key that becomes the new tonic; 0 = no modulation */
@@ -62,7 +67,7 @@ export const TARGETS = { major: [2, 3, 4, 5, 6], minor: [3, 4, 5, 6] };
 export const targets = (k: Key) => (k.minor ? TARGETS.minor : TARGETS.major);
 
 const pick = <T>(list: T[], r: Random): T => list[Math.floor(r() * list.length)];
-const mod12 = (n: number) => ((n % 12) + 12) % 12;
+const mod12 = (n: number) => ((n % 12) + 12) % 12, mod7 = (n: number) => ((n % 7) + 7) % 7;
 
 /* ---- degrees. Minor is harmonic: 7 is the leading note, V is major; only III keeps the natural seventh. */
 const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 11] };
@@ -139,10 +144,9 @@ function walks(length: number, to: number): number[][] {
 /** The degree in the bass of a chord (1–7). */
 const BASS: Record<Shape, number> = { root: 0, sixth: 2, seventh: 0, sixfive: 2, second: 6 };
 const bassOf = (degree: number, shape: Shape) => ((degree - 1 + BASS[shape]) % 7) + 1;
-const ordered = (list: number[]) => list.sort((a, b) => (a === RAISED ? 4.5 : a) - (b === RAISED ? 4.5 : b));
-/** Degrees that can be in the bass of a progression without modulation. */
+/** Degrees that can be in the bass of a progression without modulation; with leaps any. */
 export const bassDegrees = (s: DegreeSettings) =>
-  ordered([...new Set([...(s.leaps ? [RAISED] : []), ...s.degrees.flatMap((d) => [d, ...(s.inversions ? [bassOf(d, 'sixth')] : []), ...(s.inversions && s.sevenths && d === 5 ? [4] : [])])])]);
+  s.leaps ? [1, 2, 3, 4, 5, 6, 7] : [...new Set(s.degrees.flatMap((d) => [d, ...(s.inversions ? [bassOf(d, 'sixth')] : []), ...(s.inversions && s.sevenths && d === 5 ? [4] : [])]))].sort((a, b) => a - b);
 
 /** Root position, inversions and sevenths where they fit; `common`: the place of a chord that belongs to two keys. */
 function shapes(list: number[], s: DegreeSettings, minor: boolean, r: Random, common = -1): Shape[] {
@@ -183,17 +187,30 @@ function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulates: boo
     }
     const newFrom = modulates ? list.length - 2 : undefined, inNew = (i: number) => newFrom !== undefined && i >= newFrom;
     const form = shapes(list, s, home.minor, r, modulates ? list.length - 3 : -1);
-    // II or IV before the dominant becomes the dominant of the dominant, with the raised fourth degree in the bass
-    const applied = list.map((d, i) => !!s.leaps && i > 0 && [2, 4].includes(d) && list[i + 1] === 5 && !inNew(i + 1) && r() < 0.7);
-    applied.forEach((x, i) => { if (x) [form[i], form[i + 1]] = [r() < 0.6 ? 'sixfive' : 'sixth', 'root']; });
+    // a chord on the way becomes the dominant of the next one, mostly with its leading note in the bass
+    const applied = list.map(() => false);
+    if (s.leaps) for (let i = (newFrom ?? list.length) - 2; i > 0; i--) {
+      const [d, next] = [list[i], list[i + 1]];
+      if (applied[i + 1] || next === 1 || next === 7 || (home.minor && next === 2) || ![(next + 3) % 7 + 1, next - 1].includes(d) || r() > (next === 5 ? 0.6 : 0.35)) continue;
+      applied[i] = true;
+      // in minor the dominant of III stands on the lowered leading note
+      form[i] = home.minor && next === 3 ? 'root' : r() < 0.6 ? 'sixfive' : 'sixth';
+      form[i + 1] = 'root';
+    }
+    // in major the minor IV⁶ before the dominant, with the lowered sixth degree in the bass
+    const borrowed = list.map((d, i) => !!s.leaps && !home.minor && i > 0 && d === 4 && list[i + 1] === 5 && !applied[i - 1] && !applied[i] && i + 1 < (newFrom ?? list.length) && r() < 0.4);
+    borrowed.forEach((x, i) => { if (x) [form[i], form[i + 1]] = ['sixth', 'root']; });
     // with figures the last chord comes on a strong beat
     const dur = (i: number) => (i === list.length - 1 || (rich && i === list.length - 2 && i % 2 === 0) ? 2 : 1);
-    const phrase = setChords(list.map((d, i) => ({ key: applied[i] ? relatedKey(home, 4) : inNew(i) ? to : home, degree: applied[i] ? 4 : d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true, leaps: s.leaps }, r, tries > 60);
+    const phrase = setChords(list.map((d, i) => ({ key: applied[i] ? relatedKey(home, list[i + 1] - 1) : borrowed[i] ? { ...home, minor: true } : inNew(i) ? to : home, degree: applied[i] ? 4 : d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true, leaps: s.leaps }, r, tries > 60);
     if (!phrase) continue;
-    const chordDegrees = list.map((d, i) => ({ degrees: modulates && i === newFrom! - 1 ? [...new Set(both)] : [applied[i] ? 5 : d], shape: form[i], ...(applied[i] ? { applied: true } : {}) }));
+    const chordDegrees = list.map((d, i) => ({ degrees: modulates && i === newFrom! - 1 ? [...new Set(both)] : [applied[i] ? 5 : d], shape: form[i], ...(applied[i] ? { applied: true } : borrowed[i] ? { borrowed: true } : {}) }));
     return {
       kind: 'progression', key: home, target, newFrom, phrase, chordDegrees,
-      accepted: chordDegrees.map((x) => x.applied ? [RAISED] : x.degrees.map((d) => bassOf(d, x.shape))),
+      // with leaps the accidental counts too
+      accepted: chordDegrees.map((x, i) => s.leaps
+        ? (x.degrees.length > 1 ? [home, to] : [inNew(i) ? to : home]).map((k) => noteDegree(k, phrase.harmonies[i].voices[0]))
+        : x.degrees.map((d) => bassOf(d, x.shape))),
       chords: phrase.harmonies.map((h) => [...h.voices, ...(h.viola ? [h.viola] : [])].map((p) => p.m).sort((a, b) => a - b)),
     };
   }

@@ -6,7 +6,7 @@
   import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, again, LOWERED, RAISED, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
@@ -44,6 +44,9 @@
   let at = $state(0);
   let checked = $state(false);
   let slot = $state(0);
+  /** the degree whose accidentals are shown after a long press */
+  let signsOf = $state(0);
+  let timer: ReturnType<typeof setTimeout> | undefined, held = false;
   /** in the solution: the bass louder than the rest */
   let front = $state(false), plain = $state(false);
   /** questions that repeat a mistake */
@@ -94,7 +97,7 @@
   }
   function open(i: number) {
     at = i;
-    slot = 0;
+    slot = signsOf = 0;
     checked = front = plain = false;
     scrollTo(0, 0);
     if (round[i]) hear();
@@ -122,8 +125,22 @@
     }
   }
 
+  /* a long press (or the right mouse button) offers the degree raised or lowered */
+  const accidentals = $derived(u.kind === 'progression' && !!u.leaps);
+  function press(d: number) {
+    held = false;
+    clearTimeout(timer);
+    if (accidentals) timer = setTimeout(() => { held = true; signsOf = d; }, 400);
+  }
+  const release = () => clearTimeout(timer);
+  function tap(d: number) {
+    if (held) held = false;
+    else choose(d);
+  }
+
   function choose(d: number) {
     if (!q || !a) return;
+    signsOf = 0;
     if (checked) {
       if (q.kind !== 'progression') hearOne(example(q, d));
       return;
@@ -307,9 +324,20 @@
         {#each choices as d}
           {@const given = checked && a.degrees[0] === d}
           <button class="key" class:good={checked && q.accepted[0].includes(d)} class:bad={given && !result?.all}
-            aria-label={t('deg.degree', { d: name(d) })} onclick={() => choose(d)}>{name(d)}</button>
+            aria-label={t('deg.degree', { d: name(d) })} onclick={() => tap(d)}
+            onpointerdown={() => press(d)} onpointerup={release} onpointerleave={release} onpointercancel={release}
+            oncontextmenu={(e) => { if (accidentals) { e.preventDefault(); release(); signsOf = d; } }}>{name(d)}</button>
         {/each}
       </div>
+      {#if accidentals}
+        {#if signsOf}
+          <div class="keys signs" role="group" aria-label={t('deg.signs')}>
+            {#each [LOWERED + signsOf, signsOf, RAISED + signsOf] as d (d)}
+              <button class="key" aria-label={t('deg.degree', { d: name(d) })} onclick={() => choose(d)}>{name(d)}</button>
+            {/each}
+          </div>
+        {:else}<p class="note">{t('deg.signs.note')}</p>{/if}
+      {/if}
     {/if}
     {#if modulation && !checked}
       <div role="group" aria-label={t('deg.mod.ask')}>
@@ -329,7 +357,7 @@
         </strong>
         {#if q.kind === 'progression'}
           <span>{t('deg.solution', { list: q.accepted.map((x) => x.map(name).join('=')).join(' – ') })}</span>
-          {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.applied ? `(V${FIGURES[x.shape]})` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('=')).join(' – ') })}</span>{/if}
+          {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('=')).join(' – ') })}</span>{/if}
           {#if modulation}
             <span>{q.target ? t('deg.sol.mod', { d: ROMAN[q.target], key: q.phrase ? spelledKeyName(q.phrase.end) : keyName(targetKey(q.key, q.target)) }) : t('deg.sol.stay')}</span>
           {/if}
@@ -380,6 +408,8 @@
   .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .btn svg { width: 24px; height: 24px; fill: currentColor; }
   .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .signs { grid-template-columns: repeat(3, 1fr); padding: 8px; border: 1px solid var(--line); border-radius: 14px; }
+  .key { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   .key, .slot { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0; }
   .slots { display: flex; gap: 8px; }
   .slot { flex: 1; min-width: 0; background: none; border-color: var(--line); }

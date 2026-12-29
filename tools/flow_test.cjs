@@ -435,7 +435,7 @@ const tests = {
     await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
   },
 
-  async 'degrees: progressions with large leaps and the raised fourth'(p) {
+  async 'degrees: progressions with large leaps and accidentals'(p) {
     await area(p, 'hearing');
     await button(p, 'Folgen').click();
     await button(p, 'mittel').click();
@@ -445,7 +445,14 @@ const tests = {
     for (let i = 1; i <= 10; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
       const slots = await p.locator('.slot').count();
-      for (let k = 0; k < slots; k++) await button(p, 'Stufe ♯4').click();
+      for (let k = 0; k < slots; k++) {
+        // a long press offers the accidentals, and does not answer by itself
+        await button(p, 'Stufe 4').click({ delay: 600 });
+        if (process.env.SHOT && i === 1 && k === 1) await p.screenshot({ path: process.env.SHOT.replace('.png', '1.png') });
+        await button(p, 'Stufe ♯4').click();
+        assert.equal(await p.locator('.slot', { hasText: '♯4' }).count(), k + 1);
+        assert.equal(await p.getByRole('group', { name: 'Vorzeichen' }).count(), 0);
+      }
       await button(p, 'Prüfen').click();
       const said = await p.getByRole('status').innerText();
       if (/Bass: .*♯4 – 5/.test(said)) {

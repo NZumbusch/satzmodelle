@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { RAISED } from '../lib/degrees';
   // Progress in listening: per exercise the last rounds, and which degrees or models get mixed up.
   import { itemName, mixedText, timeText } from '../lib/labels';
   import { KINDS, isModel } from '../lib/levels';
@@ -29,8 +28,8 @@
   function practise(x: WeakSpot) {
     settings.degrees.kind = x.kind;
     settings.levels[x.kind] = x.level;
-    // the raised fourth degree only comes with the leaps
-    if (x.kind === 'progression' && x.item.id === String(RAISED)) settings.degrees.leaps = true;
+    // degrees with an accidental only come with the leaps
+    if (x.kind === 'progression' && Number(x.item.id) > 7) settings.degrees.leaps = true;
     settings.focus = true;
     saveSettings();
     go({ name: 'degrees' });
