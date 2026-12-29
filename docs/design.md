@@ -76,6 +76,7 @@ follow from that and from feedback while using it on a tablet.
 - **Start small.** The degrees in play are chosen (1, 4 and 5 at first); after a round with nine of ten right
   the app suggests the next one.
 - **Compare after answering.** Every degree, or every chord of a progression, can then be heard on its own.
+- **Progressions ask for the bass**, not for the chord: I6 is degree 3, as in a bass dictation. The solution names the chords as well.
 - **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
 - **Satzmodelle lead towards the dictations.** The model is named and its bass written as degrees; held notes stay
   held, so that suspensions can be heard. Models with the same bass are meant to be told apart by the upper voices.

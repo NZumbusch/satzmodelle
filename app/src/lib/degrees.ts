@@ -25,8 +25,10 @@ export interface Question {
   kind: DegreeKind;
   key: Key;
   chords: number[][];
-  /** accepted degrees per chord; the first is the one shown. After a modulation: in the new key. */
+  /** accepted degrees per chord; the first is the one shown. After a modulation: in the new key. In a progression they are those of the bass note. */
   accepted: number[][];
+  /** progressions: the degrees of the chords themselves, for the solution */
+  chordDegrees?: { degrees: number[]; sixth: boolean }[];
   /** degree of the home key that becomes the new tonic; 0 = no modulation */
   target: number;
   /** index of the first chord counted in the new key */
@@ -149,11 +151,17 @@ function modulating(key: Key, s: DegreeSettings, r: Random): Question {
   // usual steps from I to the common chord, then the cadence in the new key
   const start = pick(walks(Math.max(MIN_MODULATING, s.length) - 3, h), r);
   const list = [...start.map((degree) => ({ key, degree })), { key, degree: h }, { key: to, degree: 5 }, { key: to, degree: 1 }];
+  const accepted = [...start.map((d) => [d]), [...new Set([h, n])], [5], [1]];
   return {
     kind: 'progression', key, target, chords: voiceAll(list, cadence(key).at(-1)),
-    accepted: [...start.map((d) => [d]), [...new Set([h, n])], [5], [1]], newFrom: start.length + 1,
+    accepted, chordDegrees: accepted.map((degrees) => ({ degrees, sixth: false })), newFrom: start.length + 1,
   };
 }
+
+/** The bass of a chord as a degree: its root, or its third in a first inversion. */
+const bassOf = (degree: number, sixth: boolean) => (sixth ? ((degree + 1) % 7) + 1 : degree);
+/** Degrees that can be in the bass of a progression without modulation. */
+export const bassDegrees = (s: DegreeSettings) => [...new Set(s.degrees.flatMap((d) => (s.inversions ? [d, bassOf(d, true)] : [d])))].sort((a, b) => a - b);
 
 /* ---- questions */
 export const playsMinor = (s: DegreeSettings, r: Random) => s.mode === 'minor' || (s.mode === 'both' && r() < 0.5);
@@ -196,10 +204,11 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND,
     }
     if (s.kind !== 'progression') return { kind: 'chord', key, target: 0, chords: [chordOn(key, degree, s.inversions && r() < 0.5)], accepted: [[degree]] };
     if (s.modulation && modulates[i]) return useful(() => modulating(key, s, r), (x) => x.accepted.map(([d]) => d));
-    const list = useful(() => progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r), (x) => x);
+    const list = useful(() => progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r).map((d) => ({ d, sixth: s.inversions && r() < 0.35 })),
+      (x) => x.map(({ d, sixth }) => bassOf(d, sixth)));
     return {
-      kind: s.kind, key, target: 0, accepted: list.map((d) => [d]),
-      chords: voiceAll(list.map((d) => ({ key, degree: d, bass: s.inversions && r() < 0.35 ? triad(key, d)[1] : undefined })), cadence(key).at(-1)),
+      kind: s.kind, key, target: 0, accepted: list.map(({ d, sixth }) => [bassOf(d, sixth)]), chordDegrees: list.map(({ d, sixth }) => ({ degrees: [d], sixth })),
+      chords: voiceAll(list.map(({ d, sixth }) => ({ key, degree: d, bass: sixth ? triad(key, d)[1] : undefined })), cadence(key).at(-1)),
     };
   });
 }

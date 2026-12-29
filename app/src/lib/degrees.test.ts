@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DEGREES, check, chordOn, degreePc, emptyAnswer, example, makeRound, nextDegree, pivots, progression, targetKey, targets, triad, type DegreeSettings } from './degrees';
+import { DEFAULT_DEGREES, bassDegrees, check, chordOn, degreePc, emptyAnswer, example, makeRound, nextDegree, pivots, progression, targetKey, targets, triad, type DegreeSettings } from './degrees';
 import type { Key } from './keys';
 
 /** repeatable random numbers */
@@ -68,6 +68,13 @@ describe('a round', () => {
       if (degrees.includes(1)) expect([1, 5]).toContain(p[3]);
     }
   });
+  it('a progression asks for the bass, and offers every degree it can have', () => {
+    expect(bassDegrees(set({ inversions: true }))).toEqual([1, 3, 4, 5, 6, 7]);
+    expect(bassDegrees(set({}))).toEqual([1, 4, 5]);
+    const s = set({ kind: 'progression', inversions: true }), round = makeRound(s, random(4));
+    for (const q of round) for (const [d] of q.accepted) expect(bassDegrees(s)).toContain(d);
+    expect(round.some((q) => q.accepted.some(([d]) => d === 7))).toBe(true);
+  });
   it('modulating progressions sound as the solution says', () => {
     let modulated = 0, total = 0;
     for (let seed = 1; seed <= 60; seed++) for (const length of [4, 5, 6]) for (const inversions of [false, true])
@@ -80,7 +87,11 @@ describe('a round', () => {
           expect(c.length).toBe(4);
           const inNew = q.newFrom !== undefined && i >= q.newFrom;
           const k = inNew ? targetKey(q.key, q.target) : q.key;
-          expect(pcs(c)).toEqual(sorted(triad(k, q.accepted[i][0])));
+          const chord = q.chordDegrees![i];
+          expect(pcs(c)).toEqual(sorted(triad(k, chord.degrees[0])));
+          // asked is the bass note, also in a first inversion (III of a minor key has the natural seventh)
+          expect(c[0] % 12).toBe(triad(k, chord.degrees[0])[chord.sixth ? 1 : 0]);
+          expect(c[0] % 12).toBe(degreePc(k, q.accepted[i][0]));
           if (i) expect(pcs(c)).not.toEqual(pcs(q.chords[i - 1]));
         });
       }

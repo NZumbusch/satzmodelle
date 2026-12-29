@@ -68,7 +68,7 @@ export function categoryName(a: Attempt): string {
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 /** Name of what a round asked for: bass note, chord, model or sequence. */
 export function itemName(kind: HearingKind, id: string): string {
-  if (kind === 'bass') return id;
+  if (kind === 'bass' || kind === 'progression') return id;
   if (kind === 'where') {
     const goal = id.match(/^(major|minor)-([1-7])$/);
     return goal ? t(`where.to.${goal[1] as 'major' | 'minor'}`, { d: ROMAN[Number(goal[2])] }) : id === 'home' || id === 'away' ? t(`where.${id}`) : id;

@@ -6,7 +6,7 @@
   import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, again, check, degreePc, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreePc, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
@@ -49,9 +49,10 @@
   const result = $derived(q && a ? check(q, a, modulation) : null);
   const complete = $derived(!!a && a.degrees.every((d) => d !== null) && (!modulation || a.target !== null));
   // a modulation can bring in any degree
-  const choices = $derived(modulation ? ALL : u.degrees);
+  const choices = $derived(modulation ? ALL : u.kind === 'progression' ? bassDegrees(u) : u.degrees);
   const length = $derived(modulation ? Math.max(MIN_MODULATING, s.length) : s.length);
-  const name = (d: number, kind = s.kind) => (kind === 'bass' ? String(d) : ROMAN[d]);
+  /** a bass note as a number, a chord as a Roman numeral */
+  const name = (d: number) => (s.kind === 'bass' || s.kind === 'progression' ? String(d) : ROMAN[d]);
 
   onDestroy(stopCadence);
 
@@ -220,7 +221,7 @@
       {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: ph.tempo === x, text: t(`mod.tempo.${x}`), set: () => (ph.tempo = x) })))}
     {:else}
     <div>
-      {@render pick(t('deg.degrees'), ALL.map((d) => ({ on: s.degrees.includes(d), text: name(d), set: () => toggle(d) })))}
+      {@render pick(t('deg.degrees'), ALL.map((d) => ({ on: s.degrees.includes(d), text: s.kind === 'bass' ? String(d) : ROMAN[d], set: () => toggle(d) })))}
       {#if s.degrees.length === 2}<p class="note">{t('deg.degrees.few')}</p>{/if}
     </div>
     {/if}
@@ -304,7 +305,8 @@
           {result.all ? t('deg.right') : q.kind === 'progression' ? t('deg.wrong.progression') : t('deg.wrong', { d: name(q.accepted[0][0]) })}
         </strong>
         {#if q.kind === 'progression'}
-          <span>{t('deg.solution', { list: q.accepted.map((x) => x.map((d) => ROMAN[d]).join('=')).join(' – ') })}</span>
+          <span>{t('deg.solution', { list: q.accepted.map((x) => x.join('=')).join(' – ') })}</span>
+          {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.degrees.map((d) => ROMAN[d] + (x.sixth ? '6' : '')).join('=')).join(' – ') })}</span>{/if}
           {#if modulation}
             <span>{q.target ? t('deg.sol.mod', { d: ROMAN[q.target], key: keyName(targetKey(q.key, q.target)) }) : t('deg.sol.stay')}</span>
           {/if}
@@ -330,9 +332,9 @@
       </ul>
     </div>
     {#if next}<p>{t('lvl.suggest', { level: t(`lvl.${next}`) })}</p>{/if}
-    {#if more}<p>{t('deg.suggest', { d: name(more) })}</p>{/if}
+    {#if more}<p>{t('deg.suggest', { d: s.kind === 'bass' ? more : ROMAN[more] })}</p>{/if}
     <div class="row">
-      {#if more}<button class="btn primary big" onclick={() => { toggle(more); start(); }}>{t('deg.add', { d: name(more) })}</button>{/if}
+      {#if more}<button class="btn primary big" onclick={() => { toggle(more); start(); }}>{t('deg.add', { d: s.kind === 'bass' ? more : ROMAN[more] })}</button>{/if}
       {#if next}<button class="btn primary big" onclick={raise}>{t('lvl.next', { level: t(`lvl.${next}`) })}</button>{/if}
       <button class="btn big" class:primary={!more && !next} onclick={start}>{t('deg.again')}</button>
       <button class="btn big" onclick={leave}>{t('deg.change')}</button>

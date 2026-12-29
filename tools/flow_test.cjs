@@ -396,11 +396,11 @@ const tests = {
     await p.getByLabel('Manche Folgen modulieren').check();
     await button(p, '10 Aufgaben starten').click();
     assert.equal(await button(p, 'Prüfen').isDisabled(), true);
-    for (const d of ['I', 'IV', 'V', 'VI', 'I']) await button(p, `Stufe ${d}`).click();
+    for (const d of ['1', '4', '5', '6', '1']) await button(p, `Stufe ${d}`).click();
     assert.equal(await button(p, 'Prüfen').isDisabled(), true, 'the modulation is still open');
     await button(p, 'nach V').click();
     await button(p, 'Prüfen').click();
-    assert.match(await p.getByRole('status').innerText(), /Richtig|Lösung: .*(keine Modulation|Modulation nach)/s);
+    assert.match(await p.getByRole('status').innerText(), /Bass: [1-7].*Akkorde: [IV].*(keine Modulation|Modulation nach)/s);
     await button(p, 'Akkord 1 hören').click();
     await button(p, 'Weiter').click();
     await p.getByText('Aufgabe 2 von 10').waitFor();
