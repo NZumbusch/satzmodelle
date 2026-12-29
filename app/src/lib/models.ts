@@ -52,7 +52,7 @@ function midi(key: Key, step: number, dominant = false): number {
 }
 
 /** A held note; start and length in bass notes. */
-export interface LineNote { midi: number; /** letter, see Pitch in sequences.ts */ l: number; start: number; dur: number; role: Role; /** loudness, 1 if left out */ level?: number; /** sounding part of the written length */ gate?: number; /** ensemble: what the right hand of the keyboard plays with it, instead of doubling the voices */ hand?: { notes: number[]; dur: number; level?: number }; /** who plays the bass in the ensemble */ by?: Continuo; /** semitones it sounds higher than written */ shift?: number }
+export interface LineNote { midi: number; /** letter, see Pitch in sequences.ts */ l: number; start: number; dur: number; role: Role; /** loudness, 1 if left out */ level?: number; /** sounding part of the written length */ gate?: number; /** ensemble: what the right hand of the keyboard plays with it, instead of doubling the voices */ hand?: { notes: number[]; dur: number; level?: number }; /** who plays the bass in the ensemble */ by?: Continuo; /** semitones it sounds higher than written */ shift?: number; /** ensemble: violins lead, not the flute */ violin?: boolean; /** trill with this note above */ trill?: number }
 
 /** Tonic letters of the usual spellings, by pitch class. */
 const LETTERS = { major: [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6], minor: [0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6] };

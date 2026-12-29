@@ -44,6 +44,10 @@ export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', 
 
 /** The passage up to the stop, with its last chord held. */
 export function untilStop(lines: LineNote[], q: WhereQuestion): LineNote[] {
-  const at = q.phrase.harmonies[q.stop].at;
-  return [...slice(lines, 0, at), ...lines.filter((n) => n.start <= at + 1e-6 && n.start + n.dur > at + 1e-6).map((n) => ({ ...n, start: at, dur: HOLD }))];
+  const { at, voices } = q.phrase.harmonies[q.stop];
+  const last = lines.filter((n) => n.start <= at + 1e-6 && n.start + n.dur > at + 1e-6).map((n) => ({ ...n, start: at, dur: HOLD }));
+  // a middle voice that rests on the beat joins in
+  const top = last.find((n) => n.role === 'top');
+  if (top && !last.some((n) => n.role === 'alto')) last.push({ ...top, role: 'alto', midi: voices[1].m, l: voices[1].l, ...(top.hand ? { hand: { notes: [], dur: 0 } } : {}) });
+  return [...slice(lines, 0, at), ...last];
 }

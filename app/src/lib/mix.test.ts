@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MIX, arrange, bassInFront, continuo, mix, raised, type Balance } from './mix';
+import { DEFAULT_MIX, arrange, bassInFront, continuo, mix, phrased, raised, type Balance } from './mix';
 import { MODELS, modelQuestion } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
@@ -18,6 +18,17 @@ describe('mix', () => {
       expect(l.reduce((s, n) => s + n.dur, 0)).toBeCloseTo(p.lines.reduce((s, n) => s + n.dur, 0));
       for (const n of l) expect(n.gate).toBeGreaterThan(0.6);
     }
+  });
+  it('in a solo the middle voice is sometimes silent, in a tutti never', () => {
+    const silent = (form: 'tutti' | 'solo') => Array.from({ length: 30 }, () => arrange(makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, form, false)!, DEFAULT_MIX, 'both', true)).filter((l) => l.some((n) => n.role === 'alto' && n.level! < 0.01)).length;
+    expect(silent('tutti')).toBe(0);
+    expect(silent('solo')).toBeGreaterThan(5);
+  });
+  it('a trill moves between two neighbours, fills its note and ends on it', () => {
+    const n = { midi: 71, l: 41, start: 1, dur: 0.75, role: 'top' as const, trill: 72 }, l = phrased([n]);
+    expect(l.length).toBeGreaterThan(5);
+    expect([l[0].midi, l.at(-1)!.midi]).toEqual([72, 71]);
+    expect(l.reduce((s, x) => s + x.dur, 0)).toBeCloseTo(0.75);
   });
   it('leaves a clear and even sound alone', () => {
     expect(mix(lines, { bass: 'clear', dynamics: false }, 'tutti', [0])).toBe(lines);

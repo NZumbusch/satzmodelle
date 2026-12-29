@@ -228,6 +228,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
         const free = Math.min(xAt(p.start)!, ...mine.filter((q) => same(q.start, p.start) && (q.note.role === 'bass') === (p.note.role === 'bass') && Math.abs(y(q.note) - py) < 16).map((q) => x.get(q)!));
         s.signs.push({ glyph: ACC[alter], x: free - 10 - (near ? 8 : 0), y: py, marked: marked.has(p), faded: pale });
       }
+      if (p.note.trill !== undefined && !p.tied) s.texts.push({ x: px + HEAD / 2, y: py - STEM - 6, text: 'tr', faded: pale });
       // ties, also over the end of a line
       const arc = (x1: number, x2: number) => {
         const d = p.note.role === 'top' ? -1 : 1, ay = py + d * 7;

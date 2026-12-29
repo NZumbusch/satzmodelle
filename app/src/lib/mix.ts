@@ -88,13 +88,22 @@ export const bassInFront = (lines: LineNote[]): LineNote[] => lines.map((n) => (
 
 /** Without the doubling keyboard the voices are about 2 dB weaker. */
 const LOUDER = 1.2;
+/** A trill begins with the upper note and comes to rest before the end. */
+function trilled(n: LineNote): LineNote[] {
+  if (n.trill === undefined) return [n];
+  const { trill, ...own } = n, size = 1 / 16, pairs = Math.floor((n.dur * 0.7) / size / 2);
+  const quick = Array.from({ length: pairs * 2 }, (_, i): LineNote => ({ ...own, midi: i % 2 ? n.midi : trill, start: n.start + i * size, dur: size }));
+  return [...quick, { ...own, start: n.start + pairs * 2 * size, dur: n.dur - pairs * 2 * size }];
+}
+
 /**
  * Articulation and stress: repeated and leaping quavers are detached, as bows and quills do; semiquavers stay bound.
  * Bar lines weigh most, then the middle of the bar, then crotchets. The written lengths are kept.
  */
 export function phrased(lines: LineNote[], triple = false): LineNote[] {
-  return lines.map((n, i) => {
-    const next = lines.slice(i + 1).find((x) => x.role === n.role), quaver = n.dur > 0.2 && n.dur < 0.3;
+  const all = lines.flatMap(trilled);
+  return all.map((n, i) => {
+    const next = all.slice(i + 1).find((x) => x.role === n.role), quaver = n.dur > 0.2 && n.dur < 0.3;
     const gate = quaver && next && Math.abs(next.l - n.l) !== 1 ? 0.72 : 1;
     const at = (t: number) => Math.abs(n.start / t - Math.round(n.start / t)) < 1e-6;
     const stress = at(triple ? 1.5 : 2) ? 1.12 : !triple && at(1) ? 1.06 : at(0.5) ? 1 : at(0.25) ? 0.9 : 0.82;
@@ -116,12 +125,22 @@ function realised(lines: LineNote[], p: Phrase): LineNote[] {
   });
 }
 
+/** Not heard, but a chord of the keyboard that begins with the note still is. */
+const SILENT = 1e-4;
 /** A passage as it is played: articulation, continuo, balance and dynamics. */
-export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean): LineNote[] {
+export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
   let lines = decoration === 'none' ? p.lines : phrased(p.lines, p.triple);
-  if (ensemble) lines = continuo(lines, s.continuo, parts, upper);
-  if (ensemble && upper) lines = realised(lines, p);
-  return mix(lines, s, p.form, parts.map((y) => y.from));
+  if (ensemble) lines = continuo(lines, s.continuo, parts, upper, r);
+  if (ensemble && upper) {
+    lines = realised(lines, p);
+    // violins lead a tutti; a solo belongs to them or to the flute
+    const violin = p.form === 'tutti' || r() < 0.6;
+    if (violin) lines = lines.map((n) => (n.role === 'top' ? { ...n, violin } : n));
+    // in about half of a solo only the bass and the keyboard accompany; its chords already hold the middle voice
+    const bare = parts.map(() => p.form === 'solo' && r() < 0.5);
+    lines = lines.map((n) => (n.role === 'alto' && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));
+  }
+  return mix(lines, s, p.form, parts.map((y) => y.from), r);
 }

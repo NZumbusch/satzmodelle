@@ -7,7 +7,7 @@ export async function renderScore(score: Score, semitones = 0, voice: Voice = 'p
   const end = beatToSeconds(score, score.beats) + 1.2;
   const ctx = new OfflineAudioContext(2, Math.ceil(end * sampleRate), sampleRate);
   const inst = await loadInstrument(voice, ctx);
-  const { input } = output(ctx);
+  const { input } = output(ctx, undefined, inst.voice);
   const parts = Math.max(1, score.parts.length);
   const pans = Array.from({ length: parts }, (_, i) => {
     const p = ctx.createStereoPanner();

@@ -89,8 +89,8 @@ export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instru
 }
 
 /** One note of a written voice. */
-export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }) {
-  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand), at, seconds, level);
+export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, violin = false) {
+  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, violin), at, seconds, level);
   else playNote(ctx, out, inst, midi, at, seconds, level);
   if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level);
 }
@@ -110,6 +110,19 @@ export function playChord(ctx: BaseAudioContext, out: AudioNode, inst: Instrumen
   return o.hand;
 }
 
+const voiced = new WeakMap<AudioBuffer, number>();
+/** Seconds until a bowed sample has its full sound; long notes swell, but quick ones would be over before that. */
+function onset(buffer: AudioBuffer): number {
+  const known = voiced.get(buffer);
+  if (known !== undefined) return known;
+  const x = buffer.getChannelData(0), size = Math.round(buffer.sampleRate / 50), power: number[] = [];
+  for (let i = 0; i + size <= Math.min(x.length, buffer.sampleRate * 1.5); i += size) power.push(x.subarray(i, i + size).reduce((n, y) => n + y * y, 0));
+  // 70 % of the loudest moment
+  const at = Math.max(0, power.findIndex((p) => p >= 0.49 * Math.max(...power))) / 50;
+  voiced.set(buffer, at);
+  return at;
+}
+
 function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part, midi: number, at: number, seconds: number, level: number) {
   const g = ctx.createGain();
   g.connect(out);
@@ -120,10 +133,17 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part,
     n.buffer = s.buffer;
     n.playbackRate.value = 2 ** ((midi - s.midi) / 12);
     if (s.loop) { n.loop = true; [n.loopStart, n.loopEnd] = s.loop; }
-    g.gain.setValueAtTime(level * GAIN[set], at);
-    g.gain.setTargetAtTime(0, end - 0.02, RELEASE[set]);
+    const loud = level * GAIN[set], bowed = (SECTIONS as string[]).includes(set);
+    // short notes of the strings start inside the sample, with an attack of their own
+    const skip = bowed ? onset(s.buffer) * Math.min(1, Math.max(0, (1.2 - seconds) / 0.6)) : 0;
+    if (skip) {
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(loud * 1.15, at + 0.02);
+      g.gain.setTargetAtTime(loud, at + 0.02, 0.04);
+    } else g.gain.setValueAtTime(loud, at);
+    g.gain.setTargetAtTime(0, end - 0.02, bowed ? Math.min(RELEASE[set], Math.max(0.04, seconds * 0.35)) : RELEASE[set]);
     n.connect(g);
-    n.start(at);
+    n.start(at, skip);
     n.stop(end + 1.2);
     return;
   }
@@ -142,12 +162,40 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part,
 }
 
 /** Where notes go: a soft limiter, so that full chords do not clip. */
-export function output(ctx: BaseAudioContext, volume = 0.9): { input: AudioNode; gain: GainNode } {
+const HALL = 1.3;
+/** A small hall: fading noise, darker towards the end. The same one every time. */
+function hall(ctx: BaseAudioContext): AudioBuffer {
+  const b = ctx.createBuffer(2, Math.round(HALL * ctx.sampleRate), ctx.sampleRate);
+  let seed = 1;
+  for (let c = 0; c < 2; c++) {
+    const x = b.getChannelData(c);
+    let soft = 0;
+    for (let i = 0; i < x.length; i++) {
+      seed = (seed * 16807) % 2147483647;
+      const t = i / x.length;
+      soft += (seed / 1073741823.5 - 1 - soft) * (0.5 - 0.35 * t);
+      x[i] = i < 0.012 * ctx.sampleRate ? 0 : soft * 10 ** (-3 * t);
+    }
+  }
+  return b;
+}
+
+/** Everything goes through here; the strings and the ensemble play in a small hall. */
+export function output(ctx: BaseAudioContext, volume = 0.9, voice?: Voice): { input: AudioNode; gain: GainNode } {
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14;
   comp.ratio.value = 4;
   const gain = ctx.createGain();
   gain.gain.value = volume;
   comp.connect(gain).connect(ctx.destination);
+  if (voice === 'strings' || voice === 'ensemble') {
+    const room = ctx.createConvolver(), clear = ctx.createBiquadFilter(), wet = ctx.createGain();
+    room.buffer = hall(ctx);
+    // the hall leaves the bass alone
+    clear.type = 'highpass';
+    clear.frequency.value = 220;
+    wet.gain.value = 0.3;
+    comp.connect(clear).connect(room).connect(wet).connect(gain);
+  }
   return { input: comp, gain };
 }

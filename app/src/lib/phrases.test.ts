@@ -88,7 +88,11 @@ describe('phrases', () => {
   it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {
     for (const x of all) {
       const at = (role: string, t: number) => x.p.lines.find((n) => n.role === role && n.start <= t + 1e-6 && n.start + n.dur > t + 1e-6)?.midi;
-      for (const h of x.p.harmonies) (['bass', 'alto', 'top'] as const).forEach((role, v) => expect(at(role, h.at), where(x, h.at)).toBe(h.voices[v].m));
+      for (const h of x.p.harmonies) (['bass', 'alto', 'top'] as const).forEach((role, v) => {
+        // only the middle voice may come after the beat
+        const m = at(role, h.at);
+        if (role !== 'alto' || m) expect(m, where(x, h.at)).toBe(h.voices[v].m);
+      });
       for (let t = 1 / 8; t < x.p.beats; t += 1 / 8) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {
         const [a0, a1, b0, b1] = [at(a, t - 1 / 8)!, at(a, t)!, at(b, t - 1 / 8)!, at(b, t)!];
         // an octave leap is no motion

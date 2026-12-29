@@ -55,7 +55,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
   stopCadence();
   const ctx = audioContext();
   void ctx.resume();
-  const { input, gain } = output(ctx, 0.9 * volume);
+  const { input, gain } = output(ctx, 0.9 * volume, voice);
   const mine = (current = { gain, end: Infinity, from: Infinity });
   const schedule = (inst: Instrument) => {
     if (current !== mine) return; // stopped or replaced while loading
@@ -69,7 +69,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     mine.from = t;
     for (const n of then.lines) {
       if (n.level === 0) continue;
-      playInRole(ctx, input, inst, n.midi + (n.shift ?? 0), n.role, t + n.start * then.beat, n.dur * (n.gate ?? 1) * then.beat, 0.65 * (n.level ?? 1), n.by, n.hand && { notes: n.hand.notes, seconds: n.hand.dur * then.beat, level: 0.65 * (n.hand.level ?? 1) });
+      playInRole(ctx, input, inst, n.midi + (n.shift ?? 0), n.role, t + n.start * then.beat, n.dur * (n.gate ?? 1) * then.beat, 0.65 * (n.level ?? 1), n.by, n.hand && { notes: n.hand.notes, seconds: n.hand.dur * then.beat, level: 0.65 * (n.hand.level ?? 1) }, n.violin);
       end = Math.max(end, t + (n.start + n.dur) * then.beat);
     }
     mine.end = end;
