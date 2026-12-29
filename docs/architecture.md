@@ -71,7 +71,7 @@ backup imported twice give the same attempts.
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed samples start inside the sound for short notes; small hall; synthesised fallback |
 | `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
 | `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
-| `phrases.ts` | passages: opening, sequence (or a whole ritornello with a half close, two sequences and repeats) or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
+| `phrases.ts` | passages: opening, sequence (or a whole ritornello with one or two sequences, now and then a half close, and repeats) or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
 | `diminution.ts` | motifs of figures (short strings, notation explained in the file) for all three voices; of several the one that fits most chords, with checks for parallels and clashes (pure, tested) |
 | `mix.ts` | balance of bass, middle and top, dynamics and articulation, and the chords of the keyboard, as marks on the notes (pure, tested) |
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |

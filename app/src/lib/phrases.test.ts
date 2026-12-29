@@ -62,16 +62,17 @@ describe('phrases', () => {
       }
     });
   });
-  it('a whole ritornello has a half close in the middle, and repeats end where they began', () => {
-    let twice = 0;
+  it('whole ritornellos differ in their build, and repeats end where they began', () => {
+    let twice = 0, halves = 0, echoes = 0;
     for (let i = 0; i < 60; i++) {
       const p = makePhrase(set({ models: [...SEQUENCES], decoration: 'both', whole: true }), 'tutti', i % 2 === 0, random(i * 7919 + 1))!, long = p.triple ? 1.5 : 1, bar = BAR * long;
-      expect(p.parts.map((x) => x.id)).toEqual(expect.arrayContaining(['half', 'cadence', 'confirm']));
-      expect(p.beats / bar).toBeGreaterThan(10);
+      halves += Number(p.parts.some((x) => x.id === 'half'));
+      echoes += Number(p.parts.some((x) => x.id === 'confirm'));
+      expect(p.beats / bar).toBeGreaterThan(6);
       expect(p.beats / bar).toBeLessThan(26);
       expect(p.parts.every((x, j) => x.from === (p.parts[j - 1]?.to ?? 0)) && p.parts.at(-1)!.to === p.harmonies.length).toBe(true);
       p.harmonies.forEach((h, j) => expect(h.at).toBeCloseTo(j ? p.harmonies[j - 1].at + p.harmonies[j - 1].dur : 0));
-      for (const id of ['half', 'cadence']) expect(mod(p.harmonies[p.parts.find((x) => x.id === id)!.to - 1].at, bar)).toBeCloseTo(0);
+      for (const x of p.parts.filter((y) => ['half', 'cadence'].includes(y.id))) expect(mod(p.harmonies[x.to - 1].at, bar)).toBeCloseTo(0);
       expect(Math.max(...p.lines.map((n) => n.start + n.dur))).toBeCloseTo(p.beats);
       p.parts.forEach((x, j) => {
         if (!x.again) return;
@@ -81,6 +82,8 @@ describe('phrases', () => {
       });
     }
     expect(twice).toBeGreaterThan(15);
+    for (const n of [halves, echoes]) { expect(n).toBeGreaterThan(5); expect(n).toBeLessThan(57); }
+    expect(halves).toBeLessThan(30);
   });
   it('fifths come with applied dominants too, and a bass in a solo lies higher', () => {
     const run = (form: 'tutti' | 'solo') => Array.from({ length: 60 }, (_, i) => makePhrase(set({ models: ['fifths7', 'risingFifths'] }), form, false, random(i))!);

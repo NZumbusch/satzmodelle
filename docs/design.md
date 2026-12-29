@@ -97,8 +97,9 @@ follow from that and from feedback while using it on a tablet.
   Some solos have triplets, never in 3/4, and a part that begins with them keeps them.
 - **Openings and closes follow the bass steps of the scores**: to and fro between tonic and dominant or fourth degree,
   closes on 4 – 5 – 1, 3 – 4 – 5 – 1 or 4 – 1 – 5 – 1, some of them hurried, with a harmony on each quaver.
-- **A tutti can be a whole ritornello**, as an option and at the hard level: head, first sequence, half close, second
-  sequence or chords, cadence and epilogue, about 16 bars; the opening ritornellos of 33 movements from opp. 6 and 8 have
+- **A tutti can be a whole ritornello**, as an option and at the hard level: head, one or two
+  sequences, cadence and mostly an epilogue, about 14 bars; only about every fourth stops on a half close in between, as
+  in the scores; the opening ritornellos of 33 movements from opp. 6 and 8 have
   18 in the middle of their range. The head or the epilogue often comes twice with the same notes; the solution shows it once.
 - **A tutti may begin in unison and end with an epilogue**, as about every tenth bar of the tuttis is in unison. The
   score then says "unis." and the keyboard adds no chord: the harmony is to be heard from the bass alone.

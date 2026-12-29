@@ -1,5 +1,5 @@
 // Passages like those of a Vivaldi concerto: an opening, a sequence or ordinary chords, a cadence (tutti), a whole
-// ritornello with a half close and two sequences, or a
+// ritornello with up to two sequences, or a
 // modulation through one or two sequences (solo). The upper voices are found by searching for the smoothest
 // way through all chords; a sequence only enters where its dissonances are prepared. Pure.
 import { decorate, type Decoration } from './diminution';
@@ -390,17 +390,19 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   add(...((): [PartId, SpelledKey, Chord[]] => { const o = pick<OpeningId>(form === 'solo' ? ['prolongation', 'pendulum'] : ['pendulum', 'pedal', 'prolongation'], r); return [o, home, opening(o, home, r)]; })());
   if (form === 'tutti') {
     const go = (x: SequenceId | null, final: boolean) => { if (x) return run(x, final); add('chords', key, ordinary(key, r)); return true; };
-    if (!go(id, !whole)) return null;
-    if (whole) {
+    // about every fourth ritornello stops on the dominant; most go on at once with something new, some have one sequence only
+    const x = whole ? r() : 1, stop = x < 0.25, more = x < 0.85;
+    if (!go(id, !more)) return null;
+    if (stop) {
       const half = halfClose(key, list.at(-1)!.chord.root, length(), r);
       if (!half) return null;
       add('half', key, half);
-      if (!go(second, true)) return null;
     }
+    if (more && !go(second, true)) return null;
     const close = cadence(key, list.at(-1)!.chord.root, r), end = close && land(close, length(), r);
     if (!end) return null;
     add('cadence', key, hurried(end, key, r));
-    if (whole || r() < 0.3) add('confirm', key, epilogue(key, r));
+    if (r() < (whole ? 0.75 : 0.3)) add('confirm', key, epilogue(key, r));
     return { list, parts, end: key };
   }
   if (!id || !run(id, false)) return null;
@@ -474,8 +476,8 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
     const plain = toLines(harmonies);
     let phrase: Phrase = { form, triple, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, triple, r) ?? plain, beats: at };
-    // the last bars come once more in half of the ritornellos, the head in a third
-    if (whole && r() < 0.5) phrase = repeated(phrase, phrase.parts.length - 1);
+    // the last bars come once more in nearly half of the ritornellos, the head in a third
+    if (whole && d.parts.at(-1)!.id === 'confirm' && r() < 0.6) phrase = repeated(phrase, phrase.parts.length - 1);
     if (whole && r() < 0.35) phrase = repeated(phrase, 0);
     return phrase;
   }
