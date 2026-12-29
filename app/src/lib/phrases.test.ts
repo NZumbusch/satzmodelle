@@ -118,7 +118,8 @@ describe('phrases', () => {
   });
   it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {
     for (const x of all) {
-      const at = (role: string, t: number) => x.p.lines.find((n) => n.role === role && n.start <= t + 1e-6 && n.start + n.dur > t + 1e-6)?.midi;
+      const of = Object.fromEntries(['bass', 'alto', 'top'].map((role) => [role, x.p.lines.filter((n) => n.role === role)]));
+      const at = (role: string, t: number) => of[role].find((n) => n.start <= t + 1e-6 && n.start + n.dur > t + 1e-6)?.midi;
       const from = unison(x.p);
       for (const h of x.p.harmonies.filter((y) => y.at >= from)) (['bass', 'alto', 'top'] as const).forEach((role, v) => {
         // only the middle voice may come after the beat

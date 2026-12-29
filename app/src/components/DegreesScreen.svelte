@@ -6,7 +6,7 @@
   import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, again, check, degreePc, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
@@ -15,10 +15,12 @@
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { DIFFICULTIES, KINDS, harder, isModel, isPassage, setupFor } from '../lib/levels';
   import { itemName, mixedText } from '../lib/labels';
+  import { comeBack } from '../lib/need';
+  import { needs } from '../lib/weak';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
   import { pauseActive } from '../lib/playback';
-  import { saveSettings, settings, t } from '../lib/state.svelte';
+  import { lib, saveSettings, settings, t } from '../lib/state.svelte';
 
   const FORMS = ['tutti', 'solo', 'both'] as const;
   const MODES = ['major', 'minor', 'both'] as const;
@@ -37,6 +39,8 @@
   let at = $state(0);
   let checked = $state(false);
   let slot = $state(0);
+  /** questions that repeat a mistake */
+  let back: number[] = [];
   let id = '', startedAt = '';
 
   const q = $derived<Question | undefined>(round[at]);
@@ -71,7 +75,8 @@
       models = true;
       return;
     }
-    round = makeRound($state.snapshot(u));
+    round = makeRound($state.snapshot(u), Math.random, ROUND, settings.focus ? needs(lib.rounds, s.kind) : undefined);
+    back = [];
     answers = round.map(emptyAnswer);
     id = crypto.randomUUID();
     startedAt = new Date().toISOString();
@@ -93,7 +98,18 @@
   function solve() {
     checked = true;
     const now = new Date().toISOString();
-    saveRound({ id, kind: s.kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, items: $state.snapshot(items) as HearingRound['items'] });
+    const by = tally(round.slice(0, done).flatMap((x, i) => {
+      const ok = check(x, answers[i], modulation).all, inverted = x.chords[0][0] % 12 !== degreePc(x.key, x.accepted[0][0]);
+      return [{ id: x.key.minor ? 'minor' : 'major', ok }, ...(x.kind === 'chord' ? [{ id: inverted ? 'inverted' : 'root', ok }] : [])];
+    }));
+    saveRound({ id, kind: s.kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, items: $state.snapshot(items) as HearingRound['items'], by });
+    if (settings.focus && q && q.kind !== 'progression' && !result?.all) {
+      const i = comeBack(round.map((x) => x.accepted[0][0]), at, back);
+      if (i !== null) {
+        back.push(i);
+        round = round.with(i, again(q, $state.snapshot(u)));
+      }
+    }
   }
 
   function choose(d: number) {
@@ -170,6 +186,10 @@
     <div>
       {@render pick(t('lvl.title'), DIFFICULTIES.map((x) => ({ on: level === x, text: t(`lvl.${x}`), set: () => (settings.levels[s.kind] = x) })))}
       {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}`)}</p>{/if}
+    </div>
+    <div>
+      <label class="check"><input type="checkbox" bind:checked={settings.focus} onchange={saveSettings} />{t('focus')}</label>
+      {#if settings.focus}<p class="note">{t(s.kind === 'progression' || isPassage(s.kind) ? 'focus.note' : 'focus.note.back')}</p>{/if}
     </div>
     {#if own}
     {#if isModel(s.kind)}

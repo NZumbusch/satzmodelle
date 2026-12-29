@@ -2,6 +2,7 @@
 // Pure: builds the questions as MIDI chords (bass first) and checks the answers.
 import { cadence } from './cadence';
 import type { Key } from './keys';
+import { needOf, share, type Need } from './need';
 
 export type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
@@ -166,13 +167,25 @@ export function shuffle<T>(list: T[], r: Random): T[] {
   return a;
 }
 
-export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND): Question[] {
+/** The same degree again, in another octave, position or key. */
+export function again(q: Question, s: DegreeSettings, r: Random = Math.random): Question {
+  const degree = q.accepted[0][0], key = s.newKey ? { pc: Math.floor(r() * 12), minor: q.key.minor } : q.key;
+  return { ...q, key, chords: [q.kind === 'bass' ? [pick(bassNotes(degreePc(key, degree)), r)] : chordOn(key, degree, s.inversions && r() < 0.5)] };
+}
+
+/** With `need`, weak degrees come more often. */
+export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND, need?: Need): Question[] {
   const degrees = s.degrees.length ? s.degrees : DEFAULT_DEGREES.degrees;
   const newKey = (): Key => ({ pc: Math.floor(r() * 12), minor: playsMinor(s, r) });
   // every degree about equally often, in random order
   const bag: number[] = [];
   while (bag.length < n) bag.push(...shuffle(degrees, r));
-  const order = shuffle(bag.slice(0, n), r);
+  const order = shuffle(need ? share(degrees, n, need, r) : bag.slice(0, n), r);
+  /** the one of three with the most weak degrees */
+  const useful = <T>(make: () => T, of: (x: T) => number[]): T => {
+    const all = need ? [make(), make(), make()] : [make()], worth = all.map((x) => of(x).reduce((a, d) => a + needOf(need, d), 0) / of(x).length);
+    return all[worth.indexOf(Math.max(...worth))];
+  };
   const modulates = shuffle(order.map((_, i) => i % 2 === 0), r);
   let key = newKey();
   return order.map((degree, i) => {
@@ -182,8 +195,8 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND)
       return { kind: s.kind, key, target: 0, chords, accepted: [[degree]] };
     }
     if (s.kind !== 'progression') return { kind: 'chord', key, target: 0, chords: [chordOn(key, degree, s.inversions && r() < 0.5)], accepted: [[degree]] };
-    if (s.modulation && modulates[i]) return modulating(key, s, r);
-    const list = progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r);
+    if (s.modulation && modulates[i]) return useful(() => modulating(key, s, r), (x) => x.accepted.map(([d]) => d));
+    const list = useful(() => progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r), (x) => x);
     return {
       kind: s.kind, key, target: 0, accepted: list.map((d) => [d]),
       chords: voiceAll(list.map((d) => ({ key, degree: d, bass: s.inversions && r() < 0.35 ? triad(key, d)[1] : undefined })), cadence(key).at(-1)),

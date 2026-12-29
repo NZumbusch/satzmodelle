@@ -24,6 +24,8 @@ export interface HearingRound {
   /** passages: how often they were heard */
   plays?: number;
   items: RoundItem[];
+  /** the same answers per situation: major, minor, tutti, solo, root, inverted; missing in older rounds */
+  by?: RoundItem[];
 }
 
 export function tally(list: { id: string | number; ok: boolean; given?: string | number | null; time?: number | null }[]): RoundItem[] {

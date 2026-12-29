@@ -2,6 +2,7 @@
 import { slice, type LineNote } from './models';
 import { phraseRound, type Harmony, type Phrase, type PhraseSettings } from './phrases';
 import { mod, pitch, type SpelledKey } from './sequences';
+import { needOf, pickBy, type Need } from './need';
 
 export interface WhereQuestion { phrase: Phrase; /** harmony on which it stops */ stop: number; /** 1–7 in the key that is reached */ degree: number; away: boolean; key: SpelledKey }
 export const ROUND = 10;
@@ -31,13 +32,14 @@ export function stops(p: Phrase): { stop: number; degree: number; away: boolean 
   });
 }
 
-export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND): WhereQuestion[] {
+export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND, need?: Need): WhereQuestion[] {
   const pick = <T>(l: T[]) => l[Math.floor(r() * l.length)];
+  const [home, away] = [0.3 * needOf(need, 'home'), 0.7 * needOf(need, 'away')];
   return phraseRound({ ...s, whole: false }, mode, r, n).map((phrase) => {
     const all = stops(phrase), far = all.filter((x) => x.away), near = all.filter((x) => !x.away);
-    const list = far.length && (!near.length || r() < 0.7) ? far : near;
-    // every degree has the same chance, however often it occurs
-    const degree = pick([...new Set(list.map((x) => x.degree))]), at = pick(list.filter((x) => x.degree === degree));
+    const list = far.length && (!near.length || r() < away / (home + away)) ? far : near;
+    // every degree has the same chance, however often it occurs; with `need` the weak ones a better one
+    const degree = pickBy([...new Set(list.map((x) => x.degree))], (d) => needOf(need, d), r), at = pick(list.filter((x) => x.degree === degree));
     return { ...at, phrase, key: phrase.harmonies[at.stop].key };
   });
 }

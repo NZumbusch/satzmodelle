@@ -121,6 +121,10 @@ follow from that and from feedback while using it on a tablet.
   "Medium" is the pace of a recorded allegro.
 - **Some decorated passages are in 3/4**, as several of the concertos: one harmony then lasts a bar of three crotchets.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
+- **Weak spots come more often**, in every listening exercise and at every level; one switch turns it off. The weights come
+  from the last rounds, newer ones count more, and what something is mistaken for comes along. Secure things stay in the
+  round. In single degrees, chords and Satzmodelle a mistake also comes back two to four questions later. *Fortschritt*
+  lists the weakest spots, but only where there are enough answers.
 - **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos whether the home key was
   left. It never stops on an applied dominant or while the key is still open, that is before the first dominant of the new key.
 - **Satzmodelle auf Zeit**: one play, a tap as soon as the model is recognised. Only right answers enter the average.

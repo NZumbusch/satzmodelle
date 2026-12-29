@@ -3,6 +3,7 @@
 import { shuffle, type Random } from './degrees';
 import type { Continuo, Role } from './ensemble';
 import type { Key } from './keys';
+import { share, type Need } from './need';
 import { NATURAL, type SpelledKey } from './sequences';
 
 /** From simple to hard; in this order further models are suggested. */
@@ -109,14 +110,14 @@ export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo 
 export const DEFAULT_MODELS: ModelSettings = { models: ['fifths7', 'parallel', 'fauxbourdon'], bass: true, tempo: 'medium' };
 export const nextModel = (have: ModelId[]) => MODELS.find((m) => !have.includes(m));
 
-/** Every chosen model about equally often. */
-export function modelRound(s: ModelSettings, mode: 'major' | 'minor' | 'both', newKey: boolean, r: Random = Math.random, n = 10): ModelQuestion[] {
+/** Every chosen model about equally often, or with `need` the weak ones more. */
+export function modelRound(s: ModelSettings, mode: 'major' | 'minor' | 'both', newKey: boolean, r: Random = Math.random, n = 10, need?: Need): ModelQuestion[] {
   const models = s.models.length ? s.models : DEFAULT_MODELS.models;
   const bag: ModelId[] = [];
   while (bag.length < n) bag.push(...shuffle(models, r));
   const make = (): Key => ({ pc: Math.floor(r() * 12), minor: mode === 'minor' || (mode === 'both' && r() < 0.5) });
   let key = make();
-  return shuffle(bag.slice(0, n), r).map((model, i) => {
+  return shuffle(need ? share(models, n, need, r) : bag.slice(0, n), r).map((model, i) => {
     if (i && newKey) key = make();
     return modelQuestion(model, MAJOR_ONLY.includes(model) ? { ...key, minor: false } : key);
   });

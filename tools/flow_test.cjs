@@ -405,6 +405,31 @@ const tests = {
     await button(p, '10 Aufgaben starten').waitFor();
   },
 
+  async 'degrees: weak spots come back, are listed and can be practised'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Basstöne').click();
+    await button(p, 'eigene Wahl').click();
+    await p.getByRole('group', { name: 'Stufen' }).getByRole('button', { name: '4', exact: true }).click();
+    assert.equal(await p.getByLabel('Schwächen öfter üben').isChecked(), true);
+    await button(p, '10 Aufgaben starten').click();
+    let wrong = 0;
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      await button(p, 'Stufe 5').click();
+      if (!/^Richtig/.test(await p.getByRole('status').innerText())) wrong++;
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    assert.ok(wrong >= 5, 'mistakes come at least as often as the rest');
+    await button(p, 'Fortschritt').click();
+    await p.getByRole('tab', { name: 'Hören' }).click();
+    await p.getByText('Deine Schwachstellen').waitFor();
+    await p.locator('.spot', { hasText: 'Basstöne' }).getByText('verwechselt mit 5').waitFor();
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+    await button(p, '1 üben').click();
+    await button(p, '10 Aufgaben starten').click();
+    await p.getByText('Aufgabe 1 von 10').waitFor();
+  },
+
   async 'degrees: a round of Satzmodelle with the bass'(p) {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();
@@ -429,7 +454,7 @@ const tests = {
       assert.equal(await p.getByRole('status').innerText(), text);
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
-    await p.getByRole('heading', { name: /[34] von 10 richtig/ }).waitFor();
+    await p.getByRole('heading', { name: /[0-4] von 10 richtig/ }).waitFor();
     await p.getByText('verwechselt mit Parallelismus').first().waitFor();
     await button(p, 'Auswahl ändern').click();
     await button(p, '10 Aufgaben starten').waitFor();

@@ -8,10 +8,11 @@
   import { arrange, bassInFront } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { saveSettings, settings, t } from '../lib/state.svelte';
+  import { lib, saveSettings, settings, t } from '../lib/state.svelte';
 
   import { slim, type Grade } from '../lib/examples';
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
+  import { needs } from '../lib/weak';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
 
@@ -46,7 +47,7 @@
   }
   function start() {
     // the plain version keeps an even balance, so that everything can be heard
-    round = phraseRound($state.snapshot(s), setup.degrees.mode)
+    round = phraseRound({ ...$state.snapshot(s), need: settings.focus ? needs(lib.rounds, 'phrase') : undefined }, setup.degrees.mode)
       .map((x) => ({ ...x, lines: arrange(x, setup.mix, s.decoration, settings.synthVoice === 'ensemble') }));
     grades = round.map(() => ({ bass: null, models: null, plays: 0 }));
     id = crypto.randomUUID();
@@ -73,6 +74,7 @@
       ok: done.filter((y) => y.bass === 'all' && y.models === 'all').length, bass: done.filter((y) => y.bass === 'all').length,
       plays: done.reduce((n, y) => n + y.plays, 0),
       items: tally(done.flatMap((y, i) => round[i].parts.filter((z) => isSequence(z.id)).map((z) => ({ id: z.id, ok: y.models === 'all' })))) as HearingRound['items'],
+      by: tally(done.flatMap((y, i) => [round[i].key.minor ? 'minor' : 'major', round[i].form].map((id) => ({ id, ok: y.bass === 'all' && y.models === 'all' })))),
     }, { kind: 'phrase', phrase: slim(round[at]), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right: g.bass === 'all' && g.models === 'all', bass: g.bass, models: g.models });
   }
   const next = $derived(round.length && grades.filter((x) => x.bass === 'all' && x.models === 'all').length >= round.length * 0.9 ? harder(level) : undefined);

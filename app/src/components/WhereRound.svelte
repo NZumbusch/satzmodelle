@@ -11,10 +11,11 @@
   import type { LineNote } from '../lib/models';
   import { PACE, excerpt, spelledKeyName } from '../lib/phrases';
   import { pauseActive } from '../lib/playback';
+  import { needs } from '../lib/weak';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
   import { pitch } from '../lib/sequences';
-  import { saveSettings, settings, t } from '../lib/state.svelte';
+  import { lib, saveSettings, settings, t } from '../lib/state.svelte';
   import { untilStop, whereRound, type WhereQuestion } from '../lib/where';
 
   let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
@@ -55,7 +56,7 @@
     sound([{ notes: [tonic], seconds: 1 }, { notes: [own], seconds: 1.6 }]);
   }
   function start() {
-    round = whereRound($state.snapshot(s), setup.degrees.mode).map((x) => ({ ...x, lines: untilStop(arrange(x.phrase, setup.mix, s.decoration, settings.synthVoice === 'ensemble'), x) }));
+    round = whereRound($state.snapshot(s), setup.degrees.mode, Math.random, undefined, settings.focus ? needs(lib.rounds, 'where') : undefined).map((x) => ({ ...x, lines: untilStop(arrange(x.phrase, setup.mix, s.decoration, settings.synthVoice === 'ensemble'), x) }));
     answers = round.map(() => ({ degree: null, away: null }));
     id = crypto.randomUUID();
     startedAt = new Date().toISOString();
@@ -85,7 +86,11 @@
   function solve() {
     checked = true;
     const now = new Date().toISOString();
-    saveRound({ id, kind: 'where', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: count, items: $state.snapshot(items) as HearingRound['items'] },
+    const by = tally(round.slice(0, done).flatMap((x, i) => {
+      const ok = isRight(i), h = x.phrase.harmonies[x.stop];
+      return [{ id: x.key.minor ? 'minor' : 'major', ok }, { id: x.phrase.form, ok }, { id: h.root + 1 === x.degree ? 'root' : 'inverted', ok: answers[i].degree === x.degree }];
+    }));
+    saveRound({ id, kind: 'where', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: count, items: $state.snapshot(items) as HearingRound['items'], by },
       { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right, stop: q.stop, degree: q.degree, away: q.away, key: q.key, given: $state.snapshot(a) });
   }
   const next = $derived(round.length && count >= round.length * 0.9 ? harder(level) : undefined);

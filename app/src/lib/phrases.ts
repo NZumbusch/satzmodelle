@@ -3,6 +3,7 @@
 // modulation through one or two sequences (solo). The upper voices are found by searching for the smoothest
 // way through all chords; a sequence only enters where its dissonances are prepared. Pure.
 import { decorate, type Decoration } from './diminution';
+import { needOf, pickBy, type Need } from './need';
 import { violaLine, violaNotes } from './viola';
 import { slice, type LineNote, type Tempo } from './models';
 import { NATURAL, SEQUENCES, WEIGHT, mod, pitch, sequence, startsOf, up, type Chord, type Pitch, type SequenceId, type SpelledKey } from './sequences';
@@ -11,7 +12,7 @@ export type Random = () => number;
 /** Seconds of a minim. A Vivaldi allegro takes about one; semiquavers need more time than held chords. */
 export const PACE: Record<Tempo, number> = { slow: 1.3, medium: 1, fast: 0.75 };
 export type Form = 'tutti' | 'solo';
-export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean; /** tuttis are whole ritornellos */ whole?: boolean; /** a viola as fourth voice */ four?: boolean }
+export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean; /** tuttis are whole ritornellos */ whole?: boolean; /** a viola as fourth voice */ four?: boolean; /** weak sequences come more often; never stored */ need?: Need }
 export const DEFAULT_PHRASES: PhraseSettings = {
   form: 'tutti', models: ['fifths7', 'risingFifths', 'up56chrom', 'thirds65'], decoration: 'none', ordinary: true,
 };
@@ -335,9 +336,8 @@ function rootIn(k: SpelledKey, c: Chord, from: SpelledKey): number | null {
   return all.every((p) => own.includes(mod(p.m, 12) * 7 + mod(p.l, 7))) ? steps[0] : null;
 }
 
-function weighted(ids: SequenceId[], r: Random): SequenceId {
-  const all = ids.flatMap((id) => Array<SequenceId>(WEIGHT[id] ?? 1).fill(id));
-  return pick(all, r);
+function weighted(ids: SequenceId[], r: Random, need?: Need): SequenceId {
+  return pickBy(ids, (id) => (WEIGHT[id] ?? 1) * needOf(need, id), r);
 }
 /** In minor a dominant before the tonic has its leading note, also inside a sequence. */
 function lead(list: Chord[], k: SpelledKey, tonicFollows: boolean): Chord[] {
@@ -469,9 +469,9 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     const ids = usable(s.models, minor);
     // the lament ends on the dominant of its own key: it cannot lead away
     const own = form === 'solo' ? ids.filter((x) => x !== 'lament') : ids;
-    const id = wanted === null ? null : wanted ?? (own.length ? weighted(own, r) : 'fifths7');
+    const id = wanted === null ? null : wanted ?? (own.length ? weighted(own, r, s.need) : 'fifths7');
     const whole = !!s.whole && form === 'tutti';
-    const second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r) : null;
+    const second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r, s.need) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r, s.need) : null;
     const d = draft(form, key, id, second, r, whole);
     if (!d) continue;
     const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form).map((x) => ({ ...x, four: true })) : slots(d.list, form);

@@ -2,8 +2,10 @@
   // Progress in listening: per exercise the last rounds, and which degrees or models get mixed up.
   import { itemName, mixedText, timeText } from '../lib/labels';
   import { KINDS, isModel } from '../lib/levels';
-  import { sum } from '../lib/rounds';
-  import { go, lib, settings, t } from '../lib/state.svelte';
+  import type { I18nKey } from '../lib/i18n';
+  import { sum, type HearingRound } from '../lib/rounds';
+  import { SITUATIONS, situations, weakSpots, type WeakSpot } from '../lib/weak';
+  import { go, lib, saveSettings, settings, t } from '../lib/state.svelte';
 
   const LAST = 20, BARS = 12;
   const rows = $derived(KINDS.map((kind) => {
@@ -15,6 +17,21 @@
     return { kind, all, rounds, items, n: rounds.reduce((x, r) => x + r.n, 0), ok: rounds.reduce((x, r) => x + r.ok, 0) };
   }).filter((x) => x.all.length));
   const pct = (a: number, b: number) => Math.round((a / b) * 100);
+  const spots = $derived(weakSpots(lib.rounds));
+  const spotName = (x: WeakSpot) => (x.than ? t(`sit.${x.item.id}` as I18nKey) : itemName(x.kind, x.item.id));
+  /** the situations of an exercise that can be compared */
+  const compared = (rounds: HearingRound[]) => {
+    const by = situations(rounds);
+    return SITUATIONS.map((pair) => by.filter((x) => pair.includes(x.id))).filter((x) => x.length > 1)
+      .map((pair) => pair.map((x) => t('weak.than', { name: t(`sit.${x.id}` as I18nKey), p: pct(x.ok, x.n) })).join(' · '));
+  };
+  function practise(x: WeakSpot) {
+    settings.degrees.kind = x.kind;
+    settings.levels[x.kind] = x.level;
+    settings.focus = true;
+    saveSettings();
+    go({ name: 'degrees' });
+  }
   const day = (x: string) => new Date(x).toLocaleDateString(settings.lang, { day: 'numeric', month: 'numeric' });
 </script>
 
@@ -24,6 +41,21 @@
     <button class="btn primary" onclick={() => go({ name: 'degrees' })}>{t('nav.hearing')}</button>
   </section>
 {:else}
+  <section class="card weak">
+    <h2>{t('weak.title')}</h2>
+    <p class="muted small">{t(spots.length ? 'weak.note' : 'weak.none')}</p>
+    {#if spots.length}
+      <ul>
+        {#each spots as x (x.kind + x.item.id)}
+          <li class="spot">
+            <span><strong>{spotName(x)}</strong> <span class="muted">{t(`deg.kind.${x.kind}`)}</span>
+              <span class="detail small">{t('weak.share', { p: pct(x.item.ok, x.item.n), ok: x.item.ok, n: x.item.n })}{#if x.than}{' · '}{t('weak.than', { name: t(`sit.${x.than.id}` as I18nKey), p: pct(x.than.ok, x.than.n) })}{:else if mixedText(x.kind, x.item, 2)}{' · '}{mixedText(x.kind, x.item, 2)}{/if}</span></span>
+            <button class="btn" aria-label={t('weak.go.of', { name: spotName(x) })} onclick={() => practise(x)}>{t('weak.go')}</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
   <div class="flow">
     {#each rows as x (x.kind)}
       <section class="card">
@@ -46,6 +78,7 @@
             </li>
           {/each}
         </ul>
+        {#each compared(x.rounds) as line}<p class="muted small sit">{line}</p>{/each}
       </section>
     {/each}
   </div>
@@ -57,6 +90,10 @@
   h2 { margin: 0; font-size: 17px; display: flex; justify-content: space-between; }
   .small { font-size: 13px; margin: 2px 0 0; }
   .muted { color: var(--muted); }
+  .weak { margin-bottom: 14px; }
+  .spot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .detail { display: block; }
+  .sit { margin-top: 10px; }
   .empty { max-width: 520px; margin: 40px auto; text-align: center; }
   ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
   .line { display: flex; justify-content: space-between; gap: 12px; }

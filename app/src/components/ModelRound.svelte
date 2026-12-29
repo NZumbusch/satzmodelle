@@ -6,15 +6,19 @@
   import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
   import { bassInFront, continuo, joined, mix } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
-  import { saveSettings, settings, t } from '../lib/state.svelte';
+  import { lib, saveSettings, settings, t } from '../lib/state.svelte';
 
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
   import { itemName, mixedText, timeText } from '../lib/labels';
+  import { comeBack } from '../lib/need';
+  import { needs } from '../lib/weak';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
 
   let { setup, level, speed = false, onleave }: { setup: HearingSetup; level: Difficulty; /** one play, answered as soon as possible */ speed?: boolean; onleave: () => void } = $props();
   const s = $derived(setup.models);
+  /** questions that repeat a mistake */
+  let back: number[] = [];
   let id = '', startedAt = '';
   const kind = $derived(speed ? 'speed' as const : 'model' as const);
   let seconds = $state<(number | null)[]>([]);
@@ -52,8 +56,10 @@
     const l = continuo(lines, setup.mix.continuo, [{ from: 0, inner: true }], false);
     return setup.mix.bassoon ? joined(l, [0]) : l;
   }
+  const voiced = (x: ModelQuestion) => ({ ...x, lines: mix(players(x.lines), setup.mix, 'tutti', [0]) });
   function start() {
-    round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey).map((x) => ({ ...x, lines: mix(players(x.lines), setup.mix, 'tutti', [0]) }));
+    round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, 10, settings.focus ? needs(lib.rounds, kind) : undefined).map(voiced);
+    back = [];
     answers = round.map((x) => ({ model: null, bass: x.bass.map(() => null) }));
     seconds = round.map(() => null);
     id = crypto.randomUUID();
@@ -99,8 +105,16 @@
   function solve() {
     checked = true;
     const now = new Date().toISOString();
-    saveRound({ id, kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'] },
+    saveRound({ id, kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'], by: tally(results.map((r, i) => ({ id: round[i].key.minor ? 'minor' : 'major', ok: r.all }))) },
       { kind: 'model', question: round[at], beat: TEMPI[s.tempo], right: checkModel(round[at], a, s.bass).all, model: a.model, bass: s.bass ? $state.snapshot(a.bass) : [] });
+    if (settings.focus && a.model !== round[at].model) {
+      const i = comeBack(round.map((x) => x.model), at, back), { model, key } = round[at];
+      if (i !== null) {
+        back.push(i);
+        round = round.with(i, voiced(modelQuestion(model, setup.degrees.newKey ? { ...key, pc: Math.floor(Math.random() * 12) } : key)));
+        answers[i] = { model: null, bass: round[i].bass.map(() => null) };
+      }
+    }
   }
   const secure = $derived(right >= round.length * 0.9);
   const more = $derived(secure && level === 'own' ? nextModel(s.models) : undefined);
