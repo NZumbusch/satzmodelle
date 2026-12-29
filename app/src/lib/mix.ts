@@ -97,7 +97,11 @@ const BASSOON = [36, 76], CELLO_FROM = 36;
  */
 export function soloBassoon(lines: LineNote[], parts: number[], high: boolean[] = []): LineNote[] | null {
   const heard = (n: LineNote) => n.midi + (n.shift ?? 0), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
-  const ups = parts.map((_, i) => (high[i] ? raised(lines.filter((n) => n.role !== 'top' && part(n) === i)) : null));
+  const ups = parts.map((_, i) => {
+    const mine = lines.filter((n) => n.role !== 'top' && part(n) === i), up = high[i] ? raised(mine) : null;
+    // the bass must lie on the viola
+    return up && mine.every((n) => n.role !== 'bass' || n.midi + up.bass >= VIOLA_FROM) ? up : null;
+  });
   let low = lines.map((n): LineNote => {
     const up = ups[part(n)], by = up ? { by: 'viola' as const } : {};
     if (n.role === 'top') return { ...n, ...by, player: 'bassoon', shift: -12 };
