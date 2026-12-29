@@ -30,9 +30,9 @@ describe('mix', () => {
     expect([l[0].midi, l.at(-1)!.midi]).toEqual([72, 71]);
     expect(l.reduce((s, x) => s + x.dur, 0)).toBeCloseTo(0.75);
   });
-  it('a bassoon sometimes joins the bass or plays the solo, always above the bass, and can be left out', () => {
-    let bass = 0, solo = 0;
-    for (let i = 0; i < 120; i++) {
+  it('a bassoon sometimes joins the bass or plays the solo, above the continuo or with high strings, and can be left out', () => {
+    let bass = 0, solo = 0, high = 0;
+    for (let i = 0; i < 180; i++) {
       const form = i % 3 ? 'solo' : 'tutti', p = makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, form, false)!;
       const l = arrange(p, { ...DEFAULT_MIX, continuo: 'mixed' }, 'both', true), has = (role: string) => l.some((n) => n.role === role && n.player === 'bassoon');
       if (has('bass')) bass++;
@@ -40,13 +40,17 @@ describe('mix', () => {
         solo++;
         expect(form).toBe('solo');
         expect(has('bass')).toBe(false);
-        for (const n of l.filter((x) => x.role === 'top')) for (const b of l.filter((x) => x.role === 'bass' && x.start < n.start + n.dur - 1e-6 && x.start + x.dur > n.start + 1e-6))
+        const above = l.filter((x) => x.by === 'viola');
+        if (above.length) { high++; expect(above.some((x) => x.role === 'alto' && x.level! > 0.1)).toBe(true); for (const x of above.filter((y) => y.role === 'bass')) expect(x.midi + x.shift!).toBeGreaterThanOrEqual(48); }
+        for (const n of l.filter((x) => x.role === 'top')) for (const b of l.filter((x) => x.role === 'bass' && x.by !== 'viola' && x.start < n.start + n.dur - 1e-6 && x.start + x.dur > n.start + 1e-6))
           expect(n.midi + n.shift!).toBeGreaterThan(b.midi + (b.shift ?? 0));
       }
       expect(arrange(p, { ...DEFAULT_MIX, bassoon: false }, 'both', true).some((n) => n.player === 'bassoon')).toBe(false);
     }
     expect(bass).toBeGreaterThan(30);
     expect(solo).toBeGreaterThan(5);
+    expect(high).toBeGreaterThan(1);
+    expect(high).toBeLessThan(solo);
     expect(joined([{ ...lines[0], role: 'bass', by: 'viola' }], [0], () => 0)[0].player).toBeUndefined();
   });
   it('leaves a clear and even sound alone', () => {

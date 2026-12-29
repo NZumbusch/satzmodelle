@@ -112,7 +112,9 @@ follow from that and from feedback while using it on a tablet.
 - **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
   keeps the written register, as the dictation asks for the bass and not for its octave.
 - **A bassoon plays now and then** (baroque ensemble, can be switched off): at random it joins the cello for a part, or
-  takes over a solo, an octave lower than written and without middle voices, if there is room above the bass (which may go down an octave).
+  takes over a solo, an octave lower than written. Then either only the continuo accompanies, always below the solo, or in
+  a sequence only violas and violins, so that the bass lies among or above the bassoon's notes. In recordings of four
+  bassoon concertos the low bass is silent for about a tenth of the solos; here it is more often, for practice.
 - **The keyboard plays a figured bass** in decorated passages, one chord for each harmony, and does not double the figures.
   "Medium" is the pace of a recorded allegro.
 - **Some decorated passages are in 3/4**, as several of the concertos: one harmony then lasts a bar of three crotchets.

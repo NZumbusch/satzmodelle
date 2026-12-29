@@ -91,18 +91,25 @@ export function joined(lines: LineNote[], parts: number[], r: () => number = Mat
 
 const BASSOON = [36, 76], CELLO_FROM = 36;
 /**
- * The solo for a bassoon: an octave lower and without middle voices. In a part where it would meet the bass, the
- * bass goes down an octave too; null if there is no room for that or the solo leaves the range.
+ * The solo for a bassoon: an octave lower. Mostly only the bass accompanies; where the solo would meet it, it goes down
+ * an octave too. In parts named in `high` violas and violins accompany alone, with the bass an octave higher, so the
+ * bassoon plays around or below it. Null if there is no room or the solo leaves the range.
  */
-export function soloBassoon(lines: LineNote[], parts: number[]): LineNote[] | null {
+export function soloBassoon(lines: LineNote[], parts: number[], high: boolean[] = []): LineNote[] | null {
   const heard = (n: LineNote) => n.midi + (n.shift ?? 0), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
-  let low = lines.map((n): LineNote => (n.role === 'top' ? { ...n, player: 'bassoon', shift: (n.shift ?? 0) - 12 } : n.role === 'bass' ? n : { ...n, level: SILENT }));
+  const ups = parts.map((_, i) => (high[i] ? raised(lines.filter((n) => n.role !== 'top' && part(n) === i)) : null));
+  let low = lines.map((n): LineNote => {
+    const up = ups[part(n)], by = up ? { by: 'viola' as const } : {};
+    if (n.role === 'top') return { ...n, ...by, player: 'bassoon', shift: -12 };
+    if (up) return { ...n, ...by, shift: n.role === 'bass' ? up.bass : up.upper };
+    return n.role === 'bass' ? n : { ...n, level: SILENT };
+  });
   const top = low.filter((n) => n.role === 'top');
   if (top.some((n) => heard(n) < BASSOON[0] || heard(n) > BASSOON[1])) return null;
-  const meeting = () => low.filter((b) => b.role === 'bass' && top.some((n) => b.start < n.start + n.dur - 1e-6 && b.start + b.dur > n.start + 1e-6 && heard(b) >= heard(n)));
+  const meeting = () => low.filter((b) => b.role === 'bass' && !ups[part(b)] && top.some((n) => b.start < n.start + n.dur - 1e-6 && b.start + b.dur > n.start + 1e-6 && heard(b) >= heard(n)));
   const deep = new Set(meeting().map(part));
-  low = low.map((n) => (n.role === 'bass' && deep.has(part(n)) ? { ...n, shift: (n.shift ?? 0) - 12 } : n));
-  return meeting().length || low.some((n) => n.role === 'bass' && deep.has(part(n)) && (n.by === 'viola' || heard(n) < CELLO_FROM)) ? null : low;
+  low = low.map((n) => (n.role === 'bass' && deep.has(part(n)) ? { ...n, shift: -12 } : n));
+  return meeting().length || low.some((n) => n.role === 'bass' && deep.has(part(n)) && heard(n) < CELLO_FROM) ? null : low;
 }
 
 /** For comparing: the bass in front, everything else behind it. */
@@ -157,9 +164,13 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
   let lines = decoration === 'none' ? p.lines : phrased(p.lines, p.triple);
-  if (ensemble) lines = continuo(lines, s.continuo, parts, upper, r);
-  let solo: LineNote[] | null = null;
-  if (ensemble && upper) {
+  // a bassoon solo; in about half of its sequences only high strings accompany
+  const solo = ensemble && upper && s.bassoon && p.form === 'solo' && r() < 0.5
+    ? soloBassoon(realised(continuo(lines, s.continuo === 'viola' ? 'harpsichord' : s.continuo, parts.map((y) => ({ ...y, inner: false })), true, r), p), parts.map((y) => y.from), parts.map((y) => y.inner && (s.continuo === 'viola' || r() < 0.5)))
+    : null;
+  if (solo) lines = solo;
+  else if (ensemble) lines = continuo(lines, s.continuo, parts, upper, r);
+  if (ensemble && upper && !solo) {
     lines = realised(lines, p);
     // violins lead a tutti; a solo belongs to them or to the flute
     const violin = p.form === 'tutti' || r() < 0.6;
@@ -167,9 +178,8 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
     // in about half of a solo only the bass and the keyboard accompany; its chords already hold the middle voice
     const bare = parts.map(() => p.form === 'solo' && r() < 0.5);
     lines = lines.map((n) => (n.role === 'alto' && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));
-    if (s.bassoon && p.form === 'solo' && r() < 0.5) solo = soloBassoon(lines, parts.map((y) => y.from));
   }
-  if (ensemble && s.bassoon) lines = solo ?? joined(lines, parts.map((y) => y.from), r);
+  if (ensemble && s.bassoon && !solo) lines = joined(lines, parts.map((y) => y.from), r);
   // what comes a second time is an echo
   if (s.dynamics) for (const y of p.parts.filter((x) => x.again)) {
     const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];
