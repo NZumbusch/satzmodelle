@@ -529,6 +529,29 @@ const tests = {
     await p.getByLabel('Ohne Verzierungen hören').check();
   },
 
+  async 'degrees: models hidden in passages'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Satzmodelle').click();
+    await button(p, 'sehr schwer').click();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await p.locator('.score').count(), 0);
+      await button(p, 'Parallelismus').click();
+      await button(p, 'Prüfen').click();
+      assert.ok(await p.locator('.score').count() >= 3);
+      await button(p, 'Nur das Modell').click();
+      if (i === 1) {
+        if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+        await p.getByLabel('Ohne Verzierungen hören').check();
+        await button(p, 'Fauxbourdon abwärts').click();
+      }
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
+    await lookBack(p, 'Satzmodelle', 10);
+  },
+
   async 'degrees: models against the clock'(p) {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle auf Zeit').click();

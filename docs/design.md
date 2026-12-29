@@ -80,7 +80,9 @@ follow from that and from feedback while using it on a tablet.
 - **Progressions are set by the engine of the passages**, in four parts: the same rules for the voices, but the chords themselves are
   drawn by chance from usual steps, so that nothing can be guessed from a pattern. A dominant with its leading note in the bass leads to
   I in root position, and the end is never a sixth chord. The solution shows the score.
-- **A fourth level, very hard, only for progressions**: diminutions, inversions, sevenths and modulations, played like a passage.
+- **A fourth level, very hard, for progressions**: diminutions, inversions, sevenths and modulations, played like a passage.
+- **Very hard Satzmodelle are hidden in passages** (`hidden.ts`): between other chords, often from other degrees, of different length and
+  position, with diminutions, at a medium tempo. Otherwise one learns the shape of the voices by heart instead of the harmony. Only the name is asked.
 - **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
 - **Satzmodelle lead towards the dictations.** The model is named and its bass written as degrees; held notes stay
   held, so that suspensions can be heard. Models with the same bass are meant to be told apart by the upper voices.

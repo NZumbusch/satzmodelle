@@ -9,13 +9,13 @@
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { settings, t } from '../lib/state.svelte';
 
-  let { p, beat, decorated, until, onswitch, plain = $bindable(false), front = $bindable(false) }: {
-    p: Phrase; /** seconds of a half note */ beat: number; /** there are figures that can be left out */ decorated: boolean; /** the last chord that was heard */ until?: number; /** after a change of the two switches */ onswitch?: () => void; plain?: boolean; front?: boolean;
+  let { p, beat, decorated, until, onswitch, name, plain = $bindable(false), front = $bindable(false) }: {
+    p: Phrase; /** seconds of a half note */ beat: number; /** there are figures that can be left out */ decorated: boolean; /** the last chord that was heard */ until?: number; /** after a change of the two switches */ onswitch?: () => void; /** another name for a sequence */ name?: { id: SequenceId; text: string }; plain?: boolean; front?: boolean;
   } = $props();
 
   const stop = $derived(until === undefined ? p.harmonies.length : until + 1);
   const isSequence = (x: string): x is SequenceId => (SEQUENCES as readonly string[]).includes(x);
-  const partName = (x: Part) => t(isSequence(x.id) ? `seq.${x.id}` : `phr.part.${x.id}`);
+  const partName = (x: Part) => x.id === name?.id ? name.text : t(isSequence(x.id) ? `seq.${x.id}` : `phr.part.${x.id}`);
   const place = (i: number) => {
     const last = p.parts.length - 1;
     if (p.form === 'tutti') return t(!i || (i === 1 && p.parts[1].again) ? 'phr.place.vordersatz' : i === last || p.parts[i].id === 'confirm' ? 'phr.place.epilog' : 'phr.place.fortspinnung');

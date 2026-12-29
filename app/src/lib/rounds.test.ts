@@ -39,7 +39,7 @@ describe('levels', () => {
   });
   it('leads from easy to hard', () => {
     expect([harder('easy', 'bass'), harder('medium', 'bass'), harder('hard', 'bass'), harder('own', 'bass')]).toEqual(['medium', 'hard', undefined, undefined]);
-    expect([harder('hard', 'progression'), harder('expert', 'progression')]).toEqual(['expert', undefined]);
+    expect([harder('hard', 'progression'), harder('expert', 'progression'), harder('hard', 'speed'), harder('hard', 'where')]).toEqual(['expert', undefined, 'expert', undefined]);
     expect(Object.keys(DEFAULT_LEVELS).sort()).toEqual([...KINDS].sort());
   });
 });

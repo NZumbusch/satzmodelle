@@ -2,6 +2,7 @@
 // Pure: the models as steps of the scale, the questions, the lines to play and the answers.
 import type { Continuo, Role } from './ensemble';
 import type { Key } from './keys';
+import type { Phrase } from './phrases';
 import { leadIn, type Step } from './leadin';
 import { share, shuffle, type Need, type Random } from './need';
 import { NATURAL, type SpelledKey } from './sequences';
@@ -71,6 +72,8 @@ export interface ModelQuestion {
   /** degrees of the bass; 4.5 = raised fourth */
   bass: number[];
   lines: LineNote[];
+  /** the passage it is hidden in, see hidden.ts */
+  phrase?: Phrase;
   /** chords before the model, each as long as one of its bass notes; the time at which it begins */
   lead?: number;
 }
@@ -110,7 +113,7 @@ export function overBass(q: ModelQuestion, index: number): LineNote[] {
   return slice(q.lines, b.start, b.start + b.dur);
 }
 
-export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo; /** ordinary chords may come before the model */ lead?: boolean }
+export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo; /** ordinary chords may come before the model */ lead?: boolean; /** hidden in a passage with figures; then only the name is asked */ hidden?: boolean }
 export const DEFAULT_MODELS: ModelSettings = { models: ['fifths7', 'parallel', 'fauxbourdon'], bass: true, tempo: 'medium' };
 export const nextModel = (have: ModelId[]) => MODELS.find((m) => !have.includes(m));
 

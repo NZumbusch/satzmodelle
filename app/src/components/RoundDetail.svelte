@@ -6,6 +6,7 @@
   import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
   import { examplesOf } from '../lib/db';
   import type { Example } from '../lib/examples';
+  import { SAME } from '../lib/hidden';
   import type { Key } from '../lib/keys';
   import { slice, spelled, type LineNote } from '../lib/models';
   import { relatedKey, spelledKeyName } from '../lib/phrases';
@@ -64,14 +65,16 @@
             <span class:good={x.right} class:bad={!x.right}>{t(x.right ? 'deg.right' : 'deg.wrong.progression')}</span>
           </button>
           {#if open === i}
-            {@const lines = x.kind === 'model' ? x.question.lines : x.phrase.lines}
+            {@const lines = x.kind === 'model' ? (x.question.phrase ?? x.question).lines : x.phrase.lines}
             <div class="body">
               <div class="buttons">
                 <button class="btn primary" onclick={() => play(x, lines, x.kind === 'model' ? x.question.key : x.phrase.key)}>{t('deg.play')}</button>
                 <button class="btn" onclick={() => play(x, lines)}>{t('deg.playOnly')}</button>
                 <button class="btn" onclick={stopCadence}>{t('phr.stop')}</button>
               </div>
-              {#if x.kind === 'model'}
+              {#if x.kind === 'model' && x.question.phrase}
+                <PhraseScore p={x.question.phrase} decorated beat={x.beat} name={{ id: SAME[x.question.model], text: title(x) }} />
+              {:else if x.kind === 'model'}
                 {#if x.question.lead}<span class="muted">{t('mod.lead.solution', { n: x.question.lead })}</span>{/if}
                 {@const times = [...new Set(lines.map((n) => n.start))].sort((a, b) => a - b)}
                 <span>{t('mod.solution', { model: t(`mod.${x.question.model}`), list: x.question.bass.map(step).join(' – ') })}</span>

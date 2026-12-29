@@ -12,8 +12,8 @@ export const isModel = (k: HearingKind): k is 'model' | 'speed' => k === 'model'
 export const isPassage = (k: HearingKind): k is 'phrase' | 'where' => k === 'phrase' || k === 'where';
 export const DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'own'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
-/** Only the progressions have a fourth level. */
-export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => x !== 'expert' || k === 'progression');
+/** Progressions and Satzmodelle have a fourth level, with diminutions. */
+export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => x !== 'expert' || k === 'progression' || isModel(k));
 export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', speed: 'easy', phrase: 'easy', where: 'easy' };
 
 /** Everything a round needs. */
@@ -39,13 +39,14 @@ const BASE: DegreeSettings = { kind: 'bass', degrees: [1, 4, 5], mode: 'major', 
 /** The settings of a round. The own choice is never changed by a level. */
 export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup): HearingSetup {
   // against the clock only the name is asked
-  if (level === 'own') return kind === 'speed' ? { ...own, models: { ...own.models, bass: false } } : own;
+  if (level === 'own') return kind === 'speed' || (kind === 'model' && own.models.hidden) ? { ...own, models: { ...own.models, bass: false } } : own;
   const degrees = { ...BASE, ...(isModel(kind) || isPassage(kind) ? {} : DEGREES[kind][level]), kind };
-  if (level !== 'easy') Object.assign(degrees, isModel(kind) || isPassage(kind) ? { mode: 'both', newKey: level === 'hard' } : {});
+  if (level !== 'easy') Object.assign(degrees, isModel(kind) || isPassage(kind) ? { mode: 'both', newKey: level !== 'medium' } : {});
   const byLevel = <T>(easy: T, medium: T, hard: T) => ({ easy, medium, hard, expert: hard })[level];
   return {
     degrees,
-    models: byLevel<ModelSettings>(
+    // hard to recognise because of the figures, not because of the tempo
+    models: level === 'expert' ? { models: [...MODELS], bass: false, tempo: 'medium', hidden: true } : byLevel<ModelSettings>(
       { ...DEFAULT_MODELS, bass: false, tempo: kind === 'speed' ? 'medium' : 'slow' },
       { models: [...DEFAULT_MODELS.models, 'fifths65', 'down76', 'up56'], bass: kind === 'model', tempo: 'medium' },
       { models: [...MODELS], bass: kind === 'model', tempo: 'fast', lead: true },
@@ -56,7 +57,7 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
       { form: 'both', models: [...SEQUENCES], decoration: 'both', ordinary: true, whole: true, tempo: 'fast' },
     ),
     // held chords are balanced as they always were; figures sound like a recording
-    mix: kind === 'progression' ? (level === 'expert' ? { ...DEFAULT_MIX, bass: 'recording', dynamics: true, continuo: 'mixed' } : DEFAULT_MIX) : byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),
+    mix: level === 'expert' ? { ...DEFAULT_MIX, bass: 'recording', dynamics: true, continuo: 'mixed' } : kind === 'progression' ? DEFAULT_MIX : byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),
   };
 }
 

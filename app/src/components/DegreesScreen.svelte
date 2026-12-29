@@ -207,11 +207,15 @@
         {@render pick(t('mod.models'), MODELS.map((x) => ({ on: m.models.includes(x), text: t(`mod.${x}`), set: () => toggleModel(x) })))}
         <p class="note">{t(m.models.length === 2 ? 'mod.models.few' : 'mod.models.note')}</p>
       </div>
-      {#if s.kind === 'model'}<label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>{/if}
       <div>
+        <label class="check"><input type="checkbox" bind:checked={m.hidden} onchange={saveSettings} />{t('mod.hidden')}</label>
+        <p class="note">{t('mod.hidden.note')}</p>
+      </div>
+      {#if s.kind === 'model' && !m.hidden}<label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>{/if}
+      {#if !m.hidden}<div>
         <label class="check"><input type="checkbox" bind:checked={m.lead} onchange={saveSettings} />{t('mod.lead')}</label>
         <p class="note">{t('mod.lead.note')}</p>
-      </div>
+      </div>{/if}
       {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: m.tempo === x, text: t(`mod.tempo.${x}`), set: () => (m.tempo = x) })))}
     {:else if isPassage(s.kind)}
       {@render pick(t('phr.form'), FORMS.map((x) => ({ on: ph.form === x, text: t(`phr.form.${x}`), set: () => (ph.form = x) })))}

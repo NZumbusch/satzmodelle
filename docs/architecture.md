@@ -61,6 +61,7 @@ backup imported twice give the same attempts.
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
 | `levels.ts` | easy, medium, hard as ready-made settings for the listening exercises (pure, tested) |
+| `hidden.ts` | a Satzmodell hidden in a passage with diminutions (pure, tested) |
 | `where.ts` | where a passage may stop, and which degree and key that is (pure, tested) |
 | `rounds.ts`, `rounds.svelte.ts` | results of rounds, merging rounds and dictations for sync and backup (pure, tested); rounds in memory and database |
 | `activity.ts` | one history of all exercises, plays per concert (pure, tested) |

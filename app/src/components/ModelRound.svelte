@@ -4,7 +4,11 @@
   import Score from './Score.svelte';
   import { cadenceSounds, heardSeconds, playSounds, stopCadence } from '../lib/cadence';
   import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, withLead, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
-  import { bassInFront, continuo, joined, mix } from '../lib/mix';
+  import { arrange, bassInFront, continuo, joined, mix } from '../lib/mix';
+  import PhraseScore from './PhraseScore.svelte';
+  import { SAME, hiddenModel, partOf } from '../lib/hidden';
+  import { PACE, excerpt } from '../lib/phrases';
+  import { slim } from '../lib/examples';
   import { pauseActive } from '../lib/playback';
   import { lib, saveSettings, settings, t } from '../lib/state.svelte';
 
@@ -30,7 +34,7 @@
   let at = $state(0);
   let slot = $state(0);
   let checked = $state(false);
-  let front = $state(false);
+  let front = $state(false), plain = $state(false);
   /** the model in the score: the right one, or one tapped to compare */
   let compared = $state.raw<ModelQuestion | null>(null);
 
@@ -50,19 +54,30 @@
   onMount(start);
   onDestroy(stopCadence);
 
-  function play(lines: LineNote[], withCadence?: ModelQuestion) {
+  /** seconds of a bass note */
+  const beatOf = (x: ModelQuestion | undefined) => (x?.phrase ? PACE : TEMPI)[s.tempo];
+  function play(lines: LineNote[], withCadence?: ModelQuestion, beat = beatOf(q)) {
     pauseActive();
     if (checked && front) lines = bassInFront(lines);
-    playSounds(withCadence ? [...cadenceSounds(withCadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
+    playSounds(withCadence ? [...cadenceSounds(withCadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat });
   }
   function players(lines: LineNote[]) {
     if (settings.synthVoice !== 'ensemble') return lines;
     const l = continuo(lines, setup.mix.continuo, [{ from: 0, inner: true }], false);
     return setup.mix.bassoon ? joined(l, [0]) : l;
   }
-  const voiced = (x: ModelQuestion) => ({ ...x, lines: mix(players(x.lines), setup.mix, 'tutti', [0]) });
+  function voiced(x: ModelQuestion): ModelQuestion {
+    if (!x.phrase) return { ...x, lines: mix(players(x.lines), setup.mix, 'tutti', [0]) };
+    const lines = arrange(x.phrase, setup.mix, 'both', settings.synthVoice === 'ensemble');
+    return { ...x, lines, phrase: { ...x.phrase, lines } };
+  }
+  const hidden = (x: ModelQuestion) => (s.hidden && hiddenModel(x.model, x.key)) || x;
+  /** the whole question, in the solution as the switches say */
+  const whole = (x: ModelQuestion) => (x.phrase && checked && plain ? x.phrase.plain : x.lines);
+  /** the model without what comes before and after it */
+  const itself = (x: ModelQuestion) => { const p = x.phrase && partOf(x.phrase, x.model); return p ? excerpt(x.phrase!, p.from, p.to, !plain) : slice(x.lines, x.lead!, Infinity); };
   function start() {
-    round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, 10, settings.focus ? needs(lib.rounds, kind) : undefined).map(voiced);
+    round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, 10, settings.focus ? needs(lib.rounds, kind) : undefined).map((x) => voiced(hidden(x)));
     back = [];
     answers = round.map((x) => ({ model: null, bass: x.bass.map(() => null) }));
     seconds = round.map(() => null);
@@ -74,7 +89,7 @@
   function open(i: number) {
     at = i;
     slot = 0;
-    checked = front = false;
+    checked = front = plain = false;
     compared = null;
     scrollTo(0, 0);
     if (round[i]) play(round[i].lines, round[i]);
@@ -84,14 +99,15 @@
     if (!q || !a) return;
     if (checked) {
       compared = m === q.model ? null : modelQuestion(m, m === 'monte' ? { ...q.key, minor: false } : q.key);
-      play((compared ?? q).lines);
+      if (compared) play(compared.lines, undefined, beatOf(compared));
+      else play(q.phrase ? itself(q) : q.lines);
     }
     else if (speed) {
       const s = heardSeconds();
       if (s !== null && s < 0) return; // the cadence is still sounding
       a.model = m;
       // the time runs from the first chord of the model
-      const own = s === null ? null : s - (q.lead ?? 0) * TEMPI[setup.models.tempo];
+      const own = s === null ? null : s - (q.lead ?? 0) * beatOf(q);
       early[at] = own !== null && own < 0;
       seconds[at] = early[at] ? null : own;
       stopCadence();
@@ -114,12 +130,12 @@
     checked = true;
     const now = new Date().toISOString();
     saveRound({ id, kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'], by: tally(results.map((r, i) => ({ id: round[i].key.minor ? 'minor' : 'major', ok: r.all }))) },
-      { kind: 'model', question: round[at], beat: TEMPI[s.tempo], right: judge(at).all, model: a.model, bass: s.bass ? $state.snapshot(a.bass) : [] });
+      { kind: 'model', question: q!.phrase ? { ...q!, lines: [], phrase: slim(q!.phrase) } : q!, beat: beatOf(q), right: judge(at).all, model: a.model, bass: s.bass ? $state.snapshot(a.bass) : [] });
     if (settings.focus && !judge(at).model) {
       const i = comeBack(round.map((x) => x.model), at, back), { model, key } = round[at];
       if (i !== null) {
         back.push(i);
-        round = round.with(i, voiced((s.lead ? withLead : modelQuestion)(model, setup.degrees.newKey ? { ...key, pc: Math.floor(Math.random() * 12) } : key)));
+        round = round.with(i, voiced(hidden((s.lead ? withLead : modelQuestion)(model, setup.degrees.newKey ? { ...key, pc: Math.floor(Math.random() * 12) } : key))));
         answers[i] = { model: null, bass: round[i].bass.map(() => null) };
       }
     }
@@ -146,14 +162,14 @@
       <p class="muted">{t('speed.rule')}</p>
     {:else}
     <div class="row">
-      <button class="btn primary big" onclick={() => play(q.lines, q)}>
+      <button class="btn primary big" onclick={() => play(whole(q), q)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>{t('deg.play')}
       </button>
-      <button class="btn big" onclick={() => play(q.lines)}>{t('deg.playOnly')}</button>
-      {#if checked && q.lead}<button class="btn big" onclick={() => play(slice(q.lines, q.lead!, Infinity))}>{t('mod.lead.only')}</button>{/if}
+      <button class="btn big" onclick={() => play(whole(q))}>{t('deg.playOnly')}</button>
+      {#if checked && q.lead}<button class="btn big" onclick={() => play(itself(q))}>{t('mod.lead.only')}</button>{/if}
     </div>
     {/if}
-    {#if s.lead && !checked}<p class="muted">{t(speed ? 'mod.lead.speed' : 'mod.lead.hint')}</p>{/if}
+    {#if (s.lead || s.hidden) && !checked}<p class="muted">{t(speed ? 'mod.lead.speed' : 'mod.lead.hint')}</p>{/if}
 
     <h2>{t('mod.ask')}</h2>
     <div class="row" role="group" aria-label={t('mod.models')}>
@@ -185,17 +201,19 @@
       <div class="feedback" role="status">
         <strong class:goodText={result.all} class:badText={!result.all}>{result.all ? t('deg.right') : t('deg.wrong.progression')}</strong>
         <span>{t('mod.solution', { model: model(q.model), list: q.bass.map(name).join(' – ') })}</span>
-        {#if q.lead}<span>{t('mod.lead.solution', { n: q.lead })}</span>{/if}
+        {#if q.lead && !q.phrase}<span>{t('mod.lead.solution', { n: q.lead })}</span>{/if}
         {#if early[at]}<span>{t('mod.lead.early')}</span>{/if}
-        {#if seconds[at] !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: seconds[at]! }]), i: Math.min(q.bass.length, Math.floor(seconds[at]! / TEMPI[s.tempo]) + 1), n: q.bass.length })}</span>{/if}
+        {#if seconds[at] !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: seconds[at]! }]), i: Math.min(q.bass.length, Math.floor(seconds[at]! / beatOf(q)) + 1), n: q.bass.length })}</span>{/if}
         <span>{t(`mod.${q.model}.hint`)}</span>
         <span class="muted small">{t(s.bass ? 'mod.compare.bass' : 'mod.compare')}</span>
       </div>
-      <label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
-      {#if shown}
+      {#if q.phrase && !compared}
+        <PhraseScore p={q.phrase} decorated beat={beatOf(q)} name={{ id: SAME[q.model], text: model(q.model) }} bind:plain bind:front />
+      {:else if shown}
+        <label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
         <div>
           <strong>{model(shown.model)}</strong>
-          <Score notes={shown.lines} {times} begins={shown.lead} key={spelled(shown.key)} onplay={(i) => play(slice(shown.lines, times[i], times[i + 1] ?? times[i] + 2))} />
+          <Score notes={shown.lines} {times} begins={shown.lead} key={spelled(shown.key)} onplay={(i) => play(slice(shown.lines, times[i], times[i + 1] ?? times[i] + 2), undefined, beatOf(shown))} />
           <span class="muted small">{t('score.legend')}</span>
         </div>
       {/if}
