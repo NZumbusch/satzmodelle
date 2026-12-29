@@ -34,16 +34,18 @@ const TOP: Record<Form, Motif[]> = {
   tutti: motifs(
     '1 2tttt', '2 2tttt tklktklk', '1 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 2tttS', '1 tklktklk 2tttt', '1 tklktklk',
     // quavers along the scale and across the chord
-    '3 2tdef', '2 2tded', '2 2tuvw', '3 2tklm', '2 2tbab', '1 2ttuu 2tttt', '3 2tuvu', '2 2tudt', '3 2tdtS', '3 2tQRS', '2 2t4t2k|2t4t4k2t', '2 2t4a2t', '3 2tk.x', '2 4t2tS',
+    '3 2tdef', '2 2tded', '3 2tabc', '2 2tklk', '2 2ttoo', '2 2tolk', '2 2tkab', '2 2tuvw', '3 2tklm', '2 2tbab', '1 2ttuu 2tttt', '3 2tuvu', '2 2tudt', '3 2tdtS', '3 2tQRS', '2 2t4t2k|2t4t4k2t', '2 2t4a2t', '3 2tk.x', '2 4t2tS',
     // quavers with a turn
     '3 2t1de2dt', '3 2t1de2fg', '2 2t1uv2wy', '3 2t1uv2ut tklktklk', '2 2t1ed2tt', '2 2t1edtuvw', '2 2ttt1RS', '2 2tt1def', '2 2t1tu2vt|2t1tu2vuvt', '2 4t1uvwy', '2 6t1RS|4t6t1RS',
     // semiquavers
+    '3 tdefghio', '2 toihgfed 2tklm',
     '4 tdtuvuvw', '4 tdefedtu', '3 tutdefgh', '3 tdtuPQRS', '2 tuvutdtu', '2 2tu1vutd', '2 tutuvuvu', '2 tuvwyvut', '2 4t1PQRS', '1 tdutvuwv', '2 1tdef4e 2tttt', '1 1tu6a', '1 1t2ttt1t', '1 2t1tt2tt 2tklk',
   ),
   solo: motifs(
     // across the strings
     '4 tbabtbab', '3 tlnltlnl', '3 tklktklk', '3 tkKktkKk', '2 tavatava', '2 tatatata', '2 tklttklt', '2 tatktatk', '2 tktatkta', '2 tkkttkkt', '2 tkkktkkk', '1 tlnnnltt', '1 taaataaa', '1 tllltlll', '1 tadatada', '1 tklmtklm', '1 tkmktuvt',
     // along the scale
+    '2 tklmnmlk', '2 tabcbabt', '1 toktlaka',
     '3 tvutdutd', '3 tvuvtvuv', '3 tvuvtudt', '2 tuvutvut', '2 tuvtedte', '2 tdtuvuvw', '2 tdutvuwv', '2 tutdedef', '2 tdefedtu', '2 tdtatdta', '2 tdefghio', '2 toihgfed tkmktkmk', '2 tdefgQRS', '2 tuvw2yS', '1 tdeftdef', '1 tedtetde',
     // quicker and slower notes in turn
     '3 2t1de2fg', '2 2t1fg2h1io', '2 1tdef2ed', '2 2tuvw', '2 2tdef', '2 2tttt tklktklk', '2 2t1edtuvw', '2 tuvu2tk', '1 tdtu2tk', '3 4t1PQRS', '2 ~ 4t1PQRS', '2 ~ tdefedtu', '2 1tu6a 4t1PQRS', '2 2t4a2t',
