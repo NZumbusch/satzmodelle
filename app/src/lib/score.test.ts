@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODELS, modelQuestion, spelled } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
-import { alteration, dissonances, figures, layout, pieces, signature } from './score';
+import { alteration, dissonances, figures, layout, pieces, rests, signature } from './score';
 import { SEQUENCES } from './sequences';
 
 const starts = (q: ReturnType<typeof modelQuestion>) => [...new Set(q.lines.map((n) => n.start))].sort((a, b) => a - b);
@@ -37,6 +37,10 @@ describe('score', () => {
   it('says once where all play in unison', () => {
     const tones = [48, 55, 48].flatMap((m, t) => (['bass', 'alto', 'top'] as const).map((role, i) => ({ midi: m + 12 * i, l: (t % 2 ? 32 : 28) + 7 * i, start: t, dur: 1, role })));
     expect(figures(tones, [0, 1, 2], spelled(C))).toEqual([['unis.'], [], []]);
+  });
+  it('writes silences as crotchets on the beat and quavers off it', () => {
+    const note = (start: number, dur: number) => ({ midi: 48, l: 28, start, dur, role: 'bass' as const });
+    expect(rests([note(0, 0.25), note(1.5, 0.5), note(2.25, 1)], 3.25).map((x) => [x.start, x.dur])).toEqual([[0.25, 0.25], [0.5, 0.5], [1, 0.5], [2, 0.25]]);
   });
   it('accidentals do not touch the notes beside them', () => {
     const l = (role: 'bass' | 'tenor' | 'alto' | 'top', midi: number, letter: number) => ({ midi, l: letter, start: 0, dur: 1, role });

@@ -90,13 +90,19 @@ export function pieces(notes: LineNote[], times: number[]): Piece[] {
   return out;
 }
 
-/** Silences of a voice, in quavers. */
-export function rests(notes: LineNote[], total: number): { role: LineNote['role']; start: number }[] {
+/** Silences of a voice: crotchets on the beat, else quavers. */
+export function rests(notes: LineNote[], total: number): { role: LineNote['role']; start: number; dur: number }[] {
   return [...new Set(notes.map((n) => n.role))].flatMap((role) => {
     const mine = notes.filter((n) => n.role === role).sort((a, b) => a.start - b.start);
     return [...mine, { start: total, dur: 0 }].flatMap((n, i) => {
       const from = i ? mine[i - 1].start + mine[i - 1].dur : 0;
-      return Array.from({ length: Math.max(0, Math.round((n.start - from) * 4)) }, (_, k) => ({ role, start: from + k / 4 }));
+      const out = [];
+      for (let at = from; n.start - at > 0.25 - EPS;) {
+        const dur = same(at * 2, Math.round(at * 2)) && n.start - at > 0.5 - EPS ? 0.5 : 0.25;
+        out.push({ role, start: at, dur });
+        at += dur;
+      }
+      return out;
     });
   });
 }
@@ -242,12 +248,12 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
       if (p.tied && same(p.start, from)) arc(px - 14, px + 1);
     }
 
-    for (const { role, start } of silent) {
+    for (const { role, start, dur } of silent) {
       const px = xAt(start);
       if (px === undefined) continue;
       const alone = role === 'bass' || silent.some((q) => q.role !== role && q.role !== 'bass' && same(q.start, start));
       if (role === 'alto' && alone) continue; // one sign for both upper voices
-      s.signs.push({ glyph: 'rest', x: px, y: (role === 'bass' ? middle : top) + 16 + (alone ? 0 : role === 'top' ? -8 : 16), faded: start > ends - EPS });
+      s.signs.push({ glyph: dur > 0.3 ? 'restCrotchet' : 'rest', x: px, y: (role === 'bass' ? middle : top) + 16 + (alone ? 0 : role === 'top' ? -8 : 16), faded: start > ends - EPS });
     }
 
     // stems, beams and flags
