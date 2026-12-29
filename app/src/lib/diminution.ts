@@ -145,9 +145,12 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
     };
     let at = 0;
     const out = list.map((y) => ({ p: note(y.id), n: y.n, id: y.id, at: (at += y.n) - y.n }));
+    // a note foreign to the chord is not reached and left by leap
+    const far = (p: Pitch, q?: Pitch | null) => !!q && Math.abs(p.l - q.l) > 1;
+    const loose = out.some(({ p }, i) => p && !own.some((z) => mod(z.l - p.l, 7) === 0) && far(p, out[i - 1]?.p) && far(p, i + 1 < out.length ? out[i + 1].p : x));
     // on a crotchet only notes of the chord, but the bass may pass; no note twice where a step leads on
     const good = out.every((y, i) => !y.p || !against(y.p) && (y.at % 4 || inChord(y.p) || (v === 0 && 'PQRS'.includes(y.id))) && !(y.id === 'S' && i && out[i - 1].p?.m === y.p.m && y.n < 2));
-    if (good) return out.map(({ p, n: length, id }) => ({ p, n: length, ...(id === '~' ? { tie: true } : {}) }));
+    if (good && !loose) return out.map(({ p, n: length, id }) => ({ p, n: length, ...(id === '~' ? { tie: true } : {}) }));
     if (!list.some((y) => 'PQRS'.includes(y.id))) return null;
   }
   return null;
