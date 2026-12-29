@@ -141,10 +141,10 @@ function bassFigure(id: Low, c: Cell): Figure | null {
   switch (id) {
     case 'hold': return [{ p: b, n, tie: true }];
     case 'repeat': return fill([b]);
-    case 'octaves': return fill(q % 3 === 0 ? [b, far, far] : q < 4 ? [b, far] : [b, far, far, b]);
+    case 'octaves': return fill(q % 4 ? [b, far] : [b, far, far, b]);
     case 'breath': return q < 4 ? fill([b, far]) : [...(q === 6 ? each(4, [b]) : []), ...each(2, [b, far]), { p: null, n: 2 }, { p: b, n: 2 }];
     case 'crotchets': return q < 4 ? [{ p: b, n }] : each(4, q === 6 ? [b, far, far] : [b, far]);
-    case 'broken': return tones.length < 2 ? fill([b]) : fill(q % 3 === 0 ? [b, tones[0], tones[1]] : q < 4 ? [b, tones[0]] : [b, tones[0], tones[1], tones[0]]);
+    case 'broken': return tones.length < 2 ? fill([b]) : fill(q === 3 ? [b, tones[0], tones[1]] : q < 4 ? [b, tones[0]] : [b, tones[0], tones[1], tones[0]]);
     // a scale into a fourth or fifth
     case 'scale':
       if (q < 4 || Math.abs(gap) < 3 || Math.abs(gap) > 4) return bassFigure('walk', c);
