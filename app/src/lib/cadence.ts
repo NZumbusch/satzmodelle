@@ -44,7 +44,7 @@ export function cadencePlaying() {
 }
 
 const CADENCE_LENGTHS = [0.75, 0.75, 0.75, 1.6];
-export interface Sound { notes: number[]; seconds: number }
+export interface Sound { notes: number[]; seconds: number; /** the bass stands out */ front?: boolean }
 /** The cadence as sounds; an empty chord is a rest. */
 export const cadenceSounds = (k: Key): Sound[] => cadence(k).map((notes, i) => ({ notes, seconds: CADENCE_LENGTHS[i] }));
 
@@ -68,8 +68,8 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     if (current !== mine) return; // stopped or replaced while loading
     let t = ctx.currentTime + 0.05;
     let hand: number[] = [];
-    for (const { notes, seconds } of sounds) {
-      hand = playChord(ctx, input, inst, notes, t, seconds, hand);
+    for (const { notes, seconds, front } of sounds) {
+      hand = playChord(ctx, input, inst, notes, t, seconds, hand, front);
       t += seconds;
     }
     mine.from = t;

@@ -96,18 +96,22 @@ export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrume
   if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level);
 }
 
-/** A chord; `hand` is what this returned for the chord before (the ensemble's harpsichord moves little). */
-export function playChord(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, notes: number[], at: number, seconds: number, hand: number[] = []): number[] {
+/** How loud a note is when the bass is to stand out. */
+export const inFront = (midi: number, notes: number[]) => (midi === Math.min(...notes) ? 1.4 : 0.35);
+
+/** A chord; `front`: the bass stands out; `hand` is what this returned for the chord before (the ensemble's harpsichord moves little). */
+export function playChord(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, notes: number[], at: number, seconds: number, hand: number[] = [], front = false): number[] {
+  const weighed = (list: Played[]) => (front ? list.map((p) => ({ ...p, level: p.level * inFront(p.midi, notes) })) : list);
   if (inst.voice === 'strings') {
-    playEnsemble(ctx, out, inst, strings(notes), at, seconds, notes.length > 1 ? 0.65 : 1);
+    playEnsemble(ctx, out, inst, weighed(strings(notes)), at, seconds, notes.length > 1 ? 0.65 : 1);
     return hand;
   }
   if (inst.voice !== 'ensemble') {
-    for (const midi of notes) playNote(ctx, out, inst, midi, at, seconds, notes.length > 1 ? 0.65 : 1);
+    for (const midi of notes) playNote(ctx, out, inst, midi, at, seconds, (notes.length > 1 ? 0.65 : 1) * (front ? inFront(midi, notes) : 1));
     return hand;
   }
   const o = orchestrate(notes, hand);
-  playEnsemble(ctx, out, inst, o.played, at, seconds, notes.length > 1 ? 0.65 : 1);
+  playEnsemble(ctx, out, inst, weighed(o.played), at, seconds, notes.length > 1 ? 0.65 : 1);
   return o.hand;
 }
 

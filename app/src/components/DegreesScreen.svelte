@@ -39,6 +39,8 @@
   let at = $state(0);
   let checked = $state(false);
   let slot = $state(0);
+  /** in the solution: the bass louder than the rest */
+  let front = $state(false);
   /** questions that repeat a mistake */
   let back: number[] = [];
   let id = '', startedAt = '';
@@ -62,9 +64,9 @@
     playSounds(sounds, settings.synthVoice);
   }
   const itself = (x: Question): Sound[] =>
-    x.chords.map((notes, i) => ({ notes, seconds: i === x.chords.length - 1 ? 2.2 : 1.3 }));
+    x.chords.map((notes, i) => ({ notes, front: checked && front, seconds: i === x.chords.length - 1 ? 2.2 : 1.3 }));
   const hear = (withCadence = true) => q && play([...(withCadence ? [...cadenceSounds(q.key), { notes: [], seconds: 0.6 }] : []), ...itself(q)]);
-  const hearOne = (notes: number[]) => play([{ notes, seconds: 1.8 }]);
+  const hearOne = (notes: number[]) => play([{ notes, front: checked && front, seconds: 1.8 }]);
 
   /* ---- round */
   function start() {
@@ -86,7 +88,7 @@
   function open(i: number) {
     at = i;
     slot = 0;
-    checked = false;
+    checked = front = false;
     scrollTo(0, 0);
     if (round[i]) hear();
     else stopCadence();
@@ -313,6 +315,7 @@
         {/if}
         <span class="muted small">{t(q.kind === 'progression' ? 'deg.compare.progression' : 'deg.compare')}</span>
       </div>
+      {#if q.kind !== 'bass'}<label class="check"><input type="checkbox" bind:checked={front} onchange={() => hear(false)} />{t('mix.front')}</label>{/if}
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
     {:else if q.kind === 'progression'}
       <button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button>

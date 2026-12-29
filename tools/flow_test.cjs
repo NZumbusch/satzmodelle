@@ -401,9 +401,12 @@ const tests = {
     await button(p, 'nach V').click();
     await button(p, 'Prüfen').click();
     assert.match(await p.getByRole('status').innerText(), /Bass: [1-7].*Akkorde: [IV].*(keine Modulation|Modulation nach)/s);
+    await p.getByLabel('Bass hervorheben').check();
     await button(p, 'Akkord 1 hören').click();
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
     await button(p, 'Weiter').click();
     await p.getByText('Aufgabe 2 von 10').waitFor();
+    assert.equal(await p.getByLabel('Bass hervorheben').count(), 0);
     await button(p, 'Auswahl ändern').click();
     await button(p, '10 Aufgaben starten').waitFor();
   },

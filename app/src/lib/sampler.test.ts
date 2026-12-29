@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { closest } from './sampler';
+import { closest, playChord, type Instrument } from './sampler';
 import { SAMPLES } from './sampledata';
 
 const DIR = 'public/samples';
@@ -21,5 +21,38 @@ describe('instrument samples', () => {
   it('cover the range of the exercises with little pitch shift', () => {
     for (const [set, list] of Object.entries(SAMPLES)) for (let [m, to] = RANGE[set] ?? [36, 86]; m <= to; m++)
       expect(Math.abs(closest(list.map(([midi]) => ({ midi })), m).midi - m)).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('the bass in front', () => {
+  it('sounds louder than usual and the other voices softer, with every instrument', () => {
+    const loud = (voice: Instrument['voice'], front: boolean) => {
+      const got = new Map<number, number>();
+      const node = () => ({ connect: (x: unknown) => x, start() {}, stop() {}, setPeriodicWave() {}, frequency: { value: 0 }, gain: { setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {} } });
+      const ctx = {
+        createPeriodicWave: () => ({}), createGain: node,
+        createOscillator: () => {
+          const o = node();
+          Object.defineProperty(o.frequency, 'value', { set: (f: number) => notes.push(Math.round(69 + 12 * Math.log2(f / 440))) });
+          return o;
+        },
+      };
+      ctx.createGain = () => {
+        const g = node();
+        g.gain.linearRampToValueAtTime = ((v: number) => peaks.push(v)) as never;
+        return g;
+      };
+      const peaks: number[] = [], notes: number[] = [];
+      const sets = ['piano', 'cello', 'viola', 'violin1', 'violin2', 'harpsichord', 'flute'] as const;
+      const inst = { voice, parts: Object.fromEntries(sets.map((set) => [set, { set, samples: null }])) } as unknown as Instrument;
+      playChord(ctx as unknown as BaseAudioContext, {} as AudioNode, inst, [48, 60, 64, 67], 0, 1, [], front);
+      notes.forEach((m, i) => got.set(m, (got.get(m) ?? 0) + peaks[i]));
+      return got;
+    };
+    for (const voice of ['piano', 'strings', 'ensemble'] as const) {
+      const even = loud(voice, false), front = loud(voice, true);
+      expect(even.size).toBeGreaterThan(3);
+      for (const [m, x] of front) expect(x / even.get(m)!, `${voice} ${m}`).toBeCloseTo(m === 48 ? 1.4 : 0.35);
+    }
   });
 });
