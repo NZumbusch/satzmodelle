@@ -20,13 +20,13 @@ type Low = 'hold' | 'repeat' | 'octaves' | 'broken' | 'walk' | 'scale' | 'breath
 /** A motif is two figures in turn, with its weight. */
 type Motif<T> = [T, T, number];
 const TOP: Record<Form, Motif<Upper>[]> = {
-  tutti: [['repeat', 'broken', 5], ['broken', 'repeat', 3], ['broken', 'broken', 3], ['mixed', 'mixed', 2], ['corta', 'broken', 2], ['corta', 'corta', 1], ['sigh', 'sigh', 2], ['repeat', 'run', 1], ['turn', 'turn', 1], ['offbeat', 'offbeat', 2], ['offbeat', 'broken', 1]],
-  solo: [['bariolage', 'bariolage', 3], ['wave', 'wave', 3], ['alternate', 'alternate', 2], ['broken', 'broken', 2], ['climb', 'bariolage', 2], ['turn', 'broken', 2], ['run', 'run', 2], ['repeat', 'broken', 1]],
+  tutti: [['repeat', 'broken', 4], ['broken', 'repeat', 2], ['broken', 'broken', 2], ['mixed', 'mixed', 2], ['corta', 'broken', 3], ['corta', 'corta', 2], ['sigh', 'sigh', 2], ['repeat', 'run', 3], ['turn', 'turn', 2], ['turn', 'run', 2], ['offbeat', 'offbeat', 2], ['offbeat', 'broken', 1]],
+  solo: [['bariolage', 'bariolage', 2], ['wave', 'wave', 4], ['alternate', 'alternate', 1], ['broken', 'broken', 2], ['climb', 'bariolage', 3], ['turn', 'broken', 2], ['run', 'run', 3], ['repeat', 'broken', 1]],
 };
 const CADENCE: Motif<Upper>[] = [['repeat', 'broken', 2], ['corta', 'quavers', 2], ['broken', 'broken', 2], ['turn', 'quavers', 1], ['run', 'run', 1]];
 const BASS: Record<Form | 'cadence', Motif<Low>[]> = {
-  tutti: [['octaves', 'octaves', 8], ['repeat', 'repeat', 2], ['octaves', 'walk', 2], ['walk', 'walk', 1], ['broken', 'broken', 1], ['scale', 'scale', 1]],
-  solo: [['repeat', 'repeat', 5], ['breath', 'breath', 2], ['octaves', 'octaves', 2], ['crotchets', 'crotchets', 2], ['walk', 'walk', 1], ['broken', 'broken', 1]],
+  tutti: [['octaves', 'octaves', 6], ['repeat', 'repeat', 2], ['octaves', 'walk', 2], ['walk', 'walk', 1], ['broken', 'broken', 3], ['scale', 'scale', 2], ['crotchets', 'crotchets', 2]],
+  solo: [['crotchets', 'crotchets', 6], ['repeat', 'repeat', 2], ['breath', 'breath', 3], ['octaves', 'octaves', 1], ['walk', 'walk', 1], ['crotchets', 'walk', 3], ['broken', 'broken', 2]],
   cadence: [['octaves', 'walk', 2], ['walk', 'walk', 2], ['repeat', 'repeat', 2], ['octaves', 'crotchets', 2], ['scale', 'scale', 1]],
 };
 const TRIES = 16;
@@ -146,8 +146,8 @@ function bassFigure(id: Low, c: Cell): Figure | null {
     case 'hold': return [{ p: b, n, tie: true }];
     case 'repeat': return fill([b]);
     case 'octaves': return fill(q % 4 ? [b, far] : [b, far, far, b]);
-    case 'breath': return q < 4 ? fill([b, far]) : [...(q === 6 ? each(4, [b]) : []), ...each(2, [b, far]), { p: null, n: 2 }, { p: b, n: 2 }];
-    case 'crotchets': return q < 4 ? [{ p: b, n }] : each(4, q === 6 ? [b, far, far] : [b, far]);
+    case 'breath': return q < 4 ? fill([b, far]) : [...(q === 6 ? each(4, [b]) : []), ...each(2, [b, c.k % 2 ? b : far]), { p: null, n: 2 }, { p: b, n: 2 }];
+    case 'crotchets': return q < 4 ? [{ p: b, n }] : each(4, q === 6 ? [b, b, far] : c.k % 2 ? [b, far] : [b, b]);
     case 'broken': return tones.length < 2 ? fill([b]) : fill(q === 3 ? [b, tones[0], tones[1]] : q < 4 ? [b, tones[0]] : [b, tones[0], tones[1], tones[0]]);
     // a scale into a fourth or fifth
     case 'scale':
@@ -226,7 +226,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       const [a, b] = top;
       if (a === 'suspend' || a === 'sigh') return top;
       if (a !== b && [a, b].every((x) => x === 'repeat' || x === 'broken') && r() < 0.75) return [b, a, 1];
-      return pick([['repeat', 'repeat', 4], ['quavers', 'quavers', form === 'tutti' ? 2 : 0.5], ['hold', 'hold', 1.5], ...(ties[0] > 1 ? [['suspend', 'suspend', 3] as Motif<Upper>] : [])]);
+      return pick([['repeat', 'repeat', 4], ['quavers', 'quavers', form === 'tutti' ? 2 : 0.5], ['hold', 'hold', form === 'tutti' ? 1.5 : 3], ...(ties[0] > 1 ? [['suspend', 'suspend', 3] as Motif<Upper>] : [])]);
     };
     const simple = (...x: string[]) => x.every((y) => y === 'hold' || y === 'repeat');
     const hold: Motif<'hold'> = ['hold', 'hold', 1];
@@ -254,7 +254,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     for (let i = 0; i < TRIES && missing > cells.length / 6; i++) {
       const fresh = tops.filter((x) => !above || x[0] !== above[0] || x[1] !== above[1]);
       const top = upper ? pick(fresh) : hold, go = beneath && r() < 0.5;
-      const m = { bass: low ? go ? beneath! : pick(BASS[closing ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 };
+      const m = { bass: low ? go ? beneath! : pick(BASS[closing && form === 'tutti' ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 };
       const all = cells.map((c) => figures(c, ...wanted(c, m))), miss = all.filter((x) => !x).length;
       if (miss < missing) [best, motif, missing] = [all, m, miss];
     }

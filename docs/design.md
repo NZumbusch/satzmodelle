@@ -87,7 +87,8 @@ follow from that and from feedback while using it on a tablet.
   resolved. Diminutions come in levels and can be taken away afterwards.
 - **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
   or accompanies, and tuttis and solos have their own: repeated notes and broken chords, octaves in the bass; in solos
-  bariolage, waves of scales and repeated quavers, now and then syncopated. The choice follows the note values and intervals of a real concerto.
+  bariolage, waves of scales and repeated quavers, now and then syncopated. The choice follows a real concerto
+  note by note and the density and intervals of eleven recordings: a solo has a calmer bass and often held middle voices.
 - **Falling fifths vary as in the concertos**: about a third have applied dominants, rising pairs nearly half. A solo may
   close with the rule of the octave or a dominant pedal, a major key may borrow the chords before its last dominant
   from the minor. The name of the model stays the same, the score shows the difference.
