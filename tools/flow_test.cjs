@@ -433,6 +433,7 @@ const tests = {
     await button(p, 'Barockensemble').click();
     await p.getByRole('group', { name: 'Continuo' }).getByRole('button', { name: 'wechselnd' }).click();
     await p.getByLabel('Dynamik: laute').check();
+    await p.getByLabel('Tutti als ganzes Ritornell').check();
     await button(p, '5 Aufgaben starten').click();
     for (let i = 1; i <= 5; i++) {
       await p.getByText(`Aufgabe ${i} von 5 · ${i % 2 ? 'Tutti' : 'Solo mit Modulation'}`).waitFor();
@@ -442,6 +443,7 @@ const tests = {
       await button(p, 'Ohne Kadenz').click();
       await p.getByText('1-mal gehört').waitFor();
       await button(p, 'Lösung zeigen').click();
+      assert.equal(await p.locator('.part strong', { hasText: 'Halbschluss' }).count(), i % 2, 'only tuttis are whole ritornellos');
       const decorated = await p.locator('.score path').count();
       await p.getByLabel('Ohne Verzierungen hören').check();
       assert.ok(await p.locator('.score path').count() < decorated);
