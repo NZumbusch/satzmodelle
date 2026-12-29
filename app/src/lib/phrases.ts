@@ -3,6 +3,7 @@
 // modulation through one or two sequences (solo). The upper voices are found by searching for the smoothest
 // way through all chords; a sequence only enters where its dissonances are prepared. Pure.
 import { decorate, type Decoration } from './diminution';
+import { violaLine, violaNotes } from './viola';
 import { slice, type LineNote, type Tempo } from './models';
 import { NATURAL, SEQUENCES, WEIGHT, mod, pitch, sequence, startsOf, up, type Chord, type Pitch, type SequenceId, type SpelledKey } from './sequences';
 
@@ -10,7 +11,7 @@ export type Random = () => number;
 /** Seconds of a minim. A Vivaldi allegro takes about one; semiquavers need more time than held chords. */
 export const PACE: Record<Tempo, number> = { slow: 1.3, medium: 1, fast: 0.75 };
 export type Form = 'tutti' | 'solo';
-export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean; /** tuttis are whole ritornellos */ whole?: boolean }
+export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean; /** tuttis are whole ritornellos */ whole?: boolean; /** a viola as fourth voice */ four?: boolean }
 export const DEFAULT_PHRASES: PhraseSettings = {
   form: 'tutti', models: ['fifths7', 'risingFifths', 'up56chrom', 'thirds65'], decoration: 'none', ordinary: true,
 };
@@ -19,7 +20,7 @@ export type OpeningId = 'pendulum' | 'pedal' | 'prolongation';
 export type PartId = OpeningId | SequenceId | 'chords' | 'half' | 'cadence' | 'confirm';
 export interface Part { id: PartId; key: SpelledKey; /** chords from, to (exclusive) */ from: number; to: number; /** the same notes as the part before */ again?: boolean }
 /** A harmony with its voices: bass, alto, top. */
-export interface Harmony extends Chord { key: SpelledKey; voices: [Pitch, Pitch, Pitch]; at: number }
+export interface Harmony extends Chord { key: SpelledKey; voices: [Pitch, Pitch, Pitch]; /** the fourth voice, if there is one */ viola?: Pitch | null; at: number }
 export interface Phrase { form: Form; /** three crotchets for each half of a bar: 3/4 instead of common time */ triple: boolean; key: SpelledKey; end: SpelledKey; parts: Part[]; harmonies: Harmony[]; plain: LineNote[]; lines: LineNote[]; beats: number }
 
 const pick = <T>(l: readonly T[], r: Random): T => l[Math.floor(r() * l.length)];
@@ -202,7 +203,7 @@ const dissonant = (a: Pitch, b: Pitch) => [1, 3, 6].includes(mod(b.l - a.l, 7)) 
 /** a perfect interval: 7 or 12, else 0 */
 const perfect = (a: Pitch, b: Pitch) => { const s = mod(b.m - a.m, 12), l = mod(b.l - a.l, 7); return s === 0 && l === 0 ? 12 : s === 7 && l === 4 ? 7 : 0; };
 type Pair = [Pitch, Pitch];
-interface Slot { chord: Chord; key: SpelledKey; bass: Pitch; pairs: { v: Pair; cost: number; variant: number }[]; block: number }
+interface Slot { chord: Chord; /** the viola can take a seventh that the violins would have to leap to */ four?: boolean; key: SpelledKey; bass: Pitch; pairs: { v: Pair; cost: number; variant: number }[]; block: number }
 
 const octaves = (p: Pitch, [lo, hi]: number[]) => {
   const out: Pitch[] = [];
@@ -277,6 +278,7 @@ function step(p: Slot, pv: Pair, n: Slot, nv: Pair, inside: boolean): number {
       if (bad && !(move === 0 || (letters === -1 && move < 0))) return Infinity;
       if (!n.chord.dominant && !n.chord.pedal && !n.chord.bassDissonant && dissonantVoice(B, i) && move !== 0) return Infinity;
       if (n.chord.dominant && dissonantVoice(B, i) && Math.abs(letters) > 2) return Infinity;
+      if (n.four && n.chord.dominant && move !== 0 && dissonantVoice(B, i)) cost += 5;
       if (letters !== 0 && Math.abs(move) > 2 && Math.abs(letters) === 1) return Infinity; // augmented second
       if (Math.abs(letters) > 1 && [6, 10, 11].includes(Math.abs(move))) return Infinity;
       if (Math.abs(move) > 9) return Infinity;
@@ -439,6 +441,14 @@ function repeated(p: Phrase, i: number): Phrase {
   };
 }
 
+/** A dominant with its seventh may also leave it to the viola. */
+function withoutSeventh(c: Chord, k: SpelledKey): Chord {
+  const n = (s: number, a = 0) => pitch(k, s, a), seven = n(6, k.minor ? 1 : 0), is = (p: Pitch, q: Pitch) => mod(p.l - q.l, 7) === 0;
+  if (!c.pairs || c.root !== 4 || !c.dominant || c.bassDissonant || !c.pairs[0].some((p) => is(p, n(3)))) return c;
+  const more: [Pitch, Pitch][] = is(c.bass, n(4)) ? [[seven, n(1)], [seven, n(4)]] : is(c.bass, seven) ? [[n(4), n(1)]] : [];
+  return { ...c, pairs: [...c.pairs, ...more] };
+}
+
 /** Held notes of three voices. Equal notes in a sequence are tied, elsewhere struck again. */
 function toLines(h: Harmony[]): LineNote[] {
   const out: LineNote[] = [];
@@ -464,7 +474,7 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     const second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r) : null;
     const d = draft(form, key, id, second, r, whole);
     if (!d) continue;
-    const list = slots(d.list, form);
+    const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form).map((x) => ({ ...x, four: true })) : slots(d.list, form);
     // two different chords in a row, and a playable bass
     if (list.some((x, i) => i && Math.abs(x.bass.m - list[i - 1].bass.m) > 12)) continue;
     if (list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) continue;
@@ -476,6 +486,12 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
     const plain = toLines(harmonies);
     let phrase: Phrase = { form, triple, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, triple, r) ?? plain, beats: at };
+    if (s.four) {
+      const notes = violaNotes(harmonies, phrase.plain, phrase.lines);
+      harmonies.forEach((h, i) => (h.viola = notes[i]));
+      const same = phrase.lines === plain, slow = [...plain, ...violaLine(harmonies, notes, [])];
+      phrase = { ...phrase, plain: slow, lines: same ? slow : [...phrase.lines, ...violaLine(harmonies, notes, phrase.lines)] };
+    }
     // the last bars come once more in nearly half of the ritornellos, the head in a third
     if (whole && d.parts.at(-1)!.id === 'confirm' && r() < 0.6) phrase = repeated(phrase, phrase.parts.length - 1);
     if (whole && r() < 0.35) phrase = repeated(phrase, 0);

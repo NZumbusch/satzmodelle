@@ -125,8 +125,11 @@ const ACC: Record<number, Glyph> = { [-2]: 'doubleFlat', [-1]: 'flat', 0: 'natur
 /** Where the signs of a signature stand on the treble staff; the bass staff is two octaves lower. */
 const PLACE: Record<number, number[]> = { 1: [42, 43, 44, 45, 46, 40, 41], [-1]: [42, 43, 44, 38, 39, 40, 41] };
 
-/** `ends`: from here on the notes belong to the next part and are drawn pale. */
-export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity): System[] {
+/** `ends`: from here on the notes belong to the next part and are drawn pale. `inner`: a viola is written on the lower staff, not under the violins. */
+export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false): System[] {
+  const split = inner && notes.some((n) => n.role === 'tenor');
+  /** on the lower staff; there the viola's stems go up and those of the bass down */
+  const low = (role: string) => role === 'bass' || (split && role === 'tenor');
   const all = pieces(notes, times), sig = signature(k), figure = figures(notes, times, k);
   const total = Math.max(...notes.map((n) => n.start + n.dur)), silent = rests(notes, total);
   const starts = [...new Set([...all, ...silent].map((p) => Math.round(p.start * 1e6) / 1e6))].sort((a, b) => a - b);
@@ -139,9 +142,9 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
 
   // accidentals, staff by staff in the order of time
   const accidentals = new Map<Piece, number>();
-  for (const low of [true, false]) {
+  for (const lower of [true, false]) {
     const state = new Map<number, { alter: number; chord: number }>();
-    for (const p of all.filter((x) => (x.note.role === 'bass') === low && !x.tied).sort((a, b) => a.start - b.start)) {
+    for (const p of all.filter((x) => low(x.note.role) === lower && !x.tied).sort((a, b) => a.start - b.start)) {
       const l = p.note.l, alter = alteration(toPitch(p.note)), own = sig.find((x) => x.letter === mod(l, 7))?.alter ?? 0, was = state.get(l), chord = chordAt(p.start);
       if (alter !== own ? !was || was.alter !== alter || was.chord !== chord : !!was && was.alter !== own) accidentals.set(p, alter);
       state.set(l, { alter, chord });
@@ -149,10 +152,10 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
   }
 
   // heights: enough space for the highest and the lowest notes
-  const upper = notes.filter((n) => n.role !== 'bass'), lower = notes.filter((n) => n.role === 'bass');
+  const upper = notes.filter((n) => !low(n.role)), lower = notes.filter((n) => low(n.role));
   const top = STEM + 12 + Math.max(0, Math.max(...upper.map((n) => n.l)) - 43) * HALF;
-  const middle = top + 32 + Math.max(44, (37 - Math.min(...upper.map((n) => n.l))) * HALF + STEM + 10 + Math.max(0, Math.max(...lower.map((n) => n.l)) - BASS) * HALF);
-  const y = (n: { l: number; role: string }) => (n.role === 'bass' ? middle + (BASS - n.l) * HALF : top + (TREBLE - n.l) * HALF);
+  const middle = top + 32 + Math.max(44, (37 - Math.min(...upper.map((n) => n.l))) * HALF + STEM + 10 + Math.max(0, Math.max(...lower.map((n) => n.l)) - BASS + (split ? 5 : 0)) * HALF);
+  const y = (n: { l: number; role: string }) => (low(n.role) ? middle + (BASS - n.l) * HALF : top + (TREBLE - n.l) * HALF);
   /** Notes that share a beam within a crotchet, with the side and the end of their stems. */
   const stems = (list: Piece[], role: string) => {
     const beams: Piece[][] = [];
@@ -163,7 +166,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
     }
     return beams.map((g) => {
       const mean = g.reduce((n, p) => n + p.note.l, 0) / g.length, ys = g.map((p) => y(p.note));
-      const upward = role === 'top' || (role === 'bass' && mean < 29);
+      const upward = role === 'top' || (split ? role === 'tenor' : role === 'bass' && mean < 29);
       return { g, upward, end: upward ? Math.min(...ys) - STEM : Math.max(...ys) + STEM };
     });
   };
@@ -177,7 +180,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
   const widths = starts.map((s, i) => {
     const gap = (starts[i + 1] ?? total) - s;
     const next = all.filter((p) => same(p.start, starts[i + 1] ?? -1) && accidentals.has(p)).length;
-    const moved = all.some((p) => same(p.start, starts[i + 1] ?? -1) && p.note.role === 'tenor' && all.some((q) => q.note.role === 'alto' && same(q.start, p.start) && q.note.l - p.note.l === 1));
+    const moved = !split && all.some((p) => same(p.start, starts[i + 1] ?? -1) && p.note.role === 'tenor' && all.some((q) => q.note.role === 'alto' && same(q.start, p.start) && q.note.l - p.note.l === 1));
     return (moved ? HEAD : 0) + (gap < 0.1 && !(fast(s) && fast(s + gap)) ? 8 : gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
   });
   const groups: number[][] = [];
@@ -195,7 +198,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
   for (const row of rows) {
     const from = starts[row[0]], to = starts[row.at(-1)!], seen = new Set<string>();
     for (const p of all.filter((x) => x.start > from - EPS && x.start < to + EPS).sort((a, b) => a.start - b.start)) {
-      const l = p.note.l, alter = alteration(toPitch(p.note)), at = `${p.note.role === 'bass'} ${l}`;
+      const l = p.note.l, alter = alteration(toPitch(p.note)), at = `${low(p.note.role)} ${l}`;
       if (!seen.has(at) && !p.tied && alter !== (sig.find((x) => x.letter === mod(l, 7))?.alter ?? 0)) accidentals.set(p, alter);
       seen.add(at);
     }
@@ -224,28 +227,30 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
       const topNote = others.find((q) => q.note.role === 'top'), alto = others.find((q) => q.note.role === 'alto');
       let shift = 0;
       if (p.note.role === 'alto' && topNote && (topNote.note.l - p.note.l === 1 || (topNote.note.l === p.note.l && topNote.dur !== p.dur))) shift = HEAD;
-      if (p.note.role === 'tenor' && alto && alto.note.l - p.note.l === 1) shift = -HEAD;
+      const bass = split && p.note.role === 'tenor' && mine.find((q) => q.note.role === 'bass' && same(q.start, p.start));
+      if (bass && (p.note.l - bass.note.l === 1 || (p.note.l === bass.note.l && p.dur !== bass.dur))) shift = HEAD;
+      if (!split && p.note.role === 'tenor' && alto && alto.note.l - p.note.l === 1) shift = -HEAD;
       x.set(p, xAt(p.start)! + shift);
     }
     const faded = (p: Piece) => p.start > ends - EPS;
 
     for (const p of mine) {
-      const px = x.get(p)!, py = y(p.note), pale = faded(p), base = p.note.role === 'bass' ? middle : top;
+      const px = x.get(p)!, py = y(p.note), pale = faded(p), base = low(p.note.role) ? middle : top;
       s.signs.push({ glyph: p.dur >= 2 ? 'whole' : p.dur >= 1 ? 'half' : 'black', x: px - (p.dur >= 2 ? 2 : 0), y: py, marked: marked.has(p), faded: pale });
       if ([3, 1.5, 0.75, 0.375].some((d) => same(d, p.dur))) s.dots.push({ x: px + HEAD + 5, y: (py - base) % 8 === 0 ? py - 4 : py, faded: pale });
       for (let l = base - 8; l >= py - EPS; l -= 8) s.lines.push({ x1: px - 3, x2: px + HEAD + 3, y1: l, y2: l, w: 0.8, faded: pale });
       for (let l = base + 40; l <= py + EPS; l += 8) s.lines.push({ x1: px - 3, x2: px + HEAD + 3, y1: l, y2: l, w: 0.8, faded: pale });
       const alter = accidentals.get(p);
       if (alter !== undefined) {
-        const near = mine.some((q) => q !== p && same(q.start, p.start) && accidentals.has(q) && y(q.note) < py && py - y(q.note) < 22 && (q.note.role === 'bass') === (p.note.role === 'bass'));
+        const near = mine.some((q) => q !== p && same(q.start, p.start) && accidentals.has(q) && y(q.note) < py && py - y(q.note) < 22 && low(q.note.role) === low(p.note.role));
         // clear of a note beside it that had to move to the left
-        const free = Math.min(xAt(p.start)!, ...mine.filter((q) => same(q.start, p.start) && (q.note.role === 'bass') === (p.note.role === 'bass') && Math.abs(y(q.note) - py) < 16).map((q) => x.get(q)!));
+        const free = Math.min(xAt(p.start)!, ...mine.filter((q) => same(q.start, p.start) && low(q.note.role) === low(p.note.role) && Math.abs(y(q.note) - py) < 16).map((q) => x.get(q)!));
         s.signs.push({ glyph: ACC[alter], x: free - 10 - (near ? 8 : 0), y: py, marked: marked.has(p), faded: pale });
       }
       if (p.note.trill !== undefined && !p.tied) s.texts.push({ x: px + HEAD / 2, y: py - STEM - 6, text: 'tr', faded: pale });
       // ties, also over the end of a line
       const arc = (x1: number, x2: number) => {
-        const d = p.note.role === 'top' ? -1 : 1, ay = py + d * 7;
+        const d = p.note.role === 'top' || (split && p.note.role === 'tenor') ? -1 : 1, ay = py + d * 7;
         s.ties.push({ d: `M${x1} ${ay}Q${(x1 + x2) / 2} ${ay + d * 8} ${x2} ${ay}Q${(x1 + x2) / 2} ${ay + d * 5.5} ${x1} ${ay}Z`, faded: pale });
       };
       const next = all.find((q) => q.note === p.note && same(q.start, p.start + p.dur));
@@ -255,7 +260,7 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
 
     for (const { role, start, dur } of silent) {
       const px = xAt(start);
-      if (px === undefined) continue;
+      if (px === undefined || (split && role === 'tenor')) continue;
       const alone = role === 'bass' || silent.some((q) => q.role !== role && q.role !== 'bass' && same(q.start, start));
       if (role === 'alto' && alone) continue; // one sign for both upper voices
       s.signs.push({ glyph: dur > 0.3 ? 'restCrotchet' : 'rest', x: px, y: (role === 'bass' ? middle : top) + 16 + (alone ? 0 : role === 'top' ? -8 : 16), faded: start > ends - EPS });

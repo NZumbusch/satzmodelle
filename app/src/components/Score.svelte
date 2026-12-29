@@ -6,11 +6,11 @@
   import type { SpelledKey } from '../lib/sequences';
   import { t } from '../lib/state.svelte';
 
-  let { notes, times, key, ends, onplay }: {
-    notes: LineNote[]; times: number[]; key: SpelledKey; /** the notes from here on belong to the next part */ ends?: number; onplay: (i: number) => void;
+  let { notes, times, key, ends, split = false, onplay }: {
+    notes: LineNote[]; times: number[]; key: SpelledKey; /** the notes from here on belong to the next part */ ends?: number; /** the viola on the lower staff */ split?: boolean; onplay: (i: number) => void;
   } = $props();
   let width = $state(0);
-  const systems = $derived(width ? layout(notes, times, key, width, ends) : []);
+  const systems = $derived(width ? layout(notes, times, key, width, ends, split) : []);
 </script>
 
 <div class="score" bind:clientWidth={width}>

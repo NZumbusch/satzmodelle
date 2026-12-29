@@ -111,6 +111,8 @@ follow from that and from feedback while using it on a tablet.
   It is even by default; with the solution the bass can be brought to the front.
 - **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
   keeps the written register, as the dictation asks for the bass and not for its octave.
+- **Three voices, or four with a viola**, as an option. The viola completes the chords and holds what stays. It also takes
+  the seventh of a dominant where it already has the note, so that the violins need not leap to it.
 - **A bassoon plays now and then** (baroque ensemble, can be switched off): at random it joins the cello for a part, or
   takes over a solo, an octave lower than written. Then either only the continuo accompanies, always below the solo, or in
   a sequence only violas and violins, so that the bass lies among or above the bassoon's notes. In recordings of four

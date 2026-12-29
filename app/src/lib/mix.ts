@@ -75,7 +75,7 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
     const options: Continuo[] = inner ? ['viola', 'lute', 'harpsichord'] : ['harpsichord', 'lute'];
     const fresh = options.filter((x) => x !== last);
     let by: Continuo = choice === 'mixed' ? fresh[Math.floor(r() * fresh.length)] : choice === 'viola' && !inner ? 'harpsichord' : choice;
-    const high = by === 'viola' ? raised(mine) : null;
+    const high = by === 'viola' ? raised(alone ? mine.filter((n) => n.role !== 'tenor') : mine) : null;
     if (by === 'viola' && !high) by = 'lute';
     last = by;
     if (!high) return mine.map((n) => ({ ...n, by }));
@@ -98,14 +98,14 @@ const BASSOON = [36, 76], CELLO_FROM = 36;
 export function soloBassoon(lines: LineNote[], parts: number[], high: boolean[] = []): LineNote[] | null {
   const heard = (n: LineNote) => n.midi + (n.shift ?? 0), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
   const ups = parts.map((_, i) => {
-    const mine = lines.filter((n) => n.role !== 'top' && part(n) === i), up = high[i] ? raised(mine) : null;
+    const mine = lines.filter((n) => n.role !== 'top' && n.role !== 'tenor' && part(n) === i), up = high[i] ? raised(mine) : null;
     // the bass must lie on the viola
     return up && mine.every((n) => n.role !== 'bass' || n.midi + up.bass >= VIOLA_FROM) ? up : null;
   });
   let low = lines.map((n): LineNote => {
     const up = ups[part(n)], by = up ? { by: 'viola' as const } : {};
     if (n.role === 'top') return { ...n, ...by, player: 'bassoon', shift: -12 };
-    if (up) return { ...n, ...by, shift: n.role === 'bass' ? up.bass : up.upper };
+    if (up) return n.role === 'tenor' ? { ...n, ...by, level: SILENT } : { ...n, ...by, shift: n.role === 'bass' ? up.bass : up.upper };
     return n.role === 'bass' ? n : { ...n, level: SILENT };
   });
   const top = low.filter((n) => n.role === 'top');
@@ -149,7 +149,7 @@ function realised(lines: LineNote[], p: Phrase): LineNote[] {
   let hand: number[] = [];
   // where all play the same note the keyboard adds no chord
   const together = (at: number) => { const l = lines.filter((n) => Math.abs(n.start - at) < 1e-6); return l.length > 2 && l.every((n) => (n.midi - l[0].midi) % 12 === 0); };
-  const chords = p.harmonies.map((h) => ({ at: h.at, dur: h.dur, notes: together(h.at) ? [] : (hand = rightHand(h.voices.map((v) => v.m), hand)) }));
+  const chords = p.harmonies.map((h) => ({ at: h.at, dur: h.dur, notes: together(h.at) ? [] : (hand = rightHand([...h.voices, ...(h.viola ? [h.viola] : [])].map((v) => v.m), hand)) }));
   const struck = new Set<number>();
   // the bass strikes it, or where it is held over any other voice
   return [...lines].sort((a, b) => a.start - b.start || Number(b.role === 'bass') - Number(a.role === 'bass')).map((n) => {
@@ -181,7 +181,7 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
     if (violin) lines = lines.map((n) => (n.role === 'top' ? { ...n, player: 'violin' } : n));
     // in about half of a solo only the bass and the keyboard accompany; its chords already hold the middle voice
     const bare = parts.map(() => p.form === 'solo' && r() < 0.5);
-    lines = lines.map((n) => (n.role === 'alto' && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));
+    lines = lines.map((n) => ((n.role === 'alto' || n.role === 'tenor') && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));
   }
   if (ensemble && s.bassoon && !solo) lines = joined(lines, parts.map((y) => y.from), r);
   // what comes a second time is an echo

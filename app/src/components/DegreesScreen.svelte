@@ -188,6 +188,7 @@
         {@render pick(t('phr.models'), SEQUENCES.map((x) => ({ on: ph.models.includes(x), text: t(`seq.${x}`), set: () => toggleSequence(x) })))}
         <p class="note">{t('phr.models.note')}</p>
       </div>
+      <label class="check"><input type="checkbox" bind:checked={ph.four} onchange={saveSettings} />{t('phr.four')}</label>
       {#if ph.form !== 'solo'}
         <label class="check"><input type="checkbox" bind:checked={ph.ordinary} onchange={saveSettings} />{t('phr.ordinary')}</label>
         {#if s.kind === 'phrase'}<label class="check"><input type="checkbox" bind:checked={ph.whole} onchange={saveSettings} />{t('phr.whole')}</label>{/if}
