@@ -65,10 +65,11 @@ describe('phrases', () => {
       const part = x.p.parts.find((y) => y.id === id);
       if (!part) continue;
       const chords = x.p.harmonies.slice(part.from, part.to), tonic = chords.pop()!;
-      expect(mod(tonic.at, BAR), where(x, tonic.at)).toBe(0);
+      const long = x.p.triple ? 1.5 : 1;
+      expect(mod(tonic.at, BAR * long), where(x, tonic.at)).toBe(0);
       let dominant = 0;
       while (chords.at(-1)?.root === 4) dominant += chords.pop()!.dur;
-      expect([1, 2], where(x, tonic.at)).toContain(dominant);
+      expect([long, 2 * long], where(x, tonic.at)).toContain(dominant);
     }
   });
   it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {

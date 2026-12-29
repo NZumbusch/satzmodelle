@@ -58,7 +58,7 @@ const steps = (k: SpelledKey, chord: Pitch[], from: Pitch, d: 1 | -1, count: num
 /** Before a new chord the accidentals of the present one still count: a leading note stays raised. */
 const around = (h: Harmony, next: Harmony) => [...h.voices, ...next.voices];
 
-/** At most a minim of one harmony. */
+/** At most a minim of one harmony, or a bar of three crotchets. */
 interface Cell { h: Harmony; /** voices that follow */ next: Harmony; at: number; n: number; /** its place in the part */ k: number; first: boolean; /** the last chord follows */ last: boolean }
 
 /** The two notes of the chord below a voice, from the top; a dissonant bass is not doubled. */
@@ -69,7 +69,13 @@ function chordBelow(h: Harmony, p: Pitch): [Pitch, Pitch] {
   return [tones[0], tones[1] ?? up(p, -7, -12)];
 }
 
-function upperFigure(id: Upper, { h, next, n }: Cell, v: 1 | 2, tied: boolean): Figure | null {
+/** In triple time a harmony lasts three crotchets: figures of two get a crotchet in front. */
+function upperFigure(id: Upper, cell: Cell, v: 1 | 2, tied: boolean): Figure | null {
+  const { h, next, n } = cell;
+  if (n === 12 && ['mixed', 'corta', 'sigh', 'wave', 'climb', 'run', 'close'].includes(id)) {
+    const rest = upperFigure(id, { ...cell, n: 8 }, v, tied), p = h.voices[v], [c, low] = chordBelow(h, p);
+    return rest && [...(id === 'wave' || id === 'run' ? each(1, [p, c, low, c]) : id === 'close' ? each(4, [p]) : each(2, [p, p])), ...rest];
+  }
   const t = h.voices[v], k = h.key, x = next.voices[v], [c, low] = chordBelow(h, t);
   // over a suspension the note it resolves to already counts
   const own = next.root === h.root ? around(h, next) : h.voices;
@@ -91,7 +97,7 @@ function upperFigure(id: Upper, { h, next, n }: Cell, v: 1 | 2, tied: boolean): 
     case 'sigh': return n < 8 ? each(2, [t, c]) : [...each(2, [t, c]), { p: null, n: 2 }, { p: x, n: 2 }];
     case 'suspend':
       if (!tied) return [{ p: t, n }];
-      return n < 8 ? [{ p: t, n: 2, tie: true }, { p: c, n: 2 }] : [{ p: t, n: 2, tie: true }, ...each(2, [low, c, t])];
+      return [{ p: t, n: 2, tie: true }, ...each(2, ({ 4: [c], 8: [low, c, t], 12: [low, c, t, c, t] } as Record<number, Pitch[]>)[n] ?? [])];
     case 'bariolage': return fill([t, c, near(c, -1), c]);
     case 'alternate': {
       const above = h.voices.map((y) => up(below(y, t), 7, 12)).filter((y) => y.m > t.m + 2 && y.m <= t.m + 9).sort((a, b) => a.m - b.m)[0];
@@ -135,14 +141,14 @@ function bassFigure(id: Low, c: Cell): Figure | null {
   switch (id) {
     case 'hold': return [{ p: b, n, tie: true }];
     case 'repeat': return fill([b]);
-    case 'octaves': return fill(q < 4 ? [b, far] : [b, far, far, b]);
-    case 'breath': return q < 4 ? fill([b, far]) : [...each(2, [b, far]), { p: null, n: 2 }, { p: b, n: 2 }];
-    case 'crotchets': return q < 4 ? [{ p: b, n }] : each(4, [b, far]);
-    case 'broken': return tones.length < 2 ? fill([b]) : fill(q < 4 ? [b, tones[0]] : [b, tones[0], tones[1], tones[0]]);
+    case 'octaves': return fill(q % 3 === 0 ? [b, far, far] : q < 4 ? [b, far] : [b, far, far, b]);
+    case 'breath': return q < 4 ? fill([b, far]) : [...(q === 6 ? each(4, [b]) : []), ...each(2, [b, far]), { p: null, n: 2 }, { p: b, n: 2 }];
+    case 'crotchets': return q < 4 ? [{ p: b, n }] : each(4, q === 6 ? [b, far, far] : [b, far]);
+    case 'broken': return tones.length < 2 ? fill([b]) : fill(q % 3 === 0 ? [b, tones[0], tones[1]] : q < 4 ? [b, tones[0]] : [b, tones[0], tones[1], tones[0]]);
     // a scale into a fourth or fifth
     case 'scale':
       if (q < 4 || Math.abs(gap) < 3 || Math.abs(gap) > 4) return bassFigure('walk', c);
-      return each(2, [b, ...(Math.abs(gap) === 3 ? [b] : []), ...steps(k, around(h, next), b, way, Math.abs(gap) - 1)]);
+      return each(2, [...Array<Pitch>(q + 1 - Math.abs(gap)).fill(b), ...steps(k, around(h, next), b, way, Math.abs(gap) - 1)]);
     case 'walk': {
       if (!gap || q < 2) return fill([b]);
       // a passing note over a third, else a leap to the neighbour of the next note
@@ -183,7 +189,9 @@ function harsh(voices: Figure[], h: Harmony): boolean {
   return false;
 }
 
-export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Form, r: Random): LineNote[] | null {
+export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Form, triple: boolean, r: Random): LineNote[] | null {
+  /** semiquavers of a figure */
+  const whole = triple ? 12 : GRID;
   if (what === 'none') return null;
   const upper = what !== 'bass', low = what !== 'upper';
   const pick = <T>(l: readonly Motif<T>[]) => {
@@ -200,8 +208,8 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     const cells: Cell[] = [];
     for (let i = part.from; i < part.to; i++) {
       const size = h[i].dur * GRID, end = !h[i + 1];
-      for (let from = 0; from < size; from += end ? size : GRID) {
-        const n = end ? size : Math.min(GRID, size - from), stays = from + n < size;
+      for (let from = 0; from < size; from += end ? size : whole) {
+        const n = end ? size : Math.min(whole, size - from), stays = from + n < size;
         cells.push({ h: h[i], next: stays || end ? h[i] : h[i + 1], at: h[i].at + from / GRID, n, k: cells.length, first: from === 0, last: !stays && i === h.length - 2 });
       }
     }
@@ -232,7 +240,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       return bass === 'hold' && alto === 'hold' && top === 'hold' ? all : parallels(all, c.next.voices) || harsh(all, c.h) ? null : all;
     };
     const wanted = (c: Cell, m: { bass: Motif<Low>; alto: Motif<Upper>; top: Motif<Upper>; close: boolean }): [Low, Upper, Upper] => {
-      if (c.n > GRID || !h[index(c) + 1]) return ['hold', 'hold', 'hold'];
+      if (c.n > whole || !h[index(c) + 1]) return ['hold', 'hold', 'hold'];
       // a bass note that is held over as a dissonance is not left
       const fixed = low && (c.h.bassDissonant || c.next.bassDissonant), close = m.close && c.last;
       return [fixed ? 'repeat' : m.bass[c.k % 2], close ? 'repeat' : m.alto[c.k % 2], close ? 'close' : m.top[c.k % 2]] as [Low, Upper, Upper];

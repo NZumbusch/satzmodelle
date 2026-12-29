@@ -86,17 +86,19 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
 /** For comparing: the bass in front, everything else behind it. */
 export const bassInFront = (lines: LineNote[]): LineNote[] => lines.map((n) => ({ ...n, level: n.role === 'bass' ? 1.4 : 0.35, ...(n.hand ? { hand: { ...n.hand, level: 0.35 } } : {}) }));
 
+/** Without the doubling keyboard the voices are about 2 dB weaker. */
+const LOUDER = 1.2;
 /**
  * Articulation and stress: repeated and leaping quavers are detached, as bows and quills do; semiquavers stay bound.
  * Bar lines weigh most, then the middle of the bar, then crotchets. The written lengths are kept.
  */
-export function phrased(lines: LineNote[]): LineNote[] {
+export function phrased(lines: LineNote[], triple = false): LineNote[] {
   return lines.map((n, i) => {
     const next = lines.slice(i + 1).find((x) => x.role === n.role), quaver = n.dur > 0.2 && n.dur < 0.3;
     const gate = quaver && next && Math.abs(next.l - n.l) !== 1 ? 0.72 : 1;
     const at = (t: number) => Math.abs(n.start / t - Math.round(n.start / t)) < 1e-6;
-    const stress = at(2) ? 1.12 : at(1) ? 1.06 : at(0.5) ? 1 : at(0.25) ? 0.9 : 0.82;
-    return { ...n, gate, level: (n.level ?? 1) * stress };
+    const stress = at(triple ? 1.5 : 2) ? 1.12 : !triple && at(1) ? 1.06 : at(0.5) ? 1 : at(0.25) ? 0.9 : 0.82;
+    return { ...n, gate, level: (n.level ?? 1) * stress * LOUDER };
   });
 }
 
@@ -118,7 +120,7 @@ function realised(lines: LineNote[], p: Phrase): LineNote[] {
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
-  let lines = decoration === 'none' ? p.lines : phrased(p.lines);
+  let lines = decoration === 'none' ? p.lines : phrased(p.lines, p.triple);
   if (ensemble) lines = continuo(lines, s.continuo, parts, upper);
   if (ensemble && upper) lines = realised(lines, p);
   return mix(lines, s, p.form, parts.map((y) => y.from));

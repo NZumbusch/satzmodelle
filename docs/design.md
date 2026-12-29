@@ -94,6 +94,7 @@ follow from that and from feedback while using it on a tablet.
   keeps the written register, as the dictation asks for the bass and not for its octave.
 - **The keyboard plays a figured bass** in decorated passages, one chord for each harmony, and does not double the figures.
   "Medium" is the pace of a recorded allegro.
+- **Some decorated passages are in 3/4**, as several of the concertos: one harmony then lasts a bar of three crotchets.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
 - **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos whether the home key was
   left. It never stops while the key is still open, that is before the first dominant of the new key.

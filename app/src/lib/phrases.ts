@@ -19,7 +19,7 @@ export type PartId = OpeningId | SequenceId | 'chords' | 'cadence' | 'confirm';
 export interface Part { id: PartId; key: SpelledKey; /** chords from, to (exclusive) */ from: number; to: number }
 /** A harmony with its voices: bass, alto, top. */
 export interface Harmony extends Chord { key: SpelledKey; voices: [Pitch, Pitch, Pitch]; at: number }
-export interface Phrase { form: Form; key: SpelledKey; end: SpelledKey; parts: Part[]; harmonies: Harmony[]; plain: LineNote[]; lines: LineNote[]; beats: number }
+export interface Phrase { form: Form; /** three crotchets for each half of a bar: 3/4 instead of common time */ triple: boolean; key: SpelledKey; end: SpelledKey; parts: Part[]; harmonies: Harmony[]; plain: LineNote[]; lines: LineNote[]; beats: number }
 
 const pick = <T>(l: readonly T[], r: Random): T => l[Math.floor(r() * l.length)];
 
@@ -382,10 +382,12 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     if (list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) continue;
     const way = search(list);
     if (!way) continue;
+    // the figures tell the metre; a bar of three crotchets has one harmony
+    const triple = s.decoration !== 'none' && list.every((x) => x.chord.dur % 1 === 0) && r() < 0.4, long = triple ? 1.5 : 1;
     let at = 0;
-    const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += x.chord.dur; return h; });
+    const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
     const plain = toLines(harmonies);
-    return { form, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, r) ?? plain, beats: at };
+    return { form, triple, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, triple, r) ?? plain, beats: at };
   }
   return null;
 }
