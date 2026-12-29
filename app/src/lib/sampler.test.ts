@@ -4,7 +4,7 @@ import { closest } from './sampler';
 import { SAMPLES } from './sampledata';
 
 const DIR = 'public/samples';
-const RANGE: Record<string, [number, number]> = { flute: [60, 86], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88] };
+const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88] };
 
 describe('instrument samples', () => {
   it('every sample exists, and no file is left over', () => {

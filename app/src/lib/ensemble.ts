@@ -91,16 +91,18 @@ const SECTION_OF: Record<Role, Section> = { bass: 'cello', tenor: 'viola', alto:
 const roleAt = (place: number, voices: number): Role =>
   place === 0 ? 'bass' : place === voices - 1 ? 'top' : place === voices - 2 ? 'alto' : 'tenor';
 
-/** One note of a written part. Nothing is added; `doubled`: in the ensemble the harpsichord or the lute plays along with every voice, otherwise only with the bass; `violin`: violins lead instead of the flute. */
-export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord', doubled = true, violin = false): Played[] {
+/** One note of a written part. Nothing is added; `doubled`: in the ensemble the harpsichord or the lute plays along with every voice, otherwise only with the bass; `player`: who leads instead of the flute, or a bassoon that joins the bass. */
+export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord', doubled = true, player?: 'violin' | 'bassoon'): Played[] {
   const set = section(SECTION_OF[role], midi);
   if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }];
-  const lead: Played = role === 'top' && !violin && midi >= FLUTE_FROM
+  if (role === 'top' && player === 'bassoon') return [{ set: 'bassoon', midi, delay: 0, level: 0.95 }];
+  const lead: Played = role === 'top' && !player && midi >= FLUTE_FROM
     ? { set: 'flute', midi, delay: 0, level: 0.75 }
     : { set, midi, delay: 0, level: role === 'bass' ? 1 : role === 'top' ? 0.85 : 0.65 };
   if (by === 'viola') return [role === 'bass' ? { ...lead, set: section('viola', midi) } : lead];
   if (!doubled && role !== 'bass') return [lead];
-  return [lead, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
+  const joined: Played[] = role === 'bass' && player === 'bassoon' ? [{ set: 'bassoon', midi, delay: 0, level: 0.75 }] : [];
+  return [lead, ...joined, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
 }
 
 /** The voices of a score, from bass to top: by part, or by what sounds together if there is only one part. */

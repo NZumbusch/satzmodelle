@@ -7,7 +7,7 @@ import { SAMPLES, type SampleSet } from './sampledata';
 export type Voice = 'piano' | 'organ' | 'strings' | 'harpsichord' | 'ensemble';
 export const VOICES: Voice[] = ['piano', 'organ', 'strings', 'harpsichord', 'ensemble'];
 const SECTIONS: SampleSet[] = ['cello', 'viola', 'violin2', 'violin1'];
-const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'lute', 'flute'] : [v]);
+const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'lute', 'flute', 'bassoon'] : [v]);
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
@@ -22,10 +22,11 @@ const HARMONICS: Record<SampleSet, number[]> = {
   organ: [0, 1, 0.6, 0.15, 0.3, 0.05, 0.12],
   violin1: BOWED, violin2: BOWED, viola: BOWED, cello: BOWED,
   flute: [0, 1, 0.3, 0.1, 0.04],
+  bassoon: [0, 0.6, 1, 0.8, 0.5, 0.3, 0.15],
 };
 /** evens out how loud the instruments are; seconds a note takes to end */
-const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.3, lute: 1.6, flute: 0.8, violin1: 1.4, violin2: 1.4, viola: 1.4, cello: 1.4 };
-const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18 };
+const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.3, lute: 1.6, flute: 0.8, bassoon: 1.1, violin1: 1.4, violin2: 1.4, viola: 1.4, cello: 1.4 };
+const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, bassoon: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18 };
 
 const loading = new Map<SampleSet, Promise<Part>>();
 const loaded = new Map<Voice, Instrument>();
@@ -89,8 +90,8 @@ export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instru
 }
 
 /** One note of a written voice. */
-export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, violin = false) {
-  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, violin), at, seconds, level);
+export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: 'violin' | 'bassoon') {
+  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level);
   else playNote(ctx, out, inst, midi, at, seconds, level);
   if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level);
 }
@@ -133,9 +134,9 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part,
     n.buffer = s.buffer;
     n.playbackRate.value = 2 ** ((midi - s.midi) / 12);
     if (s.loop) { n.loop = true; [n.loopStart, n.loopEnd] = s.loop; }
-    const loud = level * GAIN[set], bowed = (SECTIONS as string[]).includes(set);
-    // short notes of the strings start inside the sample, with an attack of their own
-    const skip = bowed ? onset(s.buffer) * Math.min(1, Math.max(0, (1.2 - seconds) / 0.6)) : 0;
+    const loud = level * GAIN[set], bowed = (SECTIONS as string[]).includes(set), slow = bowed || set === 'bassoon';
+    // short notes of the strings and the bassoon start inside the sample, with an attack of their own
+    const skip = slow ? onset(s.buffer) * Math.min(1, Math.max(0, (1.2 - seconds) / 0.6)) : 0;
     if (skip) {
       g.gain.setValueAtTime(0, at);
       g.gain.linearRampToValueAtTime(loud * 1.15, at + 0.02);

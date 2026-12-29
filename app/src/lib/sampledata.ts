@@ -1,7 +1,7 @@
 // Which samples exist in public/samples/<voice>/<midi>.mp3: [midi] or [midi, loop start, loop end] in seconds.
 // See public/samples/README.md for sources and licences.
 export type SampleEntry = [midi: number, loopStart?: number, loopEnd?: number];
-export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'violin1' | 'violin2' | 'viola' | 'cello';
+export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'bassoon' | 'violin1' | 'violin2' | 'viola' | 'cello';
 export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
   piano: [
     [27], [30], [33], [36], [39],
@@ -31,6 +31,11 @@ export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
   flute: [
     [60, 1.6313, 5.8907], [64, 2.2704, 5.8907], [69, 2.5666, 5.8907], [72, 2.4351, 5.8907], [76, 2.2465, 5.8907],
     [81, 2.4643, 5.8907], [84, 2.094, 5.8907], [88, 2.7112, 5.1825], [93, 1.5737, 4.5556], [96, 2.0215, 3.8242],
+  ],
+  bassoon: [
+    [34, 1.5572, 4.3546], [37, 1.7209, 4.362], [41, 2.7054, 4.3546], [45, 2.7488, 4.3942], [48, 2.7298, 4.3656],
+    [55, 2.748, 4.3546], [57, 1.8437, 4.3986], [60, 2.1973, 4.3568], [63, 2.7484, 4.3546], [68, 2.5584, 4.3546],
+    [72, 2.7476, 4.3546], [75, 1.5508, 4.3788],
   ],
   violin1: [
     [55, 1.897054, 4.105201], [58, 1.965335, 4.179144], [61, 3.164647, 5.109571], [64, 2.060748, 5.051678], [67, 1.905233, 4.226743],

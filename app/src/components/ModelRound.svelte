@@ -4,7 +4,7 @@
   import Score from './Score.svelte';
   import { cadenceSounds, heardSeconds, playSounds, stopCadence } from '../lib/cadence';
   import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
-  import { bassInFront, continuo, mix } from '../lib/mix';
+  import { bassInFront, continuo, joined, mix } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
@@ -47,8 +47,13 @@
     if (checked && front) lines = bassInFront(lines);
     playSounds(withCadence ? [...cadenceSounds(withCadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
   }
+  function players(lines: LineNote[]) {
+    if (settings.synthVoice !== 'ensemble') return lines;
+    const l = continuo(lines, setup.mix.continuo, [{ from: 0, inner: true }], false);
+    return setup.mix.bassoon ? joined(l, [0]) : l;
+  }
   function start() {
-    round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey).map((x) => ({ ...x, lines: mix(settings.synthVoice === 'ensemble' ? continuo(x.lines, setup.mix.continuo, [{ from: 0, inner: true }], false) : x.lines, setup.mix, 'tutti', [0]) }));
+    round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey).map((x) => ({ ...x, lines: mix(players(x.lines), setup.mix, 'tutti', [0]) }));
     answers = round.map((x) => ({ model: null, bass: x.bass.map(() => null) }));
     seconds = round.map(() => null);
     id = crypto.randomUUID();

@@ -46,7 +46,7 @@ Dorico, MuseScore or Sibelius.
   sections, jump to them and repeat one section, optional count-in, background playback with
   lock-screen controls.
 - **Own exercises from MusicXML**: rendered as a score, played with sampled piano, organ, strings, harpsichord or
-  a baroque ensemble (continuo, strings, flute), so any tempo and key works.
+  a baroque ensemble (continuo, strings, flute, bassoon), so any tempo and key works.
 - **Progress**: which degrees and models you mix up, how many plays each dictation took; for playing back it
   shows how secure each piece is, success rate, hints needed, strong and weak models, weekly
   activity, and what to practise next. Pieces removed from the library keep their progress.

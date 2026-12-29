@@ -9,8 +9,8 @@ import { SEQUENCES } from './sequences';
 
 export const BALANCES = ['clear', 'recording', 'hard', 'mixed'] as const;
 export type Balance = (typeof BALANCES)[number];
-export interface MixSettings { bass: Balance; /** loud and soft parts, swells inside them */ dynamics: boolean; continuo: ContinuoChoice }
-export const DEFAULT_MIX: MixSettings = { bass: 'clear', dynamics: false, continuo: 'harpsichord' };
+export interface MixSettings { bass: Balance; /** loud and soft parts, swells inside them */ dynamics: boolean; continuo: ContinuoChoice; /** now and then a bassoon joins the bass or plays the solo */ bassoon: boolean }
+export const DEFAULT_MIX: MixSettings = { bass: 'clear', dynamics: false, continuo: 'harpsichord', bassoon: true };
 
 /** Change of the voices in dB: bass, middle voices, top. */
 const VOICES: Record<'recording' | 'hard', Record<'tutti' | 'solo', [number, number, number]>> = {
@@ -20,7 +20,7 @@ const VOICES: Record<'recording' | 'hard', Record<'tutti' | 'solo', [number, num
 const factor = (db: number) => 10 ** (db / 20);
 
 /** Gives each note its level. `parts` are the times where a new part begins; the levels stay the same when it is heard again. */
-export function mix(lines: LineNote[], s: Omit<MixSettings, 'continuo'>, form: 'tutti' | 'solo', parts: number[], r: () => number = Math.random): LineNote[] {
+export function mix(lines: LineNote[], s: Pick<MixSettings, 'bass' | 'dynamics'>, form: 'tutti' | 'solo', parts: number[], r: () => number = Math.random): LineNote[] {
   const kind = s.bass === 'mixed' ? (['clear', 'recording', 'hard'] as const)[Math.floor(r() * 3)] : s.bass;
   if (kind === 'clear' && !s.dynamics) return lines;
   const [bass, middle, top] = kind === 'clear' ? [0, 0, 0] : VOICES[kind][form];
@@ -83,6 +83,28 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
   });
 }
 
+/** In some parts a bassoon plays the bass along with the cello, not where a viola has it. */
+export function joined(lines: LineNote[], parts: number[], r: () => number = Math.random): LineNote[] {
+  const plays = parts.map(() => r() < 0.4);
+  return lines.map((n) => (n.role === 'bass' && n.by !== 'viola' && plays[parts.findLastIndex((t) => t <= n.start + 1e-6)] ? { ...n, player: 'bassoon' } : n));
+}
+
+const BASSOON = [36, 76], CELLO_FROM = 36;
+/**
+ * The solo for a bassoon: an octave lower and without middle voices. In a part where it would meet the bass, the
+ * bass goes down an octave too; null if there is no room for that or the solo leaves the range.
+ */
+export function soloBassoon(lines: LineNote[], parts: number[]): LineNote[] | null {
+  const heard = (n: LineNote) => n.midi + (n.shift ?? 0), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
+  let low = lines.map((n): LineNote => (n.role === 'top' ? { ...n, player: 'bassoon', shift: (n.shift ?? 0) - 12 } : n.role === 'bass' ? n : { ...n, level: SILENT }));
+  const top = low.filter((n) => n.role === 'top');
+  if (top.some((n) => heard(n) < BASSOON[0] || heard(n) > BASSOON[1])) return null;
+  const meeting = () => low.filter((b) => b.role === 'bass' && top.some((n) => b.start < n.start + n.dur - 1e-6 && b.start + b.dur > n.start + 1e-6 && heard(b) >= heard(n)));
+  const deep = new Set(meeting().map(part));
+  low = low.map((n) => (n.role === 'bass' && deep.has(part(n)) ? { ...n, shift: (n.shift ?? 0) - 12 } : n));
+  return meeting().length || low.some((n) => n.role === 'bass' && deep.has(part(n)) && (n.by === 'viola' || heard(n) < CELLO_FROM)) ? null : low;
+}
+
 /** For comparing: the bass in front, everything else behind it. */
 export const bassInFront = (lines: LineNote[]): LineNote[] => lines.map((n) => ({ ...n, level: n.role === 'bass' ? 1.4 : 0.35, ...(n.hand ? { hand: { ...n.hand, level: 0.35 } } : {}) }));
 
@@ -136,15 +158,18 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
   const upper = decoration === 'upper' || decoration === 'both';
   let lines = decoration === 'none' ? p.lines : phrased(p.lines, p.triple);
   if (ensemble) lines = continuo(lines, s.continuo, parts, upper, r);
+  let solo: LineNote[] | null = null;
   if (ensemble && upper) {
     lines = realised(lines, p);
     // violins lead a tutti; a solo belongs to them or to the flute
     const violin = p.form === 'tutti' || r() < 0.6;
-    if (violin) lines = lines.map((n) => (n.role === 'top' ? { ...n, violin } : n));
+    if (violin) lines = lines.map((n) => (n.role === 'top' ? { ...n, player: 'violin' } : n));
     // in about half of a solo only the bass and the keyboard accompany; its chords already hold the middle voice
     const bare = parts.map(() => p.form === 'solo' && r() < 0.5);
     lines = lines.map((n) => (n.role === 'alto' && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));
+    if (s.bassoon && p.form === 'solo' && r() < 0.5) solo = soloBassoon(lines, parts.map((y) => y.from));
   }
+  if (ensemble && s.bassoon) lines = solo ?? joined(lines, parts.map((y) => y.from), r);
   // what comes a second time is an echo
   if (s.dynamics) for (const y of p.parts.filter((x) => x.again)) {
     const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];

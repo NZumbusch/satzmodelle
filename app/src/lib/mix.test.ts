@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MIX, arrange, bassInFront, continuo, mix, phrased, raised, type Balance } from './mix';
+import { DEFAULT_MIX, arrange, bassInFront, continuo, joined, mix, phrased, raised, type Balance } from './mix';
 import { MODELS, modelQuestion } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
@@ -29,6 +29,25 @@ describe('mix', () => {
     expect(l.length).toBeGreaterThan(5);
     expect([l[0].midi, l.at(-1)!.midi]).toEqual([72, 71]);
     expect(l.reduce((s, x) => s + x.dur, 0)).toBeCloseTo(0.75);
+  });
+  it('a bassoon sometimes joins the bass or plays the solo, always above the bass, and can be left out', () => {
+    let bass = 0, solo = 0;
+    for (let i = 0; i < 120; i++) {
+      const form = i % 3 ? 'solo' : 'tutti', p = makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, form, false)!;
+      const l = arrange(p, { ...DEFAULT_MIX, continuo: 'mixed' }, 'both', true), has = (role: string) => l.some((n) => n.role === role && n.player === 'bassoon');
+      if (has('bass')) bass++;
+      if (has('top')) {
+        solo++;
+        expect(form).toBe('solo');
+        expect(has('bass')).toBe(false);
+        for (const n of l.filter((x) => x.role === 'top')) for (const b of l.filter((x) => x.role === 'bass' && x.start < n.start + n.dur - 1e-6 && x.start + x.dur > n.start + 1e-6))
+          expect(n.midi + n.shift!).toBeGreaterThan(b.midi + (b.shift ?? 0));
+      }
+      expect(arrange(p, { ...DEFAULT_MIX, bassoon: false }, 'both', true).some((n) => n.player === 'bassoon')).toBe(false);
+    }
+    expect(bass).toBeGreaterThan(30);
+    expect(solo).toBeGreaterThan(5);
+    expect(joined([{ ...lines[0], role: 'bass', by: 'viola' }], [0], () => 0)[0].player).toBeUndefined();
   });
   it('leaves a clear and even sound alone', () => {
     expect(mix(lines, { bass: 'clear', dynamics: false }, 'tutti', [0])).toBe(lines);

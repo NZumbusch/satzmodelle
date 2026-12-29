@@ -219,6 +219,8 @@
         {#if settings.synthVoice === 'ensemble'}
           {@render pick(t('mix.continuo'), CONTINUOS.map((x) => ({ on: mix.continuo === x, text: t(`mix.continuo.${x}`), set: () => (mix.continuo = x) })))}
           {#if mix.continuo === 'viola' || mix.continuo === 'mixed'}<p class="note">{t(isPassage(s.kind) ? 'mix.continuo.note' : 'mix.continuo.note.model')}</p>{/if}
+          <label class="check"><input type="checkbox" bind:checked={mix.bassoon} onchange={saveSettings} />{t(isPassage(s.kind) ? 'mix.bassoon' : 'mix.bassoon.model')}</label>
+          {#if mix.bassoon && isPassage(s.kind)}<p class="note">{t('mix.bassoon.note')}</p>{/if}
         {/if}
       </div>
       <div>
