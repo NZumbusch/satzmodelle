@@ -88,8 +88,12 @@ follow from that and from feedback while using it on a tablet.
 - **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
   or accompanies, and tuttis and solos have their own: repeated notes and broken chords, octaves in the bass; in solos
   bariolage, waves of scales and repeated quavers, now and then syncopated. Figures and their weights follow a count of
-  36 fast movements from opp. 6 and 8 and of the sequences in them, not single passages: in tuttis the violins often go
-  together, in solos the bass is calmer and the middle voice held, after the beat or silent.
+  45 fast movements from opp. 3, 6 and 8 and of the sequences in them, not single passages: in tuttis the violins often go
+  together, in solos the bass is calmer and the middle voice held, after the beat or silent. Two bars seldom repeat one
+  figure: others answer it and it returns; in a sequence the answer comes within the bar, so that the steps stay alike.
+  Now and then the bass has the semiquavers and the violins go in quavers.
+- **Openings and closes follow the bass steps of the scores**: to and fro between tonic and dominant or fourth degree,
+  closes on 4 – 5 – 1, 3 – 4 – 5 – 1 or 4 – 1 – 5 – 1, some of them hurried, with a harmony on each quaver.
 - **A tutti may begin in unison and end with an epilogue**, as about every tenth bar of the tuttis is in unison. The
   score then says "unis." and the keyboard adds no chord: the harmony is to be heard from the bass alone.
 - **Violins lead the tuttis**, solos belong to them or to the flute. A long note before a close may have a trill.
