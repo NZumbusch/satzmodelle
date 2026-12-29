@@ -1,4 +1,5 @@
-// Passages like those of a Vivaldi concerto: an opening, a sequence or ordinary chords, a cadence (tutti), or a
+// Passages like those of a Vivaldi concerto: an opening, a sequence or ordinary chords, a cadence (tutti), a whole
+// ritornello with a half close and two sequences, or a
 // modulation through one or two sequences (solo). The upper voices are found by searching for the smoothest
 // way through all chords; a sequence only enters where its dissonances are prepared. Pure.
 import { decorate, type Decoration } from './diminution';
@@ -9,14 +10,14 @@ export type Random = () => number;
 /** Seconds of a minim. A Vivaldi allegro takes about one; semiquavers need more time than held chords. */
 export const PACE: Record<Tempo, number> = { slow: 1.3, medium: 1, fast: 0.75 };
 export type Form = 'tutti' | 'solo';
-export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean }
+export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean; /** tuttis are whole ritornellos */ whole?: boolean }
 export const DEFAULT_PHRASES: PhraseSettings = {
   form: 'tutti', models: ['fifths7', 'risingFifths', 'up56chrom', 'thirds65'], decoration: 'none', ordinary: true,
 };
 
 export type OpeningId = 'pendulum' | 'pedal' | 'prolongation';
-export type PartId = OpeningId | SequenceId | 'chords' | 'cadence' | 'confirm';
-export interface Part { id: PartId; key: SpelledKey; /** chords from, to (exclusive) */ from: number; to: number }
+export type PartId = OpeningId | SequenceId | 'chords' | 'half' | 'cadence' | 'confirm';
+export interface Part { id: PartId; key: SpelledKey; /** chords from, to (exclusive) */ from: number; to: number; /** the same notes as the part before */ again?: boolean }
 /** A harmony with its voices: bass, alto, top. */
 export interface Harmony extends Chord { key: SpelledKey; voices: [Pitch, Pitch, Pitch]; at: number }
 export interface Phrase { form: Form; /** three crotchets for each half of a bar: 3/4 instead of common time */ triple: boolean; key: SpelledKey; end: SpelledKey; parts: Part[]; harmonies: Harmony[]; plain: LineNote[]; lines: LineNote[]; beats: number }
@@ -123,6 +124,15 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
   if ([1, 3].includes(last)) return [...(r() < 0.3 && last === 3 ? [chord(m, 1, 'sixth', 1)] : []), ...V(), I];
   if ([0, 5].includes(last)) return [pre(), ...V(), I];
   return null;
+}
+
+/** To the dominant, which fills a bar and waits there: the middle of a ritornello. `at`: where it begins. */
+function halfClose(k: SpelledKey, last: number, at: number, r: Random): Chord[] | null {
+  const off = mod(at, BAR), ii = () => chord(k, 1, 'sixth', 1), IV = () => chord(k, 3, 'root', 1), I = () => chord(k, 0, 'sixth', 1);
+  const ways: Record<number, Chord[][]> = off === 1
+    ? { 0: [[IV()], [ii()]], 5: [[IV()], [ii()]], 3: [[ii()]], 4: [[I()]], 6: [[I()]] }
+    : off ? {} : { 0: [[IV(), ii()], [chord(k, 5, 'root', 1), IV()]], 5: [[IV(), ii()]], 4: [[I(), IV()], [I(), ii()]], 6: [[I(), IV()]], 1: [[]], 3: [[]] };
+  return ways[last] ? [...pick(ways[last], r), chord(k, 4, 'root', BAR)] : null;
 }
 
 /** Closes that hurry at the end, with a harmony on each quaver, as in op. 8 no. 6. */
@@ -344,7 +354,7 @@ function lead(list: Chord[], k: SpelledKey, tonicFollows: boolean): Chord[] {
 /** The chord that prepares the first dissonance, where only one will do (in minor with the natural seventh). */
 const LEAD_IN: Partial<Record<SequenceId, [number, Shape]>> = { parallelSus: [4, 'root'] };
 
-function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: SequenceId | null, r: Random): { list: Draft[]; parts: Part[]; end: SpelledKey } | null {
+function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: SequenceId | null, r: Random, whole = false): { list: Draft[]; parts: Part[]; end: SpelledKey } | null {
   const list: Draft[] = [], parts: Part[] = [];
   const add = (p: PartId, key: SpelledKey, chords: Chord[], block = -1) => {
     parts.push({ id: p, key, from: list.length, to: list.length + chords.length });
@@ -379,11 +389,18 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   };
   add(...((): [PartId, SpelledKey, Chord[]] => { const o = pick<OpeningId>(form === 'solo' ? ['prolongation', 'pendulum'] : ['pendulum', 'pedal', 'prolongation'], r); return [o, home, opening(o, home, r)]; })());
   if (form === 'tutti') {
-    if (id) { if (!run(id, true)) return null; } else add('chords', key, ordinary(key, r));
+    const go = (x: SequenceId | null, final: boolean) => { if (x) return run(x, final); add('chords', key, ordinary(key, r)); return true; };
+    if (!go(id, !whole)) return null;
+    if (whole) {
+      const half = halfClose(key, list.at(-1)!.chord.root, length(), r);
+      if (!half) return null;
+      add('half', key, half);
+      if (!go(second, true)) return null;
+    }
     const close = cadence(key, list.at(-1)!.chord.root, r), end = close && land(close, length(), r);
     if (!end) return null;
     add('cadence', key, hurried(end, key, r));
-    if (r() < 0.3) add('confirm', key, epilogue(key, r));
+    if (whole || r() < 0.3) add('confirm', key, epilogue(key, r));
     return { list, parts, end: key };
   }
   if (!id || !run(id, false)) return null;
@@ -401,6 +418,23 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   const how = r();
   add('confirm', key, how < 0.35 ? dominantPedal(key) : how < 0.6 ? climb(key) : [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);
   return { list, parts, end: key };
+}
+
+/** A part is played twice with the same notes, as the head or the last bars of many ritornellos; all that follows comes later. Only whole bars that end on the tonic, and only where the voices can begin again. */
+function repeated(p: Phrase, i: number): Phrase {
+  const part = p.parts[i], size = part.to - part.from, from = p.harmonies[part.from].at, by = p.harmonies[part.to - 1].at + p.harmonies[part.to - 1].dur - from, to = from + by;
+  const end = p.harmonies[part.to - 1], a = end.voices, b = p.harmonies[part.from].voices;
+  const awkward = [1, 2].some((v) => Math.abs(b[v].m - a[v].m) > 7) || [[0, 1], [0, 2], [1, 2]].some(([v, w]) => a[v].m !== b[v].m && a[w].m !== b[w].m && perfect(a[v], a[w]) && perfect(a[v], a[w]) === perfect(b[v], b[w]));
+  if (awkward || end.root !== 0 || mod(by, BAR * (p.triple ? 1.5 : 1))) return p;
+  const late = <T extends { at: number }>(x: T): T => ({ ...x, at: x.at + by });
+  const twice = (l: LineNote[]) => [
+    ...slice(l, 0, to), ...slice(l, from, to).map((n) => ({ ...n, start: n.start + to })), ...slice(l, to, p.beats).map((n) => ({ ...n, start: n.start + to + by })),
+  ];
+  return {
+    ...p, beats: p.beats + by, lines: twice(p.lines), plain: twice(p.plain),
+    harmonies: [...p.harmonies.slice(0, part.to), ...p.harmonies.slice(part.from).map(late)],
+    parts: [...p.parts.slice(0, i + 1), { ...part, from: part.to, to: part.to + size, again: true }, ...p.parts.slice(i + 1).map((x) => ({ ...x, from: x.from + size, to: x.to + size }))],
+  };
 }
 
 /** Held notes of three voices. Equal notes in a sequence are tied, elsewhere struck again. */
@@ -424,8 +458,9 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     // the lament ends on the dominant of its own key: it cannot lead away
     const own = form === 'solo' ? ids.filter((x) => x !== 'lament') : ids;
     const id = wanted === null ? null : wanted ?? (own.length ? weighted(own, r) : 'fifths7');
-    const second = form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r) : null;
-    const d = draft(form, key, id, second, r);
+    const whole = !!s.whole && form === 'tutti';
+    const second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r) : null;
+    const d = draft(form, key, id, second, r, whole);
     if (!d) continue;
     const list = slots(d.list, form);
     // two different chords in a row, and a playable bass
@@ -438,7 +473,11 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     let at = 0;
     const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
     const plain = toLines(harmonies);
-    return { form, triple, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, triple, r) ?? plain, beats: at };
+    let phrase: Phrase = { form, triple, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, triple, r) ?? plain, beats: at };
+    // the last bars come once more in half of the ritornellos, the head in a third
+    if (whole && r() < 0.5) phrase = repeated(phrase, phrase.parts.length - 1);
+    if (whole && r() < 0.35) phrase = repeated(phrase, 0);
+    return phrase;
   }
   return null;
 }

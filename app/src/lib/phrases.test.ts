@@ -62,6 +62,26 @@ describe('phrases', () => {
       }
     });
   });
+  it('a whole ritornello has a half close in the middle, and repeats end where they began', () => {
+    let twice = 0;
+    for (let i = 0; i < 60; i++) {
+      const p = makePhrase(set({ models: [...SEQUENCES], decoration: 'both', whole: true }), 'tutti', i % 2 === 0, random(i * 7919 + 1))!, long = p.triple ? 1.5 : 1, bar = BAR * long;
+      expect(p.parts.map((x) => x.id)).toEqual(expect.arrayContaining(['half', 'cadence', 'confirm']));
+      expect(p.beats / bar).toBeGreaterThan(10);
+      expect(p.beats / bar).toBeLessThan(26);
+      expect(p.parts.every((x, j) => x.from === (p.parts[j - 1]?.to ?? 0)) && p.parts.at(-1)!.to === p.harmonies.length).toBe(true);
+      p.harmonies.forEach((h, j) => expect(h.at).toBeCloseTo(j ? p.harmonies[j - 1].at + p.harmonies[j - 1].dur : 0));
+      for (const id of ['half', 'cadence']) expect(mod(p.harmonies[p.parts.find((x) => x.id === id)!.to - 1].at, bar)).toBeCloseTo(0);
+      expect(Math.max(...p.lines.map((n) => n.start + n.dur))).toBeCloseTo(p.beats);
+      p.parts.forEach((x, j) => {
+        if (!x.again) return;
+        twice++;
+        const notes = (y: typeof x) => excerpt(p, y.from, y.to, true).map((n) => `${n.role} ${n.start.toFixed(3)} ${n.dur.toFixed(3)} ${n.midi}`).sort();
+        expect(notes(x)).toEqual(notes(p.parts[j - 1]));
+      });
+    }
+    expect(twice).toBeGreaterThan(15);
+  });
   it('fifths come with applied dominants too, and a bass in a solo lies higher', () => {
     const run = (form: 'tutti' | 'solo') => Array.from({ length: 60 }, (_, i) => makePhrase(set({ models: ['fifths7', 'risingFifths'] }), form, false, random(i))!);
     const sharp = run('tutti').filter((p) => p.parts.some((x) => ['fifths7', 'risingFifths'].includes(x.id) && p.harmonies.slice(x.from, x.to).some((h) => h.dominant && h.root !== 4)));

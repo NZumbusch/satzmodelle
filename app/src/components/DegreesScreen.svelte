@@ -190,6 +190,7 @@
       </div>
       {#if ph.form !== 'solo'}
         <label class="check"><input type="checkbox" bind:checked={ph.ordinary} onchange={saveSettings} />{t('phr.ordinary')}</label>
+        {#if s.kind === 'phrase'}<label class="check"><input type="checkbox" bind:checked={ph.whole} onchange={saveSettings} />{t('phr.whole')}</label>{/if}
       {/if}
       {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: ph.tempo === x, text: t(`mod.tempo.${x}`), set: () => (ph.tempo = x) })))}
     {:else}

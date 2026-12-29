@@ -129,6 +129,7 @@ function realised(lines: LineNote[], p: Phrase): LineNote[] {
 
 /** Not heard, but a chord of the keyboard that begins with the note still is. */
 const SILENT = 1e-4;
+const ECHO = 0.5;
 /** A passage as it is played: articulation, continuo, balance and dynamics. */
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
@@ -143,6 +144,11 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
     // in about half of a solo only the bass and the keyboard accompany; its chords already hold the middle voice
     const bare = parts.map(() => p.form === 'solo' && r() < 0.5);
     lines = lines.map((n) => (n.role === 'alto' && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));
+  }
+  // what comes a second time is an echo
+  if (s.dynamics) for (const y of p.parts.filter((x) => x.again)) {
+    const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];
+    lines = lines.map((n) => (n.start >= from && n.start < last.at + last.dur - 1e-6 ? { ...n, level: (n.level ?? 1) * ECHO } : n));
   }
   return mix(lines, s, p.form, parts.map((y) => y.from), r);
 }

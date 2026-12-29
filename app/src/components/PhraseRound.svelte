@@ -33,7 +33,7 @@
   const partName = (x: Part) => t(isSequence(x.id) ? `seq.${x.id}` : `phr.part.${x.id}`);
   const place = (x: Phrase, i: number) => {
     const last = x.parts.length - 1;
-    if (x.form === 'tutti') return t(i === 0 ? 'phr.place.vordersatz' : i === last ? 'phr.place.epilog' : 'phr.place.fortspinnung');
+    if (x.form === 'tutti') return t(!i || (i === 1 && x.parts[1].again) ? 'phr.place.vordersatz' : i === last || x.parts[i].id === 'confirm' ? 'phr.place.epilog' : 'phr.place.fortspinnung');
     return t(i === 0 ? 'phr.place.old' : i >= last - 1 ? 'phr.place.new' : 'phr.place.modulation');
   };
 
@@ -115,12 +115,12 @@
         <label class="check"><input type="checkbox" bind:checked={plain} />{t('phr.plain')}</label>
       {/if}
       <label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
-      {#each p.parts as part, i}
+      {#each p.parts as part, i}{#if !part.again}
         {@const to = Math.min(part.to + 1, p.harmonies.length)}
         {@const from = p.harmonies[part.from].at}
         <div class="part">
           <div class="head">
-            <span><span class="muted small">{place(p, i)}</span><strong>{partName(part)}</strong></span>
+            <span><span class="muted small">{place(p, i)}</span><strong>{partName(part)}</strong>{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>
             <button class="btn" aria-label={t('phr.hear', { part: partName(part) })} onclick={() => play(excerpt(p, part.from, part.to, !plain))}>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
             </button>
@@ -129,7 +129,7 @@
             ends={to > part.to ? p.harmonies[part.to].at - from : undefined} onplay={(k) => play(excerpt(p, part.from + k, part.from + k + 1, false))} />
           {#if isSequence(part.id)}<p class="muted small">{t(`seq.${part.id}.hint`)}</p>{/if}
         </div>
-      {/each}
+      {/if}{/each}
       <p class="muted small">{t('score.legend')} {t('phr.pale')}</p>
       {#each ['bass', 'models'] as const as k}
         <div role="group" aria-label={t(`phr.grade.${k}`)}>

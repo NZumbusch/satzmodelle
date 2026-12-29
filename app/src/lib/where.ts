@@ -33,7 +33,7 @@ export function stops(p: Phrase): { stop: number; degree: number; away: boolean 
 
 export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND): WhereQuestion[] {
   const pick = <T>(l: T[]) => l[Math.floor(r() * l.length)];
-  return phraseRound(s, mode, r, n).map((phrase) => {
+  return phraseRound({ ...s, whole: false }, mode, r, n).map((phrase) => {
     const all = stops(phrase), far = all.filter((x) => x.away), near = all.filter((x) => !x.away);
     const list = far.length && (!near.length || r() < 0.7) ? far : near;
     // every degree has the same chance, however often it occurs
