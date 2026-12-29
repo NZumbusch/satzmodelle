@@ -125,6 +125,7 @@ function onset(buffer: AudioBuffer): number {
 }
 
 function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part, midi: number, at: number, seconds: number, level: number) {
+  if (level < 5e-4) return;
   const g = ctx.createGain();
   g.connect(out);
   const end = at + Math.max(0.05, seconds);
@@ -142,10 +143,11 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part,
       g.gain.linearRampToValueAtTime(loud * 1.15, at + 0.02);
       g.gain.setTargetAtTime(loud, at + 0.02, 0.04);
     } else g.gain.setValueAtTime(loud, at);
-    g.gain.setTargetAtTime(0, end - 0.02, bowed ? Math.min(RELEASE[set], Math.max(0.04, seconds * 0.35)) : RELEASE[set]);
+    const release = bowed ? Math.min(RELEASE[set], Math.max(0.04, seconds * 0.35)) : RELEASE[set];
+    g.gain.setTargetAtTime(0, end - 0.02, release);
     n.connect(g);
     n.start(at, skip);
-    n.stop(end + 1.2);
+    n.stop(end + Math.min(1.2, 8 * release));
     return;
   }
   const o = ctx.createOscillator();
