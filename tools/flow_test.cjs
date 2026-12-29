@@ -563,10 +563,14 @@ const tests = {
       assert.equal(await p.locator('.score').count(), 0);
       await button(p, 'Stufe 5').click();
       assert.equal(await button(p, 'Prüfen').isDisabled(), true);
-      await button(p, 'Ausgangstonart').click();
+      assert.equal(await p.locator('.tonality').count(), 6);
+      await p.locator('.tonality', { hasText: 'Ausgangstonart' }).click();
       await button(p, 'Prüfen').click();
       await p.getByRole('status').getByText(/Stufe [1-7] in .+-(Dur|Moll)/).waitFor();
       await button(p, 'Stufe 1').click(); // only plays now
+      await p.locator('.tonality').first().click();
+      assert.equal(await p.locator('.tonality.good').count(), 1);
+      if (process.env.SHOT && await p.locator('.tonality.bad').count()) await p.screenshot({ path: process.env.SHOT, fullPage: true });
       await p.getByRole('button', { name: /^Akkord 1 hören/ }).click();
       const whole = p.getByLabel('Den ganzen Abschnitt bis hierher zeigen');
       if (await whole.count()) { await whole.check(); await p.getByText('Bass hervorheben').waitFor(); assert.equal(await p.getByText('Die letzten Akkorde').count(), 0); }
@@ -574,7 +578,7 @@ const tests = {
     }
     await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
     await lookBack(p, 'Wo bin ich?', 10);
-    await button(p, 'Fortschritt').click(); await p.getByText('neue Tonart').first().waitFor();
+    await button(p, 'Fortschritt').click(); await p.getByText('neue Tonart bemerkt').first().waitFor(); await p.getByText(/^Tonart der [IV]+\. Stufe/).first().waitFor();
     await p.getByText('ganz richtig in einer Runde').waitFor();
   },
 

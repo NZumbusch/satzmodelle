@@ -9,7 +9,7 @@
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
   import { arrange } from '../lib/mix';
   import type { LineNote } from '../lib/models';
-  import { PACE, excerpt, spelledKeyName } from '../lib/phrases';
+  import { NEIGHBOURS, PACE, excerpt, goalId, relatedKey, spelledKeyName } from '../lib/phrases';
   import { pauseActive } from '../lib/playback';
   import { needs } from '../lib/weak';
   import { tally, type HearingRound } from '../lib/rounds';
@@ -23,7 +23,7 @@
   const modulating = $derived(s.form !== 'tutti');
   let id = '', startedAt = '';
   let round = $state.raw<(WhereQuestion & { lines: LineNote[] })[]>([]);
-  let answers = $state<{ degree: number | null; away: boolean | null }[]>([]);
+  let answers = $state<{ degree: number | null; away: boolean | null; target: number | null }[]>([]);
   let at = $state(0);
   let checked = $state(false);
   /** the whole passage instead of its last chords */
@@ -31,8 +31,9 @@
 
   const q = $derived(round[at]);
   const a = $derived(answers[at]);
-  const isRight = (i: number) => answers[i].degree === round[i].degree && (!modulating || answers[i].away === round[i].away);
+  const isRight = (i: number) => answers[i].degree === round[i].degree && (!modulating || answers[i].target === round[i].target);
   const right = $derived(!!q && isRight(at));
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
   const DEGREES = [1, 2, 3, 4, 5, 6, 7];
   /** the last chords in the key that is reached, for the score */
   const from = $derived.by(() => {
@@ -57,7 +58,7 @@
   }
   function start() {
     round = whereRound($state.snapshot(s), setup.degrees.mode, Math.random, undefined, settings.focus ? needs(lib.rounds, 'where') : undefined).map((x) => ({ ...x, lines: untilStop(arrange(x.phrase, setup.mix, s.decoration, settings.synthVoice === 'ensemble'), x) }));
-    answers = round.map(() => ({ degree: null, away: null }));
+    answers = round.map(() => ({ degree: null, away: null, target: null }));
     id = crypto.randomUUID();
     startedAt = new Date().toISOString();
     open(0);
@@ -75,13 +76,24 @@
     if (!modulating) solve();
   }
 
+  const keyAt = (step: number) => (step ? relatedKey(q.phrase.key, step) : q.phrase.key);
+  /** afterwards a key can be heard */
+  function chooseKey(step: number) {
+    if (checked) return sound(cadenceSounds(keyAt(step)));
+    a.target = step;
+    a.away = step !== 0;
+  }
+
   const done = $derived(Math.min(round.length, at + (checked ? 1 : 0)));
   const count = $derived(round.slice(0, done).filter((_, i) => isRight(i)).length);
   const items = $derived(tally(round.slice(0, done).flatMap((x, i) => {
-    const y = answers[i], keyRight = !modulating || y.away === x.away;
-    const name = (away: boolean | null) => (away === null ? null : away ? 'away' : 'home');
+    const y = answers[i], keyRight = !modulating || y.target === x.target;
+    const goal = (step: number | null) => (step === null ? null : step ? goalId(x.phrase.key.minor, step) : 'home');
     // counted in the wrong key, a wrong degree says nothing about the ear for degrees
-    return [{ id: x.degree, ok: y.degree === x.degree, given: keyRight ? y.degree : null }, ...(modulating ? [{ id: name(x.away)!, ok: keyRight, given: name(y.away) }] : [])];
+    return [{ id: x.degree, ok: y.degree === x.degree, given: keyRight ? y.degree : null }, 
+      // first whether the key has changed at all, then which key it is
+      ...(modulating ? [{ id: x.away ? 'away' : 'home', ok: y.away === x.away, given: x.away ? 'home' : goal(y.target) }] : []),
+      ...(modulating && x.away ? [{ id: goal(x.target)!, ok: keyRight, given: goal(y.target) }] : [])];
   })));
   function solve() {
     checked = true;
@@ -125,10 +137,10 @@
     {#if modulating}
       <div role="group" aria-label={t('where.askKey')}>
         <h2>{t('where.askKey')}</h2>
-        <div class="row">
-          {#each [false, true] as x}
-            <button class="chip" class:on={!checked && a.away === x} class:good={checked && q.away === x} class:bad={checked && a.away === x && q.away !== x}
-              aria-pressed={a.away === x} disabled={checked} onclick={() => (a.away = x)}>{t(x ? 'where.away' : 'where.home')}</button>
+        <div class="circle">
+          {#each NEIGHBOURS[q.phrase.key.minor ? 'minor' : 'major'].flat() as x (x)}
+            <button class="key tonality" class:on={!checked && a.target === x} class:good={checked && q.target === x} class:bad={checked && a.target === x && q.target !== x}
+              aria-pressed={a.target === x} onclick={() => chooseKey(x)}>{spelledKeyName(keyAt(x))}<small>{x ? t('where.step', { d: ROMAN[x + 1] }) : t('where.home')}</small></button>
           {/each}
         </div>
       </div>
@@ -138,7 +150,7 @@
       <div class="feedback" role="status">
         <strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong>
         <span>{t('where.solution', { d: q.degree, key: spelledKeyName(q.key) })}</span>
-        <span class="muted small">{t('where.compare')}</span>
+        <span class="muted small">{t(modulating ? 'where.compare.key' : 'where.compare')}</span>
       </div>
       <div>
         {#if from > 0}<label class="check"><input type="checkbox" bind:checked={whole} />{t('where.whole')}</label>{/if}
@@ -149,7 +161,7 @@
       {#if whole}<PhraseScore p={{ ...q.phrase, lines: q.lines }} decorated={s.decoration !== 'none'} beat={PACE[s.tempo]} until={q.stop} />{/if}
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
     {:else if modulating}
-      <button class="btn primary big" disabled={a.degree === null || a.away === null} onclick={solve}>{t('deg.check')}</button>
+      <button class="btn primary big" disabled={a.degree === null || a.target === null} onclick={solve}>{t('deg.check')}</button>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>
@@ -177,10 +189,12 @@
   .change { display: flex; margin: 0 auto; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .row { margin-top: 0; }
-  h2 + .row { margin-top: 10px; }
   .btn svg { width: 24px; height: 24px; fill: currentColor; }
   .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
   .key { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0; }
+  .circle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .tonality { font-size: 17px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .tonality small { font-size: 12px; font-weight: 400; color: var(--muted); }
   .key.on { border-color: var(--accent); }
   .good { border-color: var(--good); color: var(--good); opacity: 1; }
   .bad { border-color: var(--bad); color: var(--bad); opacity: 1; }

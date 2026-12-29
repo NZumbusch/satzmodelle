@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PHRASES, makePhrase } from './phrases';
+import { DEFAULT_PHRASES, NEIGHBOURS, goalId, makePhrase, relatedKey } from './phrases';
 import { SEQUENCES } from './sequences';
 import { bassDegree, stops, untilStop, whereRound } from './where';
 
@@ -15,6 +15,9 @@ describe('where am I', () => {
       expect(q.degree).toBe(bassDegree(last));
       expect(!last.dominant || [4, 6].includes(last.root)).toBe(true);
       expect(q.key).toBe(last.key);
+      const home = q.phrase.key, reached = q.target ? relatedKey(home, q.target) : home;
+      expect([reached.pc, reached.minor]).toEqual([q.key.pc, q.key.minor]);
+      expect(NEIGHBOURS[home.minor ? 'minor' : 'major'].flat()).toContain(q.target);
       expect(q.key === q.phrase.key).toBe(!q.away);
       if (q.away) expect(h.slice(0, q.stop).some((x) => x.key === q.key && x.root === 4 && x.dominant)).toBe(true);
       expect(q.stop).toBeGreaterThanOrEqual(3);
@@ -26,6 +29,21 @@ describe('where am I', () => {
     expect(degrees.size).toBe(7);
     expect(away).toBeGreaterThan(30);
     expect(away).toBeLessThan(110);
+  }, 20000);
+  it('offers the neighbours in the circle of fifths, each minor under its relative major', () => {
+    const near = (x: number) => ((x % 12) + 12) % 12;
+    for (const minor of [false, true]) {
+      const home = { l: 0, pc: 0, minor }, [top, low] = NEIGHBOURS[minor ? 'minor' : 'major'].map((row) => row.map((s) => (s ? relatedKey(home, s) : home)));
+      expect(top.every((k) => !k.minor) && low.every((k) => k.minor)).toBe(true);
+      for (const row of [top, low]) expect([near(row[1].pc - row[0].pc), near(row[2].pc - row[1].pc)]).toEqual([7, 7]);
+      top.forEach((k, i) => expect(near(k.pc - low[i].pc)).toBe(3));
+    }
+  });
+  it('leads more often to a key that is weak', () => {
+    const s = { ...all, form: 'solo' as const }, ids = [2, 3, 4, 5, 6];
+    const count = (need?: Record<string, number>) => Array.from({ length: 12 }, () => whereRound(s, 'major', Math.random, 10, need)).flat().filter((q) => q.target === 3).length;
+    const need = Object.fromEntries([...ids.map((d) => [goalId(false, d - 1), 1]), [goalId(false, 3), 5]]);
+    expect(count(need)).toBeGreaterThan(count() * 1.3);
   }, 20000);
   it('a tutti never leaves its key', () => {
     for (let i = 0; i < 100; i++) expect(stops(makePhrase(all, 'tutti', i % 2 === 0)!).every((x) => !x.away)).toBe(true);

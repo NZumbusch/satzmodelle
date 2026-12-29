@@ -8,7 +8,7 @@
   import type { Example } from '../lib/examples';
   import type { Key } from '../lib/keys';
   import { slice, spelled, type LineNote } from '../lib/models';
-  import { spelledKeyName } from '../lib/phrases';
+  import { relatedKey, spelledKeyName } from '../lib/phrases';
   import { pauseActive } from '../lib/playback';
   import { lib, settings, t } from '../lib/state.svelte';
 
@@ -27,12 +27,18 @@
     if (x.kind === 'where') return t('where.solution', { d: x.degree, key: spelledKeyName(x.key) });
     return t(`phr.form.${x.phrase.form}`);
   }
+  /** the wrong key; earlier rounds only asked whether it is a new one */
+  function keyGiven(x: Extract<Example, { kind: 'where' }>): string {
+    const { target, away } = x.given;
+    if (target) { const k = relatedKey(x.phrase.key, target); return k.pc === x.key.pc && k.minor === x.key.minor ? '' : spelledKeyName(k); }
+    return away === null || away === x.away ? '' : t(away ? 'where.away' : 'where.home');
+  }
   function answer(x: Example): string {
     if (x.kind === 'phrase') return `${t('phr.grade.bass')} ${t(`phr.grade.${x.bass}`)} · ${t('phr.grade.models')} ${t(`phr.grade.${x.models}`)}`;
     if (x.right) return '';
     const parts = x.kind === 'model'
       ? [x.model && x.model !== x.question.model ? t(`mod.${x.model}`) : '', x.bass.length && x.bass.some((d, i) => d !== x.question.bass[i]) ? x.bass.map(step).join(' – ') : '']
-      : [x.given.degree !== x.degree ? t('deg.degree', { d: step(x.given.degree) }) : '', x.given.away !== null && x.given.away !== x.away ? t(x.given.away ? 'where.away' : 'where.home') : ''];
+      : [x.given.degree !== x.degree ? t('deg.degree', { d: step(x.given.degree) }) : '', keyGiven(x)];
     return t('round.given', { x: parts.filter(Boolean).join(', ') });
   }
   function play(x: Example, lines: LineNote[], cadence?: Key) {

@@ -1,10 +1,10 @@
 // "Where am I?": a passage stops on some chord. Asked are the degree in the bass and whether the home key was left. Pure.
 import { slice, type LineNote } from './models';
-import { phraseRound, type Harmony, type Phrase, type PhraseSettings } from './phrases';
+import { NEIGHBOURS, phraseRound, relatedKey, type Harmony, type Phrase, type PhraseSettings } from './phrases';
 import { mod, pitch, type SpelledKey } from './sequences';
 import { needOf, pickBy, type Need } from './need';
 
-export interface WhereQuestion { phrase: Phrase; /** harmony on which it stops */ stop: number; /** 1–7 in the key that is reached */ degree: number; away: boolean; key: SpelledKey }
+export interface WhereQuestion { phrase: Phrase; /** harmony on which it stops */ stop: number; /** 1–7 in the key that is reached */ degree: number; away: boolean; key: SpelledKey; /** the key reached as a step of the home key, 0 = still at home */ target: number }
 export const ROUND = 10;
 /** The last chord is held this long, in half notes. */
 const HOLD = 2;
@@ -32,15 +32,19 @@ export function stops(p: Phrase): { stop: number; degree: number; away: boolean 
   });
 }
 
+/** Which neighbour of the home key a key is. */
+export const targetOf = (home: SpelledKey, k: SpelledKey) => NEIGHBOURS[home.minor ? 'minor' : 'major'].flat().find((step) => step && same(relatedKey(home, step), k))!;
+
 export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND, need?: Need): WhereQuestion[] {
   const pick = <T>(l: T[]) => l[Math.floor(r() * l.length)];
   const [home, away] = [0.3 * needOf(need, 'home'), 0.7 * needOf(need, 'away')];
-  return phraseRound({ ...s, whole: false }, mode, r, n).map((phrase) => {
+  return phraseRound({ ...s, whole: false, ...(need ? { need } : {}) }, mode, r, n).map((phrase) => {
     const all = stops(phrase), far = all.filter((x) => x.away), near = all.filter((x) => !x.away);
     const list = far.length && (!near.length || r() < away / (home + away)) ? far : near;
     // every degree has the same chance, however often it occurs; with `need` the weak ones a better one
     const degree = pickBy([...new Set(list.map((x) => x.degree))], (d) => needOf(need, d), r), at = pick(list.filter((x) => x.degree === degree));
-    return { ...at, phrase, key: phrase.harmonies[at.stop].key };
+    const key = phrase.harmonies[at.stop].key;
+    return { ...at, phrase, key, target: at.away ? targetOf(phrase.key, key) : 0 };
   });
 }
 

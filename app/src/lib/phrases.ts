@@ -34,6 +34,10 @@ const HOMES: Record<'major' | 'minor', [number, number][]> = {
 export const homeKey = (minor: boolean, r: Random): SpelledKey => { const [l, pc] = pick(HOMES[minor ? 'minor' : 'major'], r); return { l, pc, minor }; };
 /** The related keys a solo leads to. */
 const GOALS = { major: [4, 5, 1, 2, 3], minor: [2, 4, 3, 5, 6] };
+/** Name of a modulation in the statistics: from major or minor, to which degree. */
+export const goalId = (minor: boolean, step: number) => `${minor ? 'minor' : 'major'}-${step + 1}`;
+/** The keys a passage can be in, as steps of the home key (0 = home): neighbours in the circle of fifths, major above, their relative minors below. */
+export const NEIGHBOURS = { major: [[3, 0, 4], [1, 5, 2]], minor: [[5, 2, 6], [3, 0, 4]] };
 export function relatedKey(k: SpelledKey, step: number): SpelledKey {
   const t = pitch(k, step), third = pitch(k, step + 2);
   return { l: mod(t.l, 7), pc: mod(t.m, 12), minor: third.m - t.m === 3 };
@@ -356,7 +360,7 @@ function lead(list: Chord[], k: SpelledKey, tonicFollows: boolean): Chord[] {
 /** The chord that prepares the first dissonance, where only one will do (in minor with the natural seventh). */
 const LEAD_IN: Partial<Record<SequenceId, [number, Shape]>> = { parallelSus: [4, 'root'] };
 
-function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: SequenceId | null, r: Random, whole = false): { list: Draft[]; parts: Part[]; end: SpelledKey } | null {
+function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: SequenceId | null, r: Random, whole = false, need?: Need): { list: Draft[]; parts: Part[]; end: SpelledKey } | null {
   const list: Draft[] = [], parts: Part[] = [];
   const add = (p: PartId, key: SpelledKey, chords: Chord[], block = -1) => {
     parts.push({ id: p, key, from: list.length, to: list.length + chords.length });
@@ -409,10 +413,10 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   }
   if (!id || !run(id, false)) return null;
   const last = list.at(-1)!.chord;
-  const goals = GOALS[home.minor ? 'minor' : 'major'].map((g) => relatedKey(home, g))
-    .map((k) => ({ k, root: rootIn(k, last, home) })).filter((g) => g.root !== null && (second ? g.root === 0 || g.root === 5 || g.root === 3 : [0, 1, 3, 5].includes(g.root)));
+  const goals = GOALS[home.minor ? 'minor' : 'major'].map((g) => ({ g, k: relatedKey(home, g) }))
+    .map((x) => ({ ...x, root: rootIn(x.k, last, home) })).filter((g) => g.root !== null && (second ? g.root === 0 || g.root === 5 || g.root === 3 : [0, 1, 3, 5].includes(g.root)));
   if (!goals.length) return null;
-  const goal = pick(goals, r);
+  const goal = pickBy(goals, (x) => needOf(need, goalId(home.minor, x.g)), r);
   key = goal.k;
   if (second && !run(second, true)) return null;
   const close = cadence(key, second ? list.at(-1)!.chord.root : goal.root!, r), end = close && land(close, length(), r);
@@ -472,7 +476,7 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     const id = wanted === null ? null : wanted ?? (own.length ? weighted(own, r, s.need) : 'fifths7');
     const whole = !!s.whole && form === 'tutti';
     const second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r, s.need) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r, s.need) : null;
-    const d = draft(form, key, id, second, r, whole);
+    const d = draft(form, key, id, second, r, whole, s.need);
     if (!d) continue;
     const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form).map((x) => ({ ...x, four: true })) : slots(d.list, form);
     // two different chords in a row, and a playable bass
