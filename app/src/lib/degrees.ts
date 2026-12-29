@@ -5,8 +5,8 @@ import type { Key } from './keys';
 
 export type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
-  /** model = Satzmodelle, see models.ts; phrase = passages like in a concerto, see phrases.ts */
-  kind: DegreeKind | 'model' | 'phrase';
+  /** model = Satzmodelle, see models.ts, speed = the same against the clock; where = a passage stops, see where.ts; phrase = passages like in a concerto, see phrases.ts */
+  kind: DegreeKind | 'model' | 'speed' | 'phrase' | 'where';
   /** degrees in play, 1–7 */
   degrees: number[];
   mode: 'major' | 'minor' | 'both';

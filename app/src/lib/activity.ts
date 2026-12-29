@@ -1,5 +1,5 @@
 // Everything that was done, whichever exercise it was, for the history and the start page (pure, tested).
-import { totalPlays, type Dictation, type StoredConcert } from './concerts';
+import { totalPlays, type Dictation, type Mistakes, type StoredConcert } from './concerts';
 import type { HearingRound } from './rounds';
 import type { Attempt } from './types';
 
@@ -15,7 +15,7 @@ export function activity(attempts: Attempt[], rounds: HearingRound[], dictations
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
-export interface ConcertProgress { id: string; title: string; /** finished dictations, oldest first: plays of the whole and of all sections */ done: { at: string; full: number; parts: number }[] }
+export interface ConcertProgress { id: string; title: string; /** finished dictations, oldest first: plays of the whole and of all sections */ done: { at: string; full: number; parts: number; mistakes?: Mistakes }[] }
 
 /** Finished dictations per concert, the last written first. */
 export function concertProgress(dictations: Dictation[], concerts: StoredConcert[]): ConcertProgress[] {
@@ -25,7 +25,7 @@ export function concertProgress(dictations: Dictation[], concerts: StoredConcert
     const c = concerts.find((x) => x.id === d.concertId);
     const row = out.get(d.concertId) ?? { id: d.concertId, title: c?.title ?? d.title, done: [] };
     const full = c ? d.plays[c.full] ?? 0 : 0;
-    row.done.push({ at: d.startedAt, full, parts: totalPlays(d) - full });
+    row.done.push({ at: d.startedAt, full, parts: totalPlays(d) - full, ...(d.mistakes ? { mistakes: d.mistakes } : {}) });
     out.set(d.concertId, row);
   }
   return [...out.values()].sort((a, b) => b.done.at(-1)!.at.localeCompare(a.done.at(-1)!.at));

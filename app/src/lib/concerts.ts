@@ -35,8 +35,13 @@ export interface Dictation {
   deleted?: boolean;
   /** plays started, by file */
   plays: Record<string, number>;
+  /** counted by the person while comparing; missing = not noted */
+  mistakes?: Mistakes;
   updatedAt: string;
 }
+
+export const MISTAKES = ['model', 'key', 'bass'] as const;
+export type Mistakes = Record<(typeof MISTAKES)[number], number>;
 
 export function parseConcert(json: unknown, dir: string): Omit<StoredConcert, 'pack'> {
   const o = json as Record<string, unknown> | null;
@@ -88,6 +93,13 @@ export function finish(d: Dictation, now = new Date()): Dictation {
 
 /** Give up without the solution. The attempt stays in the history. */
 export const abort = (d: Dictation, now = new Date()): Dictation => (d.endedAt ? d : { ...finish(d, now), aborted: true });
+
+/** Count a mistake (or take one back) after the solution was seen. */
+export function noteMistake(d: Dictation, kind: keyof Mistakes, by: 1 | -1, now = new Date()): Dictation {
+  if (!d.endedAt || d.aborted) return d;
+  const m = { model: 0, key: 0, bass: 0, ...d.mistakes };
+  return { ...d, mistakes: { ...m, [kind]: Math.max(0, m[kind] + by) }, updatedAt: now.toISOString() };
+}
 
 /** What stays of a deleted dictation. */
 export const tombstone = (d: Dictation, now = new Date()): Dictation => ({ ...d, plays: {}, deleted: true, updatedAt: now.toISOString() });

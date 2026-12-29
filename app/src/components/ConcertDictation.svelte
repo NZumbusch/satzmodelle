@@ -2,8 +2,8 @@
   // One concert: set the plays, listen and write on paper, finish, compare with the solution.
   import { onDestroy } from 'svelte';
   import Notation from './Notation.svelte';
-  import { currentDictation, limitFor, mayPlay, playsOf, totalPlays, type Dictation, type DictationLimits } from '../lib/concerts';
-  import { abortDictation, addPlay, discardDictation, finishDictation, startDictation } from '../lib/concerts.svelte';
+  import { MISTAKES, currentDictation, limitFor, mayPlay, playsOf, totalPlays, type Dictation, type DictationLimits } from '../lib/concerts';
+  import { abortDictation, addPlay, countMistake, discardDictation, finishDictation, startDictation } from '../lib/concerts.svelte';
   import { ask } from '../lib/dialog.svelte';
   import { joinPath } from '../lib/library';
   import { fileUrl } from '../lib/media';
@@ -170,6 +170,20 @@
         {#each concert.solution as s (s)}<Notation path={joinPath(concert.dir, s)} alt={t('con.solution')} />
         {:else}<p class="muted">{t('con.noSolution')}</p>{/each}
       </section>
+      <section class="card">
+        <h3>{t('err.title')}</h3>
+        <p class="muted small rule">{t('err.desc')}</p>
+        <ul>
+          {#each MISTAKES as k}
+            <li class="mistake"><span class="name">{t(`err.${k}`)}</span>
+              <span class="count">
+                <button class="btn" aria-label={t('err.less', { name: t(`err.${k}`) })} disabled={!d.mistakes?.[k]} onclick={() => countMistake(d, k, -1)}>−</button>
+                <b>{d.mistakes?.[k] ?? 0}</b>
+                <button class="btn" aria-label={t('err.more', { name: t(`err.${k}`) })} onclick={() => countMistake(d, k, 1)}>+</button>
+              </span></li>
+          {/each}
+        </ul>
+      </section>
     {/if}
     <section class="card">
       {#if !d.endedAt && (d.limits.full || d.limits.part)}<p class="muted small rule">{t('con.rule')}</p>{/if}
@@ -223,6 +237,9 @@
   li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 8px 4px; border-radius: 10px; }
   li + li { border-top: 1px solid var(--line); }
   li.on { background: var(--surface-2); }
+  li.mistake { grid-template-columns: minmax(0, 1fr) auto; }
+  .count { display: flex; align-items: center; gap: 12px; }
+  .count b { min-width: 1.5em; text-align: center; font-variant-numeric: tabular-nums; }
   .play { background: var(--accent); color: var(--on-accent); }
   .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .plays { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }

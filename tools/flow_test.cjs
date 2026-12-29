@@ -457,6 +457,66 @@ const tests = {
     await p.getByText('Modelle erkannt: 5 von 5').waitFor();
   },
 
+  async 'degrees: models against the clock'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Satzmodelle auf Zeit').click();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await button(p, 'Mit Kadenz hören').count(), 0, 'one play only');
+      await button(p, 'Parallelismus').click();
+      if (i === 1) { // nothing counts while the cadence sounds
+        assert.equal(await p.getByRole('status').count(), 0);
+        await p.waitForTimeout(5200);
+      }
+      while (!(await p.getByRole('status').count())) { await button(p, 'Parallelismus').click(); await p.waitForTimeout(150); }
+      await p.getByText(/Erkannt nach \d+,\d s, beim \d\. von \d Basstönen/).waitFor();
+      if (i === 2) { await button(p, 'Auswahl ändern').click(); break; }
+      await button(p, 'Weiter').click();
+    }
+    await button(p, 'Verlauf').click();
+    await p.getByText('2 von 10 beantwortet').waitFor();
+  },
+
+  async 'degrees: where am I, with modulation'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Wo bin ich?').click();
+    await button(p, 'mittel').click();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await p.locator('.score').count(), 0);
+      await button(p, 'Stufe 5').click();
+      assert.equal(await button(p, 'Prüfen').isDisabled(), true);
+      await button(p, 'Ausgangstonart').click();
+      await button(p, 'Prüfen').click();
+      await p.getByRole('status').getByText(/Stufe [1-7] in .+-(Dur|Moll)/).waitFor();
+      await button(p, 'Stufe 1').click(); // only plays now
+      await p.getByRole('button', { name: /^Akkord 1 hören/ }).click();
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
+    await p.getByText('neue Tonart').first().waitFor();
+    await button(p, 'Fortschritt').click();
+    await p.getByText('ganz richtig in einer Runde').waitFor();
+  },
+
+  async 'concert: mistakes are counted and show in the progress'(p) {
+    await openConcert(p);
+    await button(p, 'Diktat beginnen').click();
+    assert.equal(await p.getByRole('heading', { name: 'Fehler' }).count(), 0);
+    await part(p, 'Tutti 1').getByRole('button').click();
+    await button(p, 'Fertig').click(); await dialog(p).getByRole('button', { name: 'Fertig' }).click();
+    const row = p.locator('.mistake', { hasText: 'Basston falsch' });
+    await button(p, 'Basston falsch: einer mehr').click(); await row.getByText('1', { exact: true }).waitFor();
+    await button(p, 'Basston falsch: einer mehr').click(); await row.getByText('2', { exact: true }).waitFor();
+    await button(p, 'Basston falsch: einer weniger').click(); await row.getByText('1', { exact: true }).waitFor();
+    await p.reload();
+    await openConcert(p); await row.getByText('1', { exact: true }).waitFor();
+    await button(p, 'Fortschritt').click();
+    await p.getByText('notiert in einem Diktat').waitFor();
+  },
+
   async 'listening rounds and dictations: levels, history, progress, backup'(p) {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();

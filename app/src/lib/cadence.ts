@@ -19,7 +19,7 @@ export function cadence(k: Key): number[][] {
   return upper.map((u, i) => [tonic - 12 + BASS[i], ...u.map((x) => tonic + x)]);
 }
 
-let current: { gain: GainNode; end: number } | null = null;
+let current: { gain: GainNode; end: number; /** when the voices after the chords begin */ from: number } | null = null;
 
 export function stopCadence() {
   if (!current) return;
@@ -27,6 +27,12 @@ export function stopCadence() {
   current.gain.gain.cancelScheduledValues(ctx.currentTime);
   current.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
   current = null;
+}
+
+/** Seconds since the voices began: negative while the cadence sounds or the instrument loads, null when stopped. */
+export function heardSeconds(): number | null {
+  const ctx = audioContext();
+  return current ? ctx.currentTime - (ctx.outputLatency || 0) - current.from : null;
 }
 
 export function cadencePlaying() {
@@ -50,7 +56,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
   const ctx = audioContext();
   void ctx.resume();
   const { input, gain } = output(ctx, 0.9 * volume);
-  const mine = (current = { gain, end: Infinity });
+  const mine = (current = { gain, end: Infinity, from: Infinity });
   const schedule = (inst: Instrument) => {
     if (current !== mine) return; // stopped or replaced while loading
     let t = ctx.currentTime + 0.05;
@@ -60,6 +66,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
       t += seconds;
     }
     let end = t;
+    mine.from = t;
     for (const n of then.lines) {
       if (n.level === 0) continue;
       playInRole(ctx, input, inst, n.midi + (n.shift ?? 0), n.role, t + n.start * then.beat, n.dur * then.beat, 0.65 * (n.level ?? 1), n.by);

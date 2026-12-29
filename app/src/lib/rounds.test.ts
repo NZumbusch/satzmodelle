@@ -1,15 +1,16 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { activity, concertProgress } from './activity';
-import { newDictation, tombstone, type Dictation, type StoredConcert } from './concerts';
+import { newDictation, noteMistake, tombstone, type Dictation, type StoredConcert } from './concerts';
 import { allDictations, allRounds, mergeStoredListening, putDictations, putRounds } from './db';
 import { DEFAULT_DEGREES, makeRound } from './degrees';
 import { LISTENING_FILE, syncListening, type Fetch } from './drive';
-import { DEFAULT_LEVELS, DIFFICULTIES, KINDS, harder, setupFor, type HearingSetup } from './levels';
+import { DEFAULT_LEVELS, DIFFICULTIES, KINDS, harder, isModel, setupFor, type HearingSetup } from './levels';
 import { DEFAULT_MIX } from './mix';
 import { DEFAULT_MODELS, modelRound } from './models';
 import { DEFAULT_PHRASES, phraseRound } from './phrases';
-import { listeningFile, mergeListening, mixedUp, sum, tally, type HearingRound } from './rounds';
+import { listeningFile, mergeListening, meanTime, mixedUp, sum, tally, type HearingRound } from './rounds';
+import { whereRound } from './where';
 import { attempt } from './testing';
 
 const round = (id: string, at: string, over: Partial<HearingRound> = {}): HearingRound =>
@@ -24,7 +25,7 @@ describe('levels', () => {
   it('every level of every exercise gives a full round', () => {
     for (const kind of KINDS) for (const level of DIFFICULTIES) {
       const x = setupFor(kind, level, own);
-      const n = kind === 'model' ? modelRound(x.models, x.degrees.mode, x.degrees.newKey).length : kind === 'phrase' ? phraseRound(x.phrases, x.degrees.mode).length : makeRound({ ...x.degrees, kind }).length;
+      const n = isModel(kind) ? modelRound(x.models, x.degrees.mode, x.degrees.newKey).length : kind === 'phrase' ? phraseRound(x.phrases, x.degrees.mode).length : kind === 'where' ? whereRound(x.phrases, x.degrees.mode).length : makeRound({ ...x.degrees, kind }).length;
       expect(n, `${kind} ${level}`).toBe(kind === 'phrase' ? 5 : 10);
     }
   });
@@ -38,7 +39,7 @@ describe('levels', () => {
   });
   it('leads from easy to hard', () => {
     expect([harder('easy'), harder('medium'), harder('hard'), harder('own')]).toEqual(['medium', 'hard', undefined, undefined]);
-    expect(Object.keys(DEFAULT_LEVELS)).toEqual(KINDS);
+    expect(Object.keys(DEFAULT_LEVELS).sort()).toEqual([...KINDS].sort());
   });
 });
 
@@ -49,6 +50,19 @@ describe('rounds', () => {
     expect(mixedUp(items[1])).toEqual([['5', 2], ['1', 1]]);
     const all = sum([round('a', T(1)), round('b', T(2))]);
     expect(all.map((x) => [x.id, x.n, x.ok, x.mixed])).toEqual([['1', 2, 2, {}], ['4', 2, 0, { 5: 2 }]]);
+  });
+  it('averages the time of right answers only', () => {
+    const a = tally([{ id: 'x', ok: true, time: 2 }, { id: 'x', ok: false, time: 9 }, { id: 'y', ok: true, time: 5 }, { id: 'y', ok: true, time: null }]);
+    expect(a.map((x) => x.time)).toEqual([2, 5]);
+    expect(meanTime([a[0]])).toBe(2);
+    expect(meanTime(tally([{ id: 1, ok: true }]))).toBeNull();
+    expect(sum([round('a', T(1), { items: a }), round('b', T(1), { items: a })])[0].time).toBe(4);
+  });
+  it('mistakes are counted only once the solution was seen, never below zero', () => {
+    const d = dictation('d', T(1));
+    expect(noteMistake(noteMistake(noteMistake(d, 'key', 1), 'key', 1), 'bass', -1).mistakes).toEqual({ model: 0, key: 2, bass: 0 });
+    expect(noteMistake({ ...d, endedAt: undefined }, 'key', 1).mistakes).toBeUndefined();
+    expect(concertProgress([noteMistake(d, 'model', 1)], [concert])[0].done[0].mistakes?.model).toBe(1);
   });
   it('one history for all three exercises, newest first', () => {
     const list = activity([attempt('a', T(1))], [round('r', T(3))], [dictation('d', T(2))]);

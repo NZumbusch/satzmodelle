@@ -1,6 +1,6 @@
 <script lang="ts">
   // A listening round in the history; a tap shows the single degrees, models or sequences.
-  import { itemName, mixedText } from '../lib/labels';
+  import { itemName, mixedText, timeText } from '../lib/labels';
   import type { HearingRound } from '../lib/rounds';
   import { settings, t } from '../lib/state.svelte';
 
@@ -20,6 +20,7 @@
       <span>{minutes ? t('hist.minutes', { n: minutes }) : t('hist.minutes0')}</span>
       {#if r.n < r.of}<span>{t('hist.partial', { n: r.n, of: r.of })}</span>{/if}
       {#if r.bass !== undefined}<span>{t('phr.result.bass', { ok: r.bass, n: r.n })}</span>{/if}
+      {#if timeText(r.items)}<span>Ø {timeText(r.items)}</span>{/if}
       {#if r.plays}<span>{t('hist.plays', { n: r.plays })}</span>{/if}
     </span>
   </span>
@@ -28,7 +29,7 @@
 {#if open}
   <ul>
     {#each r.items as x (x.id)}
-      <li><strong>{itemName(r.kind, x.id)}</strong> {x.ok}/{x.n} <span class="muted">{mixedText(r.kind, x)}</span></li>
+      <li><strong>{itemName(r.kind, x.id)}</strong> {x.ok}/{x.n}{timeText([x]) ? ` · ${timeText([x])}` : ''} <span class="muted">{mixedText(r.kind, x)}</span></li>
     {/each}
   </ul>
 {/if}

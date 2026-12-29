@@ -5,7 +5,7 @@
   import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
   import { TEMPI, type LineNote } from '../lib/models';
   import { excerpt, phraseRound, spelledKeyName, type Part, type Phrase } from '../lib/phrases';
-  import { bassInFront, continuo, mix } from '../lib/mix';
+  import { arrange, bassInFront } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { saveSettings, settings, t } from '../lib/state.svelte';
@@ -53,11 +53,7 @@
   function start() {
     // the plain version keeps an even balance, so that everything can be heard
     round = phraseRound($state.snapshot(s), setup.degrees.mode)
-      .map((x) => {
-        const parts = x.parts.map((y) => ({ from: x.harmonies[y.from].at, inner: x.form === 'solo' && isSequence(y.id) }));
-        const played = settings.synthVoice === 'ensemble' ? continuo(x.lines, setup.mix.continuo, parts, s.decoration === 'upper' || s.decoration === 'both') : x.lines;
-        return { ...x, lines: mix(played, setup.mix, x.form, parts.map((y) => y.from)) };
-      });
+      .map((x) => ({ ...x, lines: arrange(x, setup.mix, s.decoration, settings.synthVoice === 'ensemble') }));
     grades = round.map(() => ({ bass: null, models: null, plays: 0 }));
     id = crypto.randomUUID();
     startedAt = new Date().toISOString();

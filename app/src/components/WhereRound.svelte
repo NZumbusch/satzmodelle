@@ -1,0 +1,183 @@
+<script lang="ts">
+  // A passage stops: which degree is in the bass, and is it still the home key?
+  import { onDestroy, onMount } from 'svelte';
+  import Score from './Score.svelte';
+  import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
+  import { itemName, mixedText } from '../lib/labels';
+  import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
+  import { arrange } from '../lib/mix';
+  import { TEMPI, type LineNote } from '../lib/models';
+  import { excerpt, spelledKeyName } from '../lib/phrases';
+  import { pauseActive } from '../lib/playback';
+  import { tally, type HearingRound } from '../lib/rounds';
+  import { saveRound } from '../lib/rounds.svelte';
+  import { pitch } from '../lib/sequences';
+  import { saveSettings, settings, t } from '../lib/state.svelte';
+  import { untilStop, whereRound, type WhereQuestion } from '../lib/where';
+
+  let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
+  const s = $derived(setup.phrases);
+  const modulating = $derived(s.form !== 'tutti');
+  let id = '', startedAt = '';
+  let round = $state.raw<(WhereQuestion & { lines: LineNote[] })[]>([]);
+  let answers = $state<{ degree: number | null; away: boolean | null }[]>([]);
+  let at = $state(0);
+  let checked = $state(false);
+
+  const q = $derived(round[at]);
+  const a = $derived(answers[at]);
+  const isRight = (i: number) => answers[i].degree === round[i].degree && (!modulating || answers[i].away === round[i].away);
+  const right = $derived(!!q && isRight(at));
+  const DEGREES = [1, 2, 3, 4, 5, 6, 7];
+  /** the last chords in the key that is reached, for the score */
+  const from = $derived.by(() => {
+    let i = q ? q.stop : 0;
+    while (q && i > 0 && q.stop - i < 4 && q.phrase.harmonies[i - 1].key === q.key) i--;
+    return i;
+  });
+
+  onMount(start);
+  onDestroy(stopCadence);
+
+  function sound(sounds: Sound[], lines: LineNote[] = []) {
+    pauseActive();
+    playSounds(sounds, settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
+  }
+  const hear = (cadence: boolean) => q && sound(cadence ? [...cadenceSounds(q.phrase.key), { notes: [], seconds: 0.6 }] : [], q.lines);
+  /** the tonic, then a degree */
+  function compare(d: number) {
+    const tonic = pitch(q.key, 0).m;
+    const own = d === q.degree ? q.phrase.harmonies[q.stop].voices[0].m : pitch(q.key, d - 1, q.key.minor && d === 7 ? 1 : 0).m;
+    sound([{ notes: [tonic], seconds: 1 }, { notes: [own], seconds: 1.6 }]);
+  }
+  function start() {
+    round = whereRound($state.snapshot(s), setup.degrees.mode).map((x) => ({ ...x, lines: untilStop(arrange(x.phrase, setup.mix, s.decoration, settings.synthVoice === 'ensemble'), x) }));
+    answers = round.map(() => ({ degree: null, away: null }));
+    id = crypto.randomUUID();
+    startedAt = new Date().toISOString();
+    open(0);
+  }
+  function open(i: number) {
+    at = i;
+    checked = false;
+    scrollTo(0, 0);
+    if (round[i]) hear(true);
+    else stopCadence();
+  }
+  function choose(d: number) {
+    if (checked) return compare(d);
+    a.degree = d;
+    if (!modulating) solve();
+  }
+
+  const done = $derived(Math.min(round.length, at + (checked ? 1 : 0)));
+  const count = $derived(round.slice(0, done).filter((_, i) => isRight(i)).length);
+  const items = $derived(tally(round.slice(0, done).flatMap((x, i) => {
+    const y = answers[i], keyRight = !modulating || y.away === x.away;
+    const name = (away: boolean | null) => (away === null ? null : away ? 'away' : 'home');
+    // counted in the wrong key, a wrong degree says nothing about the ear for degrees
+    return [{ id: x.degree, ok: y.degree === x.degree, given: keyRight ? y.degree : null }, ...(modulating ? [{ id: name(x.away)!, ok: keyRight, given: name(y.away) }] : [])];
+  })));
+  function solve() {
+    checked = true;
+    const now = new Date().toISOString();
+    saveRound({ id, kind: 'where', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: count, items: $state.snapshot(items) as HearingRound['items'] });
+  }
+  const next = $derived(round.length && count >= round.length * 0.9 ? harder(level) : undefined);
+  function raise() {
+    if (next) settings.levels.where = next;
+    saveSettings();
+    start();
+  }
+</script>
+
+{#if q && a}
+  <section class="card task">
+    <span class="muted">{t('deg.of', { i: at + 1, n: round.length })} · {t('phr.starts', { key: spelledKeyName(q.phrase.key) })}</span>
+    <div class="row">
+      <button class="btn primary big" onclick={() => hear(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>{t('deg.play')}
+      </button>
+      <button class="btn big" onclick={() => hear(false)}>{t('deg.playOnly')}</button>
+      <button class="btn big" onclick={stopCadence}>{t('phr.stop')}</button>
+    </div>
+
+    <div>
+      <h2>{t('where.ask')}</h2>
+      {#if modulating}<p class="muted small">{t('where.count')}</p>{/if}
+    </div>
+    <div class="keys" role="group" aria-label={t('deg.degrees')}>
+      {#each DEGREES as d}
+        <button class="key" class:on={!checked && a.degree === d} class:good={checked && d === q.degree} class:bad={checked && d === a.degree && d !== q.degree}
+          aria-pressed={a.degree === d} aria-label={t('deg.degree', { d })} onclick={() => choose(d)}>{d}</button>
+      {/each}
+    </div>
+    {#if modulating}
+      <div role="group" aria-label={t('where.askKey')}>
+        <h2>{t('where.askKey')}</h2>
+        <div class="row">
+          {#each [false, true] as x}
+            <button class="chip" class:on={!checked && a.away === x} class:good={checked && q.away === x} class:bad={checked && a.away === x && q.away !== x}
+              aria-pressed={a.away === x} disabled={checked} onclick={() => (a.away = x)}>{t(x ? 'where.away' : 'where.home')}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if checked}
+      <div class="feedback" role="status">
+        <strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong>
+        <span>{t('where.solution', { d: q.degree, key: spelledKeyName(q.key) })}</span>
+        <span class="muted small">{t('where.compare')}</span>
+      </div>
+      <div>
+        <strong>{t('where.last')}</strong>
+        <Score notes={excerpt(q.phrase, from, q.stop + 1, false)} times={q.phrase.harmonies.slice(from, q.stop + 1).map((h) => h.at - q.phrase.harmonies[from].at)} key={q.key}
+          onplay={(i) => sound([], excerpt(q.phrase, from + i, from + i + 1, false))} />
+      </div>
+      <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
+    {:else if modulating}
+      <button class="btn primary big" disabled={a.degree === null || a.away === null} onclick={solve}>{t('deg.check')}</button>
+    {/if}
+  </section>
+  <button class="btn change" onclick={onleave}>{t('deg.change')}</button>
+{:else if round.length}
+  <section class="card task">
+    <h2>{t('deg.result', { ok: count, n: round.length })}</h2>
+    <ul>
+      {#each items as row (row.id)}
+        <li><strong>{itemName('where', row.id)}</strong> <span>{row.ok}/{row.n}</span> <span class="muted small">{mixedText('where', row)}</span></li>
+      {/each}
+    </ul>
+    {#if next}<p>{t('lvl.suggest', { level: t(`lvl.${next}`) })}</p>{/if}
+    <div class="row">
+      {#if next}<button class="btn primary big" onclick={raise}>{t('lvl.next', { level: t(`lvl.${next}`) })}</button>{/if}
+      <button class="btn big" class:primary={!next} onclick={start}>{t('deg.again')}</button>
+      <button class="btn big" onclick={onleave}>{t('deg.change')}</button>
+    </div>
+  </section>
+{/if}
+
+<style>
+  h2 { margin: 0; font-size: 20px; }
+  p { margin: 0; }
+  .task { max-width: 640px; margin: 0 auto 14px; display: flex; flex-direction: column; gap: 16px; }
+  .change { display: flex; margin: 0 auto; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row { margin-top: 0; }
+  h2 + .row { margin-top: 10px; }
+  .btn svg { width: 24px; height: 24px; fill: currentColor; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .key { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0; }
+  .key.on { border-color: var(--accent); }
+  .good { border-color: var(--good); color: var(--good); opacity: 1; }
+  .bad { border-color: var(--bad); color: var(--bad); opacity: 1; }
+  .goodText { color: var(--good); }
+  .badText { color: var(--bad); }
+  .feedback { display: flex; flex-direction: column; gap: 4px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 8px 0; }
+  li + li { border-top: 1px solid var(--line); }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+</style>

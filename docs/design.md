@@ -65,6 +65,7 @@ follow from that and from feedback while using it on a tablet.
   closing the app gives nothing back. When the plays are used up, the recording stays locked until a new
   attempt. Unlimited recordings can be paused and sought.
 - **The solution opens only after "Fertig"**; then everything can be played freely to compare.
+- **Mistakes are counted by hand** after the solution (model, key, bass note); *Fortschritt* adds them up.
 - **An attempt can be given up without the solution.** It stays in the history as "abgebrochen", so new plays
   are never gained silently. Attempts can be deleted from the history one by one.
 
@@ -89,6 +90,9 @@ follow from that and from feedback while using it on a tablet.
 - **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
   keeps the written register, as the dictation asks for the bass and not for its octave.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
+- **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos whether the home key was
+  left. It never stops while the key is still open, that is before the first dominant of the new key.
+- **Satzmodelle auf Zeit**: one play, a tap as soon as the model is recognised. Only right answers enter the average.
 - **Easy, medium, hard, own choice.** One tap starts a round; degrees, sequences, bass and continuo only show under
   *eigene Wahl*, which no level ever changes. After nine of ten right the next level is suggested.
 - Rounds are stored after every answer. History and progress show them, with what was mistaken for what; they do

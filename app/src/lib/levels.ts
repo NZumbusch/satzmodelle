@@ -6,10 +6,13 @@ import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import { SEQUENCES, WEIGHT } from './sequences';
 
 export type HearingKind = DegreeSettings['kind'];
-export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'phrase'];
+export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'speed', 'where', 'phrase'];
+/** Exercises on the Satzmodelle, and on passages. */
+export const isModel = (k: HearingKind): k is 'model' | 'speed' => k === 'model' || k === 'speed';
+export const isPassage = (k: HearingKind): k is 'phrase' | 'where' => k === 'phrase' || k === 'where';
 export const DIFFICULTIES = ['easy', 'medium', 'hard', 'own'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
-export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', phrase: 'easy' };
+export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', speed: 'easy', phrase: 'easy', where: 'easy' };
 
 /** Everything a round needs. */
 export interface HearingSetup {
@@ -32,16 +35,17 @@ const BASE: DegreeSettings = { kind: 'bass', degrees: [1, 4, 5], mode: 'major', 
 
 /** The settings of a round. The own choice is never changed by a level. */
 export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup): HearingSetup {
-  if (level === 'own') return own;
-  const degrees = { ...BASE, ...(kind === 'model' || kind === 'phrase' ? {} : DEGREES[kind][level]), kind };
-  if (level !== 'easy') Object.assign(degrees, kind === 'model' || kind === 'phrase' ? { mode: 'both', newKey: level === 'hard' } : {});
+  // against the clock only the name is asked
+  if (level === 'own') return kind === 'speed' ? { ...own, models: { ...own.models, bass: false } } : own;
+  const degrees = { ...BASE, ...(isModel(kind) || isPassage(kind) ? {} : DEGREES[kind][level]), kind };
+  if (level !== 'easy') Object.assign(degrees, isModel(kind) || isPassage(kind) ? { mode: 'both', newKey: level === 'hard' } : {});
   const byLevel = <T>(easy: T, medium: T, hard: T) => ({ easy, medium, hard })[level];
   return {
     degrees,
     models: byLevel<ModelSettings>(
-      { ...DEFAULT_MODELS, bass: false, tempo: 'slow' },
-      { models: [...DEFAULT_MODELS.models, 'fifths65', 'down76', 'up56'], bass: true, tempo: 'medium' },
-      { models: [...MODELS], bass: true, tempo: 'fast' },
+      { ...DEFAULT_MODELS, bass: false, tempo: kind === 'speed' ? 'medium' : 'slow' },
+      { models: [...DEFAULT_MODELS.models, 'fifths65', 'down76', 'up56'], bass: kind === 'model', tempo: 'medium' },
+      { models: [...MODELS], bass: kind === 'model', tempo: 'fast' },
     ),
     phrases: byLevel<HearingSetup['phrases']>(
       { ...DEFAULT_PHRASES, ordinary: false, tempo: 'slow' },

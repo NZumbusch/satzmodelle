@@ -1,6 +1,6 @@
 // Dictations in memory and in the database, always changed together.
 import { changed } from './attempts.svelte';
-import { abort, countPlay, finish, newDictation, tombstone, type Dictation, type StoredConcert } from './concerts';
+import { abort, countPlay, finish, newDictation, noteMistake, tombstone, type Mistakes, type Dictation, type StoredConcert } from './concerts';
 import { deleteDictation, putDictations } from './db';
 import { lib, settings } from './state.svelte';
 
@@ -13,6 +13,8 @@ export const startDictation = (c: StoredConcert) => save(newDictation(c, $state.
 export const addPlay = (d: Dictation, file: string) => save(countPlay($state.snapshot(d) as Dictation, file));
 export const finishDictation = (d: Dictation) => save(finish($state.snapshot(d) as Dictation)).then(changed);
 export const abortDictation = (d: Dictation) => save(abort($state.snapshot(d) as Dictation)).then(changed);
+
+export const countMistake = (d: Dictation, kind: keyof Mistakes, by: 1 | -1) => save(noteMistake($state.snapshot(d) as Dictation, kind, by)).then(changed);
 
 export async function discardDictation(id: string) {
   const d = lib.dictations.find((x) => x.id === id);

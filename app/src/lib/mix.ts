@@ -3,6 +3,9 @@
 // 13 dB within a movement; plain synthesis is much more even than that. Pure.
 import type { Continuo } from './ensemble';
 import type { LineNote } from './models';
+import type { Decoration } from './diminution';
+import type { Phrase } from './phrases';
+import { SEQUENCES } from './sequences';
 
 export const BALANCES = ['clear', 'recording', 'hard', 'mixed'] as const;
 export type Balance = (typeof BALANCES)[number];
@@ -82,3 +85,9 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
 
 /** For comparing: the bass in front, everything else behind it. */
 export const bassInFront = (lines: LineNote[]): LineNote[] => lines.map((n) => ({ ...n, level: n.role === 'bass' ? 1.4 : 0.35 }));
+
+/** A passage as it is played: continuo, balance and dynamics. */
+export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean): LineNote[] {
+  const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
+  return mix(ensemble ? continuo(p.lines, s.continuo, parts, decoration === 'upper' || decoration === 'both') : p.lines, s, p.form, parts.map((y) => y.from));
+}

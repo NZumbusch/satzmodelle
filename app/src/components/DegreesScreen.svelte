@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte';
   import ModelRound from './ModelRound.svelte';
   import PhraseRound from './PhraseRound.svelte';
+  import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
   import { MIN_MODULATING, ROUND, check, emptyAnswer, example, makeRound, nextDegree, targetKey, targets, type Answer, type Question } from '../lib/degrees';
@@ -12,7 +13,7 @@
   import { BALANCES, CONTINUOS } from '../lib/mix';
   import { ROUND as PHRASES } from '../lib/phrases';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { DIFFICULTIES, KINDS, harder, setupFor } from '../lib/levels';
+  import { DIFFICULTIES, KINDS, harder, isModel, isPassage, setupFor } from '../lib/levels';
   import { itemName, mixedText } from '../lib/labels';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
@@ -62,11 +63,11 @@
 
   /* ---- round */
   function start() {
-    if (s.kind === 'phrase') {
+    if (isPassage(s.kind)) {
       phrases = true;
       return;
     }
-    if (s.kind === 'model') {
+    if (isModel(s.kind)) {
       models = true;
       return;
     }
@@ -156,27 +157,29 @@
 {/snippet}
 
 {#if models}
-  <ModelRound {setup} {level} onleave={() => (models = false)} />
+  <ModelRound {setup} {level} speed={s.kind === 'speed'} onleave={() => (models = false)} />
+{:else if phrases && s.kind === 'where'}
+  <WhereRound {setup} {level} onleave={() => (phrases = false)} />
 {:else if phrases}
   <PhraseRound {setup} {level} onleave={() => (phrases = false)} />
 {:else if !round.length}
   <section class="card setup">
     <h2>{t('nav.hearing')}</h2>
     {@render pick(t('deg.kind'), KINDS.map((k) => ({ on: s.kind === k, text: t(`deg.kind.${k}`), set: () => (s.kind = k) })))}
-    <p class="muted">{t(s.kind === 'phrase' ? 'phr.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}</p>
+    <p class="muted">{t(s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}</p>
     <div>
       {@render pick(t('lvl.title'), DIFFICULTIES.map((x) => ({ on: level === x, text: t(`lvl.${x}`), set: () => (settings.levels[s.kind] = x) })))}
       {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}`)}</p>{/if}
     </div>
     {#if own}
-    {#if s.kind === 'model'}
+    {#if isModel(s.kind)}
       <div>
         {@render pick(t('mod.models'), MODELS.map((x) => ({ on: m.models.includes(x), text: t(`mod.${x}`), set: () => toggleModel(x) })))}
         <p class="note">{t(m.models.length === 2 ? 'mod.models.few' : 'mod.models.note')}</p>
       </div>
-      <label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>
+      {#if s.kind === 'model'}<label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>{/if}
       {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: m.tempo === x, text: t(`mod.tempo.${x}`), set: () => (m.tempo = x) })))}
-    {:else if s.kind === 'phrase'}
+    {:else if isPassage(s.kind)}
       {@render pick(t('phr.form'), FORMS.map((x) => ({ on: ph.form === x, text: t(`phr.form.${x}`), set: () => (ph.form = x) })))}
       <div>
         {@render pick(t('phr.decoration'), DECORATIONS.map((x) => ({ on: ph.decoration === x, text: t(`phr.decoration.${x}`), set: () => (ph.decoration = x) })))}
@@ -197,9 +200,9 @@
     {/if}
     <div>
       {@render pick(t('deg.mode'), MODES.map((m) => ({ on: s.mode === m, text: t(`deg.mode.${m}`), set: () => (s.mode = m) })))}
-      {#if s.mode !== 'major' && s.kind !== 'phrase'}<p class="note">{t(s.kind === 'model' ? 'mod.minor.note' : 'deg.minor.note')}</p>{/if}
+      {#if s.mode !== 'major' && !isPassage(s.kind)}<p class="note">{t(isModel(s.kind) ? 'mod.minor.note' : 'deg.minor.note')}</p>{/if}
     </div>
-    {#if s.kind !== 'phrase'}{@render pick(t('deg.key'), [false, true].map((n) => ({ on: s.newKey === n, text: t(n ? 'deg.key.new' : 'deg.key.same'), set: () => (s.newKey = n) })))}{/if}
+    {#if !isPassage(s.kind)}{@render pick(t('deg.key'), [false, true].map((n) => ({ on: s.newKey === n, text: t(n ? 'deg.key.new' : 'deg.key.same'), set: () => (s.newKey = n) })))}{/if}
     {#if s.kind === 'progression'}
       {@render pick(t('deg.length'), [3, 4, 5, 6].map((n) => ({ on: length === n, text: String(n), off: modulation && n < MIN_MODULATING, set: () => (s.length = n) })))}
       <div>
@@ -210,16 +213,16 @@
     {#if s.kind === 'chord' || s.kind === 'progression'}
       <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
     {/if}
-    {#if s.kind === 'model' || s.kind === 'phrase'}
+    {#if isModel(s.kind) || isPassage(s.kind)}
       <div>
         {#if settings.synthVoice === 'ensemble'}
           {@render pick(t('mix.continuo'), CONTINUOS.map((x) => ({ on: mix.continuo === x, text: t(`mix.continuo.${x}`), set: () => (mix.continuo = x) })))}
-          {#if mix.continuo === 'viola' || mix.continuo === 'mixed'}<p class="note">{t(s.kind === 'phrase' ? 'mix.continuo.note' : 'mix.continuo.note.model')}</p>{/if}
+          {#if mix.continuo === 'viola' || mix.continuo === 'mixed'}<p class="note">{t(isPassage(s.kind) ? 'mix.continuo.note' : 'mix.continuo.note.model')}</p>{/if}
         {/if}
       </div>
       <div>
         {@render pick(t('mix.bass'), BALANCES.map((x) => ({ on: mix.bass === x, text: t(`mix.bass.${x}`), set: () => (mix.bass = x) })))}
-        {#if s.kind === 'phrase' && mix.bass !== 'clear'}<p class="note">{t('mix.note')}</p>{/if}
+        {#if isPassage(s.kind) && mix.bass !== 'clear'}<p class="note">{t('mix.note')}</p>{/if}
         <label class="check"><input type="checkbox" bind:checked={mix.dynamics} onchange={saveSettings} />{t('mix.dynamics')}</label>
       </div>
     {/if}

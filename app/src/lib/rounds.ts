@@ -4,7 +4,7 @@ import type { Dictation } from './concerts';
 import type { Difficulty, HearingKind } from './levels';
 
 /** Result for one degree, model or sequence. */
-export interface RoundItem { id: string; n: number; ok: number; /** given instead, and how often */ mixed: Record<string, number> }
+export interface RoundItem { id: string; n: number; ok: number; /** given instead, and how often */ mixed: Record<string, number>; /** against the clock: seconds of the right answers together */ time?: number }
 
 export interface HearingRound {
   id: string;
@@ -26,14 +26,17 @@ export interface HearingRound {
   items: RoundItem[];
 }
 
-export function tally(list: { id: string | number; ok: boolean; given?: string | number | null }[]): RoundItem[] {
+export function tally(list: { id: string | number; ok: boolean; given?: string | number | null; time?: number | null }[]): RoundItem[] {
   const rows = new Map<string, RoundItem>();
   for (const x of list) {
     const id = String(x.id);
     const row = rows.get(id) ?? { id, n: 0, ok: 0, mixed: {} };
     rows.set(id, row);
     row.n++;
-    if (x.ok) row.ok++;
+    if (x.ok) {
+      row.ok++;
+      if (x.time != null) row.time = (row.time ?? 0) + x.time;
+    }
     else if (x.given != null && String(x.given) !== id) row.mixed[x.given] = (row.mixed[x.given] ?? 0) + 1;
   }
   return [...rows.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
@@ -47,9 +50,16 @@ export function sum(rounds: HearingRound[]): RoundItem[] {
     rows.set(x.id, row);
     row.n += x.n;
     row.ok += x.ok;
+    if (x.time !== undefined) row.time = (row.time ?? 0) + x.time;
     for (const [k, n] of Object.entries(x.mixed)) row.mixed[k] = (row.mixed[k] ?? 0) + n;
   }
   return [...rows.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+}
+
+/** Seconds to a right answer on average; null where nothing was timed. */
+export function meanTime(items: RoundItem[]): number | null {
+  const timed = items.filter((x) => x.time !== undefined && x.ok), n = timed.reduce((a, x) => a + x.ok, 0);
+  return n ? timed.reduce((a, x) => a + x.time!, 0) / n : null;
 }
 
 /** What was given instead, most frequent first. */

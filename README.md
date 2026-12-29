@@ -36,6 +36,8 @@ Dorico, MuseScore or Sibelius.
   or recognise Satzmodelle (falling fifths, fauxbourdon, 7-6, 5-6, Monte, Parallelismus) and their bass;
   or write down whole passages like those of a Vivaldi concerto (tutti or modulating solo, with or without
   diminutions) and compare them with a score of all voices.
+- **Where am I?**: a passage stops, and you name the bass degree and whether it has modulated. **Against the clock**:
+  one play per model, with your reaction time.
 - **Levels**: easy, medium, hard or your own choice, down to single degrees, sequences, bass balance and continuo.
 - **History**: every listening round, dictation and piece in one list; pieces with recording, hints and outcome; timed exercises you did not
   submit stay hidden until their time is over.

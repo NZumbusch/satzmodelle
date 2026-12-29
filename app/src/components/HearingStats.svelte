@@ -1,7 +1,7 @@
 <script lang="ts">
   // Progress in listening: per exercise the last rounds, and which degrees or models get mixed up.
-  import { itemName, mixedText } from '../lib/labels';
-  import { KINDS } from '../lib/levels';
+  import { itemName, mixedText, timeText } from '../lib/labels';
+  import { KINDS, isModel } from '../lib/levels';
   import { sum } from '../lib/rounds';
   import { go, lib, settings, t } from '../lib/state.svelte';
 
@@ -11,7 +11,7 @@
     const rounds = all.slice(-LAST);
     const items = sum(rounds);
     // degrees in their order, models and sequences: the weakest first
-    if (kind === 'model' || kind === 'phrase') items.sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n);
+    if (isModel(kind) || kind === 'phrase') items.sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n);
     return { kind, all, rounds, items, n: rounds.reduce((x, r) => x + r.n, 0), ok: rounds.reduce((x, r) => x + r.ok, 0) };
   }).filter((x) => x.all.length));
   const pct = (a: number, b: number) => Math.round((a / b) * 100);
@@ -36,10 +36,11 @@
           </div>
           <div class="axis"><span>{day(bars[0].startedAt)}</span><span>{day(bars[bars.length - 1].startedAt)}</span></div>
         {/if}
+        {#if timeText(x.items)}<p class="small">{t('speed.trend', { list: x.rounds.slice(-6).map((r) => timeText(r.items) || '–').join(', ') })}</p>{/if}
         <ul>
           {#each x.items as i (i.id)}
             <li>
-              <span class="line"><strong>{itemName(x.kind, i.id)}</strong><span class="n">{pct(i.ok, i.n)} % <span class="muted">({i.ok}/{i.n})</span></span></span>
+              <span class="line"><strong>{itemName(x.kind, i.id)}</strong><span class="n">{timeText([i]) ? `${timeText([i])} · ` : ''}{pct(i.ok, i.n)} % <span class="muted">({i.ok}/{i.n})</span></span></span>
               <span class="bar" aria-hidden="true"><i style="width:{pct(i.ok, i.n)}%"></i></span>
               {#if mixedText(x.kind, i)}<span class="muted small">{mixedText(x.kind, i)}</span>{/if}
             </li>

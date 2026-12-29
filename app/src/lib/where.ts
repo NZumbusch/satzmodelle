@@ -1,0 +1,46 @@
+// "Where am I?": a passage stops on some chord. Asked are the degree in the bass and whether the home key was left. Pure.
+import { slice, type LineNote } from './models';
+import { phraseRound, type Harmony, type Phrase, type PhraseSettings } from './phrases';
+import { mod, pitch, type SpelledKey } from './sequences';
+
+export interface WhereQuestion { phrase: Phrase; /** harmony on which it stops */ stop: number; /** 1–7 in the key that is reached */ degree: number; away: boolean; key: SpelledKey }
+export const ROUND = 10;
+/** The last chord is held this long, in half notes. */
+const HOLD = 2;
+/** Chords that are always heard before the stop. */
+const FIRST = 3;
+
+const same = (a: SpelledKey, b: SpelledKey) => a.pc === b.pc && a.minor === b.minor;
+
+/** Degree of the bass, null for a chromatic note; in minor both sevenths count. */
+export function bassDegree(h: Harmony): number | null {
+  const bass = h.voices[0], step = mod(bass.l - pitch(h.key, 0).l, 7), alter = mod(bass.m - pitch(h.key, step).m, 12);
+  return alter === 0 || (alter === 1 && h.key.minor && step === 6) ? step + 1 : null;
+}
+
+/** Where a passage may stop: never while it is still open which key it is. */
+export function stops(p: Phrase): { stop: number; degree: number; away: boolean }[] {
+  const changed = p.harmonies.findIndex((h) => !same(h.key, p.key));
+  const settled = changed < 0 ? Infinity : p.harmonies.findIndex((h, i) => i >= changed && h.root === 4 && h.dominant);
+  return p.harmonies.slice(0, -1).flatMap((h, stop) => {
+    const degree = bassDegree(h), away = stop > settled;
+    return stop < FIRST || degree === null || (changed >= 0 && stop >= changed && !away) ? [] : [{ stop, degree, away }];
+  });
+}
+
+export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND): WhereQuestion[] {
+  const pick = <T>(l: T[]) => l[Math.floor(r() * l.length)];
+  return phraseRound(s, mode, r, n).map((phrase) => {
+    const all = stops(phrase), far = all.filter((x) => x.away), near = all.filter((x) => !x.away);
+    const list = far.length && (!near.length || r() < 0.7) ? far : near;
+    // every degree has the same chance, however often it occurs
+    const degree = pick([...new Set(list.map((x) => x.degree))]), at = pick(list.filter((x) => x.degree === degree));
+    return { ...at, phrase, key: phrase.harmonies[at.stop].key };
+  });
+}
+
+/** The passage up to the stop, with its last chord held. */
+export function untilStop(lines: LineNote[], q: WhereQuestion): LineNote[] {
+  const at = q.phrase.harmonies[q.stop].at;
+  return [...slice(lines, 0, at), ...lines.filter((n) => n.start <= at + 1e-6 && n.start + n.dur > at + 1e-6).map((n) => ({ ...n, start: at, dur: HOLD }))];
+}

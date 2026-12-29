@@ -17,6 +17,7 @@ app/
 │   │   ├── DegreesScreen       listening: exercise and level, then bass notes, chords or progressions after a cadence
 │   │   ├── ModelRound          hearing Satzmodelle: name the model and its bass
 │   │   ├── PhraseRound         passages like in a concerto, written on paper, then the solution
+│   │   ├── WhereRound          a passage stops: degree of the bass, home or new key
 │   │   ├── Score               the voices on two staves, tap a chord to hear it
 │   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, Settings, UpdateCard, …
 │   └── lib/                    logic, mostly framework-free and unit-tested
@@ -60,6 +61,7 @@ backup imported twice give the same attempts.
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
 | `levels.ts` | easy, medium, hard as ready-made settings for the listening exercises (pure, tested) |
+| `where.ts` | where a passage may stop, and which degree and key that is (pure, tested) |
 | `rounds.ts`, `rounds.svelte.ts` | results of rounds, merging rounds and dictations for sync and backup (pure, tested); rounds in memory and database |
 | `activity.ts` | one history of all exercises, plays per concert (pure, tested) |
 | `degrees.ts`, `cadence.ts` | questions, voicing, modulations and answers for hearing degrees (pure, tested); cadence and chords played live |

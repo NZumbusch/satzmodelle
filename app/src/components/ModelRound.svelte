@@ -2,20 +2,22 @@
   // A round of Satzmodelle by ear: name the model and its bass, then see what was mixed up.
   import { onDestroy, onMount } from 'svelte';
   import Score from './Score.svelte';
-  import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
+  import { cadenceSounds, heardSeconds, playSounds, stopCadence } from '../lib/cadence';
   import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
   import { bassInFront, continuo, mix } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
-  import { itemName, mixedText } from '../lib/labels';
+  import { itemName, mixedText, timeText } from '../lib/labels';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
 
-  let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
+  let { setup, level, speed = false, onleave }: { setup: HearingSetup; level: Difficulty; /** one play, answered as soon as possible */ speed?: boolean; onleave: () => void } = $props();
   const s = $derived(setup.models);
   let id = '', startedAt = '';
+  const kind = $derived(speed ? 'speed' as const : 'model' as const);
+  let seconds = $state<(number | null)[]>([]);
 
   let round = $state.raw<ModelQuestion[]>([]);
   let answers = $state<ModelAnswer[]>([]);
@@ -48,6 +50,7 @@
   function start() {
     round = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey).map((x) => ({ ...x, lines: mix(settings.synthVoice === 'ensemble' ? continuo(x.lines, setup.mix.continuo, [{ from: 0, inner: true }], false) : x.lines, setup.mix, 'tutti', [0]) }));
     answers = round.map((x) => ({ model: null, bass: x.bass.map(() => null) }));
+    seconds = round.map(() => null);
     id = crypto.randomUUID();
     startedAt = new Date().toISOString();
     open(0);
@@ -67,6 +70,14 @@
       compared = m === q.model ? null : modelQuestion(m, m === 'monte' ? { ...q.key, minor: false } : q.key);
       play((compared ?? q).lines);
     }
+    else if (speed) {
+      const s = heardSeconds();
+      if (s !== null && s < 0) return; // the cadence is still sounding
+      a.model = m;
+      seconds[at] = s;
+      stopCadence();
+      solve();
+    }
     else a.model = m;
   }
   function chooseDegree(d: number) {
@@ -79,17 +90,17 @@
   const results = $derived(round.slice(0, done).map((x, i) => checkModel(x, answers[i], s.bass)));
   const right = $derived(results.filter((r) => r.all).length);
   const basses = $derived(results.filter((r) => r.bass.every(Boolean)).length);
-  const items = $derived(tally(results.map((r, i) => ({ id: round[i].model, ok: r.model, given: answers[i].model }))));
+  const items = $derived(tally(results.map((r, i) => ({ id: round[i].model, ok: r.model, given: answers[i].model, time: seconds[i] }))));
   function solve() {
     checked = true;
     const now = new Date().toISOString();
-    saveRound({ id, kind: 'model', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'] });
+    saveRound({ id, kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'] });
   }
   const secure = $derived(right >= round.length * 0.9);
   const more = $derived(secure && level === 'own' ? nextModel(s.models) : undefined);
   const next = $derived(secure ? harder(level) : undefined);
   function raise() {
-    if (next) settings.levels.model = next;
+    if (next) settings.levels[kind] = next;
     saveSettings();
     start();
   }
@@ -103,12 +114,16 @@
 {#if q && a}
   <section class="card task">
     <span class="muted">{t('deg.of', { i: at + 1, n: round.length })}</span>
+    {#if speed && !checked}
+      <p class="muted">{t('speed.rule')}</p>
+    {:else}
     <div class="row">
       <button class="btn primary big" onclick={() => play(q.lines, q)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>{t('deg.play')}
       </button>
       <button class="btn big" onclick={() => play(q.lines)}>{t('deg.playOnly')}</button>
     </div>
+    {/if}
 
     <h2>{t('mod.ask')}</h2>
     <div class="row" role="group" aria-label={t('mod.models')}>
@@ -140,6 +155,7 @@
       <div class="feedback" role="status">
         <strong class:goodText={result.all} class:badText={!result.all}>{result.all ? t('deg.right') : t('deg.wrong.progression')}</strong>
         <span>{t('mod.solution', { model: model(q.model), list: q.bass.map(name).join(' – ') })}</span>
+        {#if seconds[at] !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: seconds[at]! }]), i: Math.min(q.bass.length, Math.floor(seconds[at]! / TEMPI[s.tempo]) + 1), n: q.bass.length })}</span>{/if}
         <span>{t(`mod.${q.model}.hint`)}</span>
         <span class="muted small">{t(s.bass ? 'mod.compare.bass' : 'mod.compare')}</span>
       </div>
@@ -152,7 +168,7 @@
         </div>
       {/if}
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
-    {:else}
+    {:else if !speed}
       <button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button>
     {/if}
   </section>
@@ -160,12 +176,13 @@
 {:else if round.length}
   <section class="card task">
     <h2>{t('deg.result', { ok: right, n: round.length })}</h2>
+    {#if timeText(items)}<p>{t('speed.mean', { s: timeText(items) })}</p>{/if}
     {#if s.bass}<p>{t('phr.result.bass', { ok: basses, n: round.length })}</p>{/if}
     <ul>
       {#each items as row (row.id)}
-        <li><strong>{itemName('model', row.id)}</strong>
-          <span>{row.ok}/{row.n}</span>
-          {#if mixedText('model', row)}<span class="muted small">{mixedText('model', row)}</span>{/if}</li>
+        <li><strong>{itemName(kind, row.id)}</strong>
+          <span>{row.ok}/{row.n}{timeText([row]) ? ` · ${timeText([row])}` : ''}</span>
+          {#if mixedText(kind, row)}<span class="muted small">{mixedText(kind, row)}</span>{/if}</li>
       {/each}
     </ul>
     {#if next}<p>{t('lvl.suggest', { level: t(`lvl.${next}`) })}</p>{/if}
