@@ -87,6 +87,17 @@ export function pieces(notes: LineNote[], times: number[]): Piece[] {
   return out;
 }
 
+/** Silences of a voice, in quavers. */
+export function rests(notes: LineNote[], total: number): { role: LineNote['role']; start: number }[] {
+  return [...new Set(notes.map((n) => n.role))].flatMap((role) => {
+    const mine = notes.filter((n) => n.role === role).sort((a, b) => a.start - b.start);
+    return [...mine, { start: total, dur: 0 }].flatMap((n, i) => {
+      const from = i ? mine[i - 1].start + mine[i - 1].dur : 0;
+      return Array.from({ length: Math.max(0, Math.round((n.start - from) * 4)) }, (_, k) => ({ role, start: from + k / 4 }));
+    });
+  });
+}
+
 export interface Sign { glyph: Glyph; x: number; y: number; marked?: boolean; faded?: boolean }
 export interface Line { x1: number; y1: number; x2: number; y2: number; w: number; faded?: boolean }
 export interface System {
@@ -105,8 +116,8 @@ const PLACE: Record<number, number[]> = { 1: [42, 43, 44, 45, 46, 40, 41], [-1]:
 /** `ends`: from here on the notes belong to the next part and are drawn pale. */
 export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity): System[] {
   const all = pieces(notes, times), sig = signature(k), figure = figures(notes, times, k);
-  const starts = [...new Set(all.map((p) => Math.round(p.start * 1e4) / 1e4))].sort((a, b) => a - b);
-  const total = Math.max(...notes.map((n) => n.start + n.dur));
+  const total = Math.max(...notes.map((n) => n.start + n.dur)), silent = rests(notes, total);
+  const starts = [...new Set([...all, ...silent].map((p) => Math.round(p.start * 1e4) / 1e4))].sort((a, b) => a - b);
   const marked = new Set<Piece>();
   for (const t of times) {
     const { bass, upper } = sounding(notes, t);
@@ -225,6 +236,14 @@ export function layout(notes: LineNote[], times: number[], k: SpelledKey, room: 
       const next = all.find((q) => q.note === p.note && same(q.start, p.start + p.dur));
       if (next) arc(px + HEAD - 1, x.has(next) ? x.get(next)! + 1 : width);
       if (p.tied && same(p.start, from)) arc(px - 14, px + 1);
+    }
+
+    for (const { role, start } of silent) {
+      const px = xAt(start);
+      if (px === undefined) continue;
+      const alone = role === 'bass' || silent.some((q) => q.role !== role && q.role !== 'bass' && same(q.start, start));
+      if (role === 'alto' && alone) continue; // one sign for both upper voices
+      s.signs.push({ glyph: 'rest', x: px, y: (role === 'bass' ? middle : top) + 16 + (alone ? 0 : role === 'top' ? -8 : 16), faded: start > ends - EPS });
     }
 
     // stems, beams and flags

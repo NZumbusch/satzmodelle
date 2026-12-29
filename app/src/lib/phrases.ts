@@ -122,7 +122,10 @@ function land(chords: Chord[], at: number, r: Random): Chord[] | null {
 }
 
 /* ---- voices: the smoothest way through all chords */
-const ALTO = [53, 79], TOP = [60, 86];
+const ALTO = [53, 79], TOP = [60, 88];
+/** Where the top voice lies, and how far it keeps from the middle one: a solo violin plays high above the others. */
+const PLACE: Record<Form, { top: number; gap: number; widest: number }> = { tutti: { top: 74, gap: 3, widest: 16 }, solo: { top: 80, gap: 7, widest: 24 } };
+const placed = ([a, t]: Pair, form: Form) => Math.abs(t.m - PLACE[form].top) * 0.12 + Math.max(0, PLACE[form].gap - (t.m - a.m)) * 0.3;
 const dissonant = (a: Pitch, b: Pitch) => [1, 3, 6].includes(mod(b.l - a.l, 7)) || [6, 1, 2, 10, 11].includes(mod(b.m - a.m, 12));
 /** a perfect interval: 7 or 12, else 0 */
 const perfect = (a: Pitch, b: Pitch) => { const s = mod(b.m - a.m, 12), l = mod(b.l - a.l, 7); return s === 0 && l === 0 ? 12 : s === 7 && l === 4 ? 7 : 0; };
@@ -138,10 +141,12 @@ const octaves = (p: Pitch, [lo, hi]: number[]) => {
 const VARIANTS: ((v: Pair) => Pair)[] = [-1, 0, 1].flatMap((o) => [
   ([a, t]: Pair): Pair => [up(a, 7 * o, 12 * o), up(t, 7 * o, 12 * o)],
   ([a, t]: Pair): Pair => [up(t, 7 * (o - 1), 12 * (o - 1)), up(a, 7 * o, 12 * o)],
+  // further apart
+  ([a, t]: Pair): Pair => [up(a, 7 * (o - 1), 12 * (o - 1)), up(t, 7 * o, 12 * o)],
 ]);
-const inRange = ([a, t]: Pair, bass: Pitch) => a.m >= ALTO[0] && a.m <= ALTO[1] && t.m >= TOP[0] && t.m <= TOP[1] && a.m < t.m && t.m - a.m <= 16 && a.m > bass.m;
+const inRange = ([a, t]: Pair, bass: Pitch, form: Form) => a.m >= ALTO[0] && a.m <= ALTO[1] && t.m >= TOP[0] && t.m <= TOP[1] && a.m < t.m && t.m - a.m <= PLACE[form].widest && a.m > bass.m;
 
-function slots(list: { chord: Chord; key: SpelledKey; block: number }[]): Slot[] {
+function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: Form): Slot[] {
   // the bass stays near; a sequence keeps its own line and is moved as a whole
   const out: Slot[] = [];
   let last = 45, shift = 0;
@@ -150,7 +155,7 @@ function slots(list: { chord: Chord; key: SpelledKey; block: number }[]): Slot[]
     if (x.block < 0) {
       const options = near(x.chord.bass);
       const b = options.reduce((p, q) => (Math.abs(q.m - last) + Math.abs(q.m - 47) * 0.25 < Math.abs(p.m - last) + Math.abs(p.m - 47) * 0.25 ? q : p));
-      out.push({ ...x, bass: b, pairs: free(x.chord, b) });
+      out.push({ ...x, bass: b, pairs: free(x.chord, b, form) });
       last = b.m;
       return;
     }
@@ -161,18 +166,18 @@ function slots(list: { chord: Chord; key: SpelledKey; block: number }[]): Slot[]
     }
     const b = up(x.chord.bass, 7 * shift, 12 * shift);
     const u = x.chord.upper;
-    out.push({ ...x, bass: b, pairs: u ? VARIANTS.map((f, variant) => ({ v: f(u), cost: 0, variant })).filter((c) => inRange(c.v, b)) : free(x.chord, b) });
+    out.push({ ...x, bass: b, pairs: u ? VARIANTS.map((f, variant) => ({ v: f(u), cost: placed(f(u), form), variant })).filter((c) => inRange(c.v, b, form)) : free(x.chord, b, form) });
     last = b.m;
   });
   return out;
 }
-function free(c: Chord, bass: Pitch): Slot['pairs'] {
+function free(c: Chord, bass: Pitch, form: Form): Slot['pairs'] {
   const out: Slot['pairs'] = [];
   (c.pairs ?? []).forEach((pair, rank) => {
     for (const [x, y] of [pair, [pair[1], pair[0]] as Pair]) for (const a of octaves(x, ALTO)) for (const t of octaves(y, TOP)) {
-      if (!inRange([a, t], bass)) continue;
+      if (!inRange([a, t], bass, form)) continue;
       // thirds and sixths between the outer voices sound best inside a phrase
-      out.push({ v: [a, t], cost: rank * 2 + (perfect(bass, t) ? 1.5 : 0) + Math.abs(t.m - 74) * 0.12, variant: -1 });
+      out.push({ v: [a, t], cost: rank * 2 + (perfect(bass, t) ? 1.5 : 0) + placed([a, t], form), variant: -1 });
     }
   });
   return out;
@@ -206,6 +211,8 @@ function step(p: Slot, pv: Pair, n: Slot, nv: Pair, inside: boolean): number {
     }
     cost += Math.abs(move) + (Math.abs(letters) > 2 ? 3 : 0);
   }
+  // outer voices in contrary motion where nothing else decides
+  if (!inside && (B[0].m - A[0].m) * (B[2].m - A[2].m) > 0) cost += 1;
   if (!inside && n.chord.bassDissonant && !n.chord.dominant && p.bass.m !== n.bass.m) return Infinity;
   if (!inside && p.chord.bassDissonant && !(n.bass.l === p.bass.l - 1)) return Infinity;
   return cost;
@@ -233,6 +240,9 @@ function search(list: Slot[]): Pair[] | null {
     });
     if (!front.length) return null;
   }
+  // the phrase closes on its tonic
+  const goal = list.at(-1)!;
+  front = front.map((x) => (mod(x.p.v[1].l - goal.bass.l, 7) ? { ...x, cost: x.cost + 3 } : x));
   const end = front.reduce((x, y) => (y.cost < x.cost ? y : x));
   return end.cost / list.length < 14 ? end.way : null;
 }
@@ -350,7 +360,7 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     const second = form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r) : null;
     const d = draft(form, key, id, second, r);
     if (!d) continue;
-    const list = slots(d.list);
+    const list = slots(d.list, form);
     // two different chords in a row, and a playable bass
     if (list.some((x, i) => i && Math.abs(x.bass.m - list[i - 1].bass.m) > 12)) continue;
     if (list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) continue;
@@ -359,7 +369,7 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
     let at = 0;
     const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += x.chord.dur; return h; });
     const plain = toLines(harmonies);
-    return { form, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, r) ?? plain, beats: at };
+    return { form, key, end: d.end, parts: d.parts, harmonies, plain, lines: decorate(harmonies, d.parts, s.decoration, form, r) ?? plain, beats: at };
   }
   return null;
 }

@@ -69,7 +69,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     mine.from = t;
     for (const n of then.lines) {
       if (n.level === 0) continue;
-      playInRole(ctx, input, inst, n.midi + (n.shift ?? 0), n.role, t + n.start * then.beat, n.dur * then.beat, 0.65 * (n.level ?? 1), n.by);
+      playInRole(ctx, input, inst, n.midi + (n.shift ?? 0), n.role, t + n.start * then.beat, n.dur * (n.gate ?? 1) * then.beat, 0.65 * (n.level ?? 1), n.by);
       end = Math.max(end, t + (n.start + n.dur) * then.beat);
     }
     mine.end = end;

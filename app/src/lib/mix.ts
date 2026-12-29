@@ -86,8 +86,23 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
 /** For comparing: the bass in front, everything else behind it. */
 export const bassInFront = (lines: LineNote[]): LineNote[] => lines.map((n) => ({ ...n, level: n.role === 'bass' ? 1.4 : 0.35 }));
 
-/** A passage as it is played: continuo, balance and dynamics. */
+/**
+ * Articulation and stress: repeated and leaping quavers are detached, as bows and quills do; semiquavers stay bound.
+ * Bar lines weigh most, then the middle of the bar, then crotchets. The written lengths are kept.
+ */
+export function phrased(lines: LineNote[]): LineNote[] {
+  return lines.map((n, i) => {
+    const next = lines.slice(i + 1).find((x) => x.role === n.role), quaver = n.dur > 0.2 && n.dur < 0.3;
+    const gate = quaver && next && Math.abs(next.l - n.l) !== 1 ? 0.72 : 1;
+    const at = (t: number) => Math.abs(n.start / t - Math.round(n.start / t)) < 1e-6;
+    const stress = at(2) ? 1.12 : at(1) ? 1.06 : at(0.5) ? 1 : at(0.25) ? 0.9 : 0.82;
+    return { ...n, gate, level: (n.level ?? 1) * stress };
+  });
+}
+
+/** A passage as it is played: articulation, continuo, balance and dynamics. */
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
-  return mix(ensemble ? continuo(p.lines, s.continuo, parts, decoration === 'upper' || decoration === 'both') : p.lines, s, p.form, parts.map((y) => y.from));
+  const lines = decoration === 'none' ? p.lines : phrased(p.lines);
+  return mix(ensemble ? continuo(lines, s.continuo, parts, decoration === 'upper' || decoration === 'both') : lines, s, p.form, parts.map((y) => y.from));
 }

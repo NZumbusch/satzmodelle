@@ -29,7 +29,7 @@ describe('phrases', () => {
       expect(v[0] < v[1] && v[1] < v[2], where(x, i)).toBe(true);
       expect(v[0]).toBeGreaterThanOrEqual(35);
       expect(v[0]).toBeLessThanOrEqual(64);
-      expect(v[2]).toBeLessThanOrEqual(86);
+      expect(v[2]).toBeLessThanOrEqual(88);
       if (!i) return;
       const b = x.p.harmonies[i - 1].voices.map((p) => p.m);
       for (const [a, c] of [[0, 1], [0, 2], [1, 2]]) if (v[a] !== b[a] && v[c] !== b[c] && perfect(v[a], v[c])) expect(perfect(b[a], b[c]), where(x, i)).not.toBe(perfect(v[a], v[c]));
@@ -77,10 +77,23 @@ describe('phrases', () => {
       for (const h of x.p.harmonies) (['bass', 'alto', 'top'] as const).forEach((role, v) => expect(at(role, h.at), where(x, h.at)).toBe(h.voices[v].m));
       for (let t = 1 / 8; t < x.p.beats; t += 1 / 8) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {
         const [a0, a1, b0, b1] = [at(a, t - 1 / 8)!, at(a, t)!, at(b, t - 1 / 8)!, at(b, t)!];
-        if (a0 !== a1 && b0 !== b1 && perfect(a1, b1)) expect(perfect(a0, b0), `${where(x, t)} ${a} ${b}`).not.toBe(perfect(a1, b1));
+        // an octave leap is no motion
+        if (mod(a0 - a1, 12) && mod(b0 - b1, 12) && perfect(a1, b1)) expect(perfect(a0, b0), `${where(x, t)} ${a} ${b}`).not.toBe(perfect(a1, b1));
       }
       expect(Math.max(...x.p.lines.map((n) => n.start + n.dur))).toBeCloseTo(x.p.beats);
     }
+  });
+  it('a part keeps its motif, and upper voices take part in it', () => {
+    let same = 0, count = 0, moving = 0, parts = 0;
+    for (const x of all.filter((_, i) => i % 4 === 3)) for (const part of x.p.parts.filter((y) => y.id === x.id)) {
+      const chords = x.p.harmonies.slice(part.from, part.to);
+      const rhythm = (role: string, h: (typeof chords)[number]) => x.p.lines.filter((n) => n.role === role && n.start >= h.at - 1e-6 && n.start < h.at + h.dur - 1e-6 && n.start > h.at + 1e-6).map((n) => (n.start - h.at).toFixed(3)).join();
+      parts++;
+      if (chords.some((h) => rhythm('alto', h))) moving++;
+      chords.forEach((h, i) => { if (chords[i + 2]?.dur !== h.dur) return; count++; if (rhythm('top', h) === rhythm('top', chords[i + 2])) same++; });
+    }
+    expect(same / count).toBeGreaterThan(0.8);
+    expect(moving / parts).toBeGreaterThan(0.6);
   });
   it('a lament goes down from the tonic', () => {
     for (let i = 0; i < 30; i++) {
