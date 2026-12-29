@@ -92,7 +92,7 @@ follow from that and from feedback while using it on a tablet.
   together, in solos the bass is calmer and the middle voice held, after the beat or silent. Two bars seldom repeat one
   figure: others answer it and it returns; in a sequence the answer comes within the bar, so that the steps stay alike.
   Now and then the bass has the semiquavers and the violins go in quavers.
-  Repeated notes, steps and leaps of each voice are about as frequent as there.
+  How often each voice repeats notes, steps and leaps was compared with them and with RV 156, 393, 395, 397 and 577.
   Dotted quavers with two quick notes and swift scales are rare guests, as in op. 8.
   Some solos have triplets, never in 3/4, and a part that begins with them keeps them.
 - **Openings and closes follow the bass steps of the scores**: to and fro between tonic and dominant or fourth degree,

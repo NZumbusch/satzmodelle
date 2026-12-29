@@ -32,7 +32,7 @@ interface Motif { figures: Shape[]; weight: number }
 const motifs = (...list: string[]) => list.map((x): Motif => { const [weight, ...figures] = x.split(' '); return { figures, weight: Number(weight) }; });
 const TOP: Record<Form, Motif[]> = {
   tutti: motifs(
-    '1 2tttt', '2 2tttt tklktklk', '1 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 2tttS', '1 tklktklk 2tttt', '1 tklktklk',
+    '1 2tttt', '1 2tttt tklktklk', '1 tttttttt 2tttt', '2 2tttt tdtuPQRS', '1 2tttS', '1 tklktklk 2tttt', '1 tklktklk',
     // quavers along the scale and across the chord
     '3 2tdef', '2 2tded', '3 2tabc', '2 2tklk', '2 2ttoo', '2 2tolk', '2 2tkab', '2 2tuvw', '3 2tklm', '2 2tbab', '1 2ttuu 2tttt', '3 2tuvu', '2 2tudt', '3 2tdtS', '3 2tQRS', '2 2t4t2k|2t4t4k2t', '2 2t4a2t', '3 2tk.x', '2 4t2tS',
     // quavers with a turn
@@ -40,7 +40,7 @@ const TOP: Record<Form, Motif[]> = {
     // semiquavers
     '3 tdefghio', '2 toihgfed 2tklm',
     '1 1t/defghi4o', '2 3t/de3t/de', '1 1t/defghi2tt',
-    '4 tdtuvuvw', '4 tdefedtu', '3 tutdefgh', '3 tdtuPQRS', '2 tuvutdtu', '2 2tu1vutd', '2 tutuvuvu', '2 tuvwyvut', '2 4t1PQRS', '1 tdutvuwv', '2 1tdef4e 2tttt', '1 1tu6a', '1 1t2ttt1t', '1 2t1tt2tt 2tklk',
+    '5 tdtuvuvw', '5 tdefedtu', '4 tutdefgh', '4 tdtuPQRS', '3 tuvutdtu', '3 2tu1vutd', '2 tutuvuvu', '2 tuvwyvut', '2 4t1PQRS', '1 tdutvuwv', '2 1tdef4e 2tttt', '1 1tu6a', '1 1t2ttt1t', '1 2t1tt2tt 2tklk',
   ),
   solo: motifs(
     // across the strings
@@ -58,13 +58,13 @@ const TOP: Record<Form, Motif[]> = {
   ),
 };
 const CADENCE: Record<Form, Motif[]> = {
-  tutti: motifs('1 2tttt', '1 2tttt tklktklk', '2 2tuvu', '2 2tQRS', '2 tdtuPQRS', '2 2t1uv2ut 2tktk', '2 2tttS', '1 tdefedtu 2tktk', '2 2t1de2dt', '1 2tktk', '2 4tt', '1 2ttt1RS'),
+  tutti: motifs('1 2tttt', '1 2tttt tklktklk', '3 2tuvu', '2 2tQRS', '2 tdtuPQRS', '2 2t1uv2ut 2tktk', '1 2tttS', '2 tdefedtu 2tktk', '3 2t1de2dt', '1 2tktk', '1 4tt', '1 2ttt1RS'),
   solo: motifs('2 tdtuPQRS', '2 tdefedtu', '2 tvutdutd', '2 tklktklk', '1 tdtu2tk', '1 tuvu2tk', '1 2t1de2dt', '1 6t1RS|4t6t1RS', '2 tbabtbab', '1 tvuvtvuv'),
 };
 const BASS: Record<Form | 'cadence', Motif[]> = {
-  tutti: motifs('7 2tttt', '4 4tt', '1 ~', '2 6t2t|4t6t2t', '3 2t1oO2ot', '3 2tuvu', '2 tttttttt', '2 2tuvt|4t2uvwv', '3 2tttS', '2 2tatS', '2 2tQRS', '2 4to', '2 2toto', '1 2toot', '2 2tktt', '1 4t2t1de', '1 2tdtk', '2 2tdto', '1 2tdtS', '1 5t1QRS|4t5t1QRS', '1 2t1ed2tt', '1 2t1tu2vt|2t1tu2vuvt'),
+  tutti: motifs('4 2tttt', '3 4tt', '2 4tS', '2 2tdtS', '1 ~', '2 6t2t|4t6t2t', '3 2t1oO2ot', '3 2tuvu', '2 tttttttt', '2 2tuvt|4t2uvwv', '3 2tttS', '2 2tatS', '2 2tQRS', '2 4to', '2 2toto', '1 2toot', '2 2tktt', '1 4t2t1de', '1 2tdtk', '2 2tdto', '1 5t1QRS|4t5t1QRS', '1 2t1ed2tt', '1 2t1tu2vt|2t1tu2vuvt'),
   solo: motifs('7 ~', '3 4tt', '2 4t.', '1 2tttt', '3 2tuvt|4t2uvwv', '2 2tuvu', '2 2tklk', '1 2totS', '1 2t.t.', '1 2t.tS', '1 2tatS', '2 2tQRS', '3 4tS', '2 4tk', '1 2tdtk', '2 2tdef', '2 2tdto', '1 2toot', '2 4to', '2 2tkKt', '1 2t1de2dt', '1 2tt1PQRS'),
-  cadence: motifs('3 4tt', '3 2tttt', '2 2tatS', '2 2toto 2tatS', '2 2tdto', '2 2tQRS', '2 4to'),
+  cadence: motifs('2 4tt', '2 2tttt', '2 4tS', '2 2tatS', '2 2toto 2tatS', '2 2tdto', '2 2tQRS', '2 4to'),
 };
 /** What all play together in octaves, as at the beginning of many tuttis. */
 const UNISON = motifs('2 2t1ed2tt', '2 2tkKk 2tttt', '2 2tttS', '2 2tabt', '2 2tt1tuvu', '1 2tuvt', '2 tdefedtu 2tttt', '1 4tt', '1 2t1tt2tt 2tklk');
