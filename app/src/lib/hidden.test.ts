@@ -13,7 +13,8 @@ describe('a model hidden in a passage', () => {
         const q = hiddenModel(m, key)!;
         expect(q, `${m} ${key.pc} ${key.minor}`).not.toBeNull();
         const p = q.phrase!, part = partOf(p, m), first = p.harmonies[part.from];
-        expect([p.key.pc, p.key.minor]).toEqual([key.pc, key.minor]);
+        expect(q.key).toEqual({ pc: p.key.pc, minor: key.minor });
+        if (key.pc === (key.minor ? 9 : 0)) expect(q.key.pc).toBe(key.pc);
         // only this sequence, never at the very beginning
         expect(p.parts.filter((x) => x.id === part.id).length).toBe(1);
         expect(q.lead).toBe(first.at);

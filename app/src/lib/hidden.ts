@@ -1,6 +1,6 @@
 // A Satzmodell inside a passage: other chords come first, it starts on any step, is longer or shorter, lies in any position and
 // moves in figures. So it has to be heard by its harmony, not by the shape of its voices. Pure.
-import { makePhrase, type Phrase } from './phrases';
+import { makePhrase, usualKey, type Phrase } from './phrases';
 import type { ModelId, ModelQuestion } from './models';
 import { spelled } from './models';
 import type { Key } from './keys';
@@ -14,11 +14,13 @@ export const SAME: Record<ModelId, SequenceId> = {
 /** Where the model is in its passage. */
 export const partOf = (p: Phrase, model: ModelId) => p.parts.find((x) => x.id === SAME[model])!;
 
-export function hiddenModel(model: ModelId, key: Key, r: Random = Math.random): ModelQuestion | null {
+/** In the key that is asked for, if it is a usual one. */
+export function hiddenModel(model: ModelId, wanted: Key, r: Random = Math.random): ModelQuestion | null {
+  const home = usualKey(spelled(wanted), r), key: Key = { pc: home.pc, minor: home.minor };
   const form = r() < 0.5 ? 'solo' : 'tutti', s = { form, models: [SAME[model]], decoration: 'both', ordinary: false } as const;
   // at least four chords, or there is too little to tell it by
   const make = (f: 'tutti' | 'solo') => {
-    const p = makePhrase({ ...s, models: [SAME[model]] }, f, key.minor, r, SAME[model], spelled(key)), part = p && partOf(p, model);
+    const p = makePhrase({ ...s, models: [SAME[model]] }, f, key.minor, r, SAME[model], home), part = p && partOf(p, model);
     return part && part.to - part.from > 3 ? p : null;
   };
   let phrase: Phrase | null = null;

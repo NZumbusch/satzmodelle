@@ -32,6 +32,8 @@ const HOMES: Record<'major' | 'minor', [number, number][]> = {
   minor: [[5, 9], [2, 4], [1, 2], [6, 11], [4, 7], [0, 0], [3, 5], [3, 6]],
 };
 export const homeKey = (minor: boolean, r: Random): SpelledKey => { const [l, pc] = pick(HOMES[minor ? 'minor' : 'major'], r); return { l, pc, minor }; };
+/** The key itself if concertos are written in it, else one that is easier to read. */
+export const usualKey = (k: SpelledKey, r: Random): SpelledKey => (HOMES[k.minor ? 'minor' : 'major'].some(([l, pc]) => l === k.l && pc === k.pc) ? k : homeKey(k.minor, r));
 /** The related keys a solo leads to, and how often: per cent of the changes between these keys in the fast movements of
  * opp. 6 and 8. They are about 85 % of all changes there; the rest mostly goes between major and minor of one tonic. */
 const GOALS: Record<'major' | 'minor', [number, number][]> = { major: [[4, 31], [5, 31], [1, 19], [3, 10], [2, 9]], minor: [[4, 29], [2, 26], [3, 19], [5, 16], [6, 10]] };
