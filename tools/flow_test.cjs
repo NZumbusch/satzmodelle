@@ -689,10 +689,12 @@ const tests = {
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://localhost:${server.address().port}/`;
-  const b = WEBKIT ? await playwright.webkit.launch() : await playwright.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  const b = WEBKIT ? null : await playwright.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   let failed = 0;
   const run = async ([name, f]) => {
-    const ctx = await b.newContext(WEBKIT ? { ...playwright.devices['iPhone 15'], acceptDownloads: true } : { viewport: { width: 1280, height: 800 }, permissions: ['microphone'], acceptDownloads: true });
+    // WebKit stores no files in a private window, and an ordinary context is one
+    const profile = WEBKIT && fs.mkdtempSync(path.join(require('os').tmpdir(), 'flow-webkit-'));
+    const ctx = WEBKIT ? await playwright.webkit.launchPersistentContext(profile, { ...playwright.devices['iPhone 15'], acceptDownloads: true }) : await b.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'], acceptDownloads: true });
     const p = await ctx.newPage();
     p.setDefaultTimeout(WEBKIT ? 15000 : 8000);
     const errors = [];
@@ -704,6 +706,8 @@ const tests = {
       await area(p, 'replay');
       const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Bibliothek importieren').click()]);
       await fc.setFiles(zip);
+      await button(p, 'OK').waitFor();
+      assert.match(await p.getByRole('dialog').innerText(), /Konzert/, 'the import worked');
       await button(p, 'OK').click();
       await f(p);
       assert.deepEqual(errors, []);
@@ -714,10 +718,11 @@ const tests = {
       if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `fail-${failed}.png`) }).catch(() => {});
     }
     await ctx.close();
+    if (profile) fs.rmSync(profile, { recursive: true, force: true });
   };
   const queue = Object.entries(tests).filter(([n]) => (!only || n.includes(only)) && (!WEBKIT || /^(degrees|browser|concert|listening)/.test(n)));
   await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await run(queue.shift()); }));
-  await b.close();
+  await b?.close();
   server.close();
   console.log(failed ? `${failed} failed` : 'all passed');
   process.exit(failed ? 1 : 0);
