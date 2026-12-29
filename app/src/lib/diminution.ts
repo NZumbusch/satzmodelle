@@ -4,7 +4,7 @@
 // taken; where it would make parallel fifths or octaves or a harsh clash, a simpler figure steps in. Pure.
 import type { LineNote } from './models';
 import type { Form, Harmony, Part } from './phrases';
-import { mod, pitch, up, type Pitch, type SpelledKey } from './sequences';
+import { SEQUENCES, mod, pitch, up, type Pitch, type SpelledKey } from './sequences';
 
 export type Decoration = 'none' | 'upper' | 'bass' | 'both';
 export const DECORATIONS: Decoration[] = ['none', 'upper', 'bass', 'both'];
@@ -25,10 +25,10 @@ type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
  */
 type Shape = string;
 const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', CLOSE = '6t2x|4t6t2x', SUSPEND = '2~lkt';
-/** A motif is two figures in turn, with its weight. */
-type Motif = [Shape, Shape, number];
+/** A motif is one to four figures in turn. */
+interface Motif { figures: Shape[]; weight: number }
 /** "weight figure" or "weight figure figure" */
-const motifs = (...list: string[]) => list.map((x): Motif => { const [n, a, b] = x.split(' '); return [a, b ?? a, Number(n)]; });
+const motifs = (...list: string[]) => list.map((x): Motif => { const [weight, ...figures] = x.split(' '); return { figures, weight: Number(weight) }; });
 const TOP: Record<Form, Motif[]> = {
   tutti: motifs(
     '3 2tttt', '3 2tttt tklktklk', '3 tttttttt 2tttt', '3 2tttt tdtuPQRS', '2 2tttS', '2 tklktklk 2tttt', '1 tklktklk',
@@ -184,8 +184,8 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
   if (what === 'none') return null;
   const upper = what !== 'bass', low = what !== 'upper';
   const pick = (l: readonly Motif[]) => {
-    let x = r() * l.reduce((n, m) => n + m[2], 0);
-    return l.find((m) => (x -= m[2]) < 0) ?? l[0];
+    let x = r() * l.reduce((n, m) => n + m.weight, 0);
+    return l.find((m) => (x -= m.weight) < 0) ?? l[0];
   };
   const lines: LineNote[] = [];
   const held: (LineNote | null)[] = [null, null, null];
@@ -208,7 +208,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       for (const c of cells) {
         const ok = (f: Figure | null) => f?.every(({ p }) => !p || (p.m >= LIMITS[0][0] && p.m <= LIMITS[0][1] - 4)) ? f : null;
         let at = c.at;
-        for (const { p, n } of ok(figure(m[c.k % 2] as Shape, c, 0, false)) ?? figure(REPEAT, c, 0, false)!) {
+        for (const { p, n } of ok(figure(m.figures[c.k % m.figures.length], c, 0, false)) ?? figure(REPEAT, c, 0, false)!) {
           if (p) (['bass', 'alto', 'top'] as const).forEach((role, o) => lines.push({ midi: p.m + 12 * o, l: p.l + 7 * o, start: at, dur: n / GRID, role }));
           at += n / GRID;
         }
@@ -218,18 +218,29 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     const closing = part.id === 'cadence' || part.id === 'confirm';
     // suspensions that are held in both upper voices make a motif of their own
     const ties = [1, 2].map((v) => cells.filter((c) => c.first && index(c) > part.from && before(index(c), v)).length);
-    const tops: Motif[] = closing ? CADENCE[form] : [...TOP[form], ...(Math.min(...ties) > 0 ? [[SUSPEND, SUSPEND, form === 'tutti' ? 8 : 6] as Motif] : [])];
+    const tops: Motif[] = closing ? CADENCE[form] : [...TOP[form], ...(Math.min(...ties) > 0 ? [{ figures: [SUSPEND], weight: form === 'tutti' ? 8 : 6 }] : [])];
     /** The second violin goes with the first in tuttis, or with the bass; in solos it accompanies or is silent. */
     const under = (top: Motif): Motif => {
-      const [a, b] = top;
+      const [a, ...more] = top.figures;
       if (a === SUSPEND) return top;
-      if (form === 'tutti' && a !== b && r() < 0.35) return [b, a, 1];
+      if (form === 'tutti' && more.length && r() < 0.35) return { figures: [...more, a], weight: 1 };
       if (form === 'tutti' && r() < 0.5) return top;
       const held = ties[0] > 1 ? motifs('3 2~lkt') : [];
       return pick([...held, ...(form === 'tutti' ? motifs('5 2tttt', '2 2.t.t', '1 2.ttt', '1 4tt', '2 ~') : motifs('5 ~', '3 2tttt', '2 2.t.t', '1 2.ttt', '2 4tt', '1 4t.'))]);
     };
     const simple = (...x: Shape[]) => x.every((y) => y === HOLD || y === REPEAT);
-    const hold: Motif = [HOLD, HOLD, 1];
+    /**
+     * Two bars in the scores seldom repeat one figure only: it is answered by others, and comes back. In a sequence
+     * the answer comes within the bar, so that the steps stay alike.
+     */
+    const varied = (table: Motif[]): Motif => {
+      const m = pick(table), [a, b] = m.figures, [c, d] = [pick(table).figures[0], pick(table).figures[0]];
+      if (a === SUSPEND || r() < 0.3) return m;
+      if ((SEQUENCES as readonly string[]).includes(part.id)) return b ? m : { ...m, figures: [a, c] };
+      const x = b ?? c;
+      return { ...m, figures: [[a, x, a, d], [a, x, d, x], [a, a, x, d], [a, x, d, c]][Math.floor(r() * 4)] };
+    };
+    const hold: Motif = { figures: [HOLD], weight: 1 };
 
     const figures = (c: Cell, ...shapes: [Shape, Shape, Shape]): Figure[] | null => {
       const i = index(c), f = shapes.map((x, v) => figure(x, c, v, c.first && before(i, v)));
@@ -245,15 +256,16 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       if (c.n > whole || !h[index(c) + 1]) return [HOLD, HOLD, HOLD];
       // a bass note that is held over as a dissonance is not left
       const fixed = low && (c.h.bassDissonant || c.next.bassDissonant), close = m.close && c.last;
-      return [fixed ? REPEAT : m.bass[c.k % 2], close ? REPEAT : m.alto[c.k % 2], close ? CLOSE : m.top[c.k % 2]] as [Shape, Shape, Shape];
+      const turn = ({ figures: f }: Motif) => f[c.k % f.length];
+      return [fixed ? REPEAT : turn(m.bass), close ? REPEAT : turn(m.alto), close ? CLOSE : turn(m.top)];
     };
 
     const run = low && upper && !closing && r() < EXCHANGE[form];
     let best: (Figure[] | null)[] = [], motif = null as Parameters<typeof wanted>[1] | null, missing = Infinity;
     for (let i = 0; i < TRIES && missing > cells.length / 6; i++) {
-      const fresh = tops.filter((x) => !above || x[0] !== above[0] || x[1] !== above[1]);
-      const go = beneath && r() < 0.5, top = upper ? pick(run ? CALM : fresh) : hold;
-      const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : pick(BASS[closing && form === 'tutti' ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 };
+      const fresh = tops.filter((x) => x.figures[0] !== above?.figures[0]);
+      const go = beneath && r() < 0.5, top = upper ? run ? pick(CALM) : varied(fresh) : hold;
+      const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : varied(BASS[closing && form === 'tutti' ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 };
       const all = cells.map((c) => figures(c, ...wanted(c, m))), miss = all.filter((x) => !x).length;
       if (miss < missing) [best, motif, missing] = [all, m, miss];
     }
