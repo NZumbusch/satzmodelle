@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PHRASES, NEIGHBOURS, goalId, makePhrase, relatedKey } from './phrases';
+import { DEFAULT_PHRASES, NEIGHBOURS, goalId, makePhrase, phraseRound, relatedKey } from './phrases';
 import { SEQUENCES } from './sequences';
-import { bassDegree, stops, untilStop, whereRound } from './where';
+import { bassDegree, stops, targetOf, untilStop, whereRound } from './where';
 
 const all = { ...DEFAULT_PHRASES, form: 'both' as const, models: [...SEQUENCES], decoration: 'both' as const };
 describe('where am I', () => {
@@ -45,6 +45,14 @@ describe('where am I', () => {
     const need = Object.fromEntries([...ids.map((d) => [goalId(false, d - 1), 1]), [goalId(false, 3), 5]]);
     expect(count(need)).toBeGreaterThan(count() * 1.3);
   }, 20000);
+  it('modulates about as often to each key as Vivaldi', () => {
+    // per cent, see GOALS in phrases.ts
+    const often = { major: { 4: 31, 5: 31, 1: 19, 3: 10, 2: 9 }, minor: { 4: 29, 2: 26, 3: 19, 5: 16, 6: 10 } };
+    for (const mode of ['major', 'minor'] as const) {
+      const round = phraseRound({ ...all, form: 'solo' }, mode, Math.random, 300), to = round.map((p) => targetOf(p.key, p.end));
+      for (const [step, share] of Object.entries(often[mode])) expect(Math.abs((to.filter((x) => x === Number(step)).length / round.length) * 100 - share), `${mode} ${step}`).toBeLessThan(12);
+    }
+  }, 30000);
   it('a tutti never leaves its key', () => {
     for (let i = 0; i < 100; i++) expect(stops(makePhrase(all, 'tutti', i % 2 === 0)!).every((x) => !x.away)).toBe(true);
   });
