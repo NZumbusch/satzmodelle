@@ -242,8 +242,15 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     };
     const hold: Motif = { figures: [HOLD], weight: 1 };
 
-    const figures = (c: Cell, ...shapes: [Shape, Shape, Shape]): Figure[] | null => {
-      const i = index(c), f = shapes.map((x, v) => figure(x, c, v, c.first && before(i, v)));
+    // many motifs are tried: what is known about a cell is kept
+    const known = cells.map(() => new Map<string, unknown>());
+    const once = <T>(c: Cell, name: string, make: () => T): T => {
+      const m = known[c.k];
+      if (!m.has(name)) m.set(name, make());
+      return m.get(name) as T;
+    };
+    const figures = (c: Cell, ...shapes: [Shape, Shape, Shape]): Figure[] | null => once(c, shapes.join(' '), () => {
+      const i = index(c), f = shapes.map((x, v) => once(c, v + x, () => figure(x, c, v, c.first && before(i, v))));
       if (f.some((x) => !x)) return null;
       const all = f as Figure[], fits = (x: Figure, lo: number, hi: number) => x.every(({ p }) => !p || (p.m >= lo && p.m <= hi));
       if (all.some((x, v) => !simple(shapes[v]) && !fits(x, ...LIMITS[v]))) return null;
@@ -251,7 +258,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       const awkward = (p: Pitch | null, q: Pitch) => !!p && (Math.abs(p.m - q.m) > 12 || (Math.abs(p.l - q.l) === 1 && Math.abs(p.m - q.m) > 2));
       if (!simple(...shapes) && all.some((x, v) => awkward(x.at(-1)!.p, c.next.voices[v]))) return null;
       return shapes.every((x) => x === HOLD) ? all : parallels(all, c.next.voices) || harsh(all, c.h) ? null : all;
-    };
+    });
     const wanted = (c: Cell, m: { bass: Motif; alto: Motif; top: Motif; close: boolean }): [Shape, Shape, Shape] => {
       if (c.n > whole || !h[index(c) + 1]) return [HOLD, HOLD, HOLD];
       // a bass note that is held over as a dissonance is not left

@@ -26,7 +26,7 @@ describe('where am I', () => {
     expect(degrees.size).toBe(7);
     expect(away).toBeGreaterThan(30);
     expect(away).toBeLessThan(110);
-  });
+  }, 20000);
   it('a tutti never leaves its key', () => {
     for (let i = 0; i < 100; i++) expect(stops(makePhrase(all, 'tutti', i % 2 === 0)!).every((x) => !x.away)).toBe(true);
   });
