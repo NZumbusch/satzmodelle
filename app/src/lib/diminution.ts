@@ -158,11 +158,11 @@ function bassFigure(id: Low, c: Cell): Figure | null {
 const spread = (f: Figure) => f.flatMap(({ p, n }) => Array<Pitch | null>(n).fill(p));
 const perfect = (a: Pitch, b: Pitch) => { const s = mod(b.m - a.m, 12); return s === 0 || s === 7 ? s + 1 : 0; };
 
-/** Parallel fifths or octaves between neighbouring notes, up to the first notes of the next harmony; an octave leap is no motion. */
+/** Parallel fifths or octaves between neighbouring notes or from crotchet to crotchet, up to the first notes of the next harmony; an octave leap is no motion. */
 export function parallels(voices: Figure[], next: Pitch[]): boolean {
   const grid = voices.map((f, v) => [...spread(f), next[v]]);
-  for (let i = 0; i < grid.length; i++) for (let j = i + 1; j < grid.length; j++) for (let t = 1; t < grid[i].length; t++) {
-    const [a0, a1, b0, b1] = [grid[i][t - 1], grid[i][t], grid[j][t - 1], grid[j][t]];
+  for (let i = 0; i < grid.length; i++) for (let j = i + 1; j < grid.length; j++) for (let t = 1; t < grid[i].length; t++) for (const back of t % 4 ? [1] : [1, 4]) {
+    const [a0, a1, b0, b1] = [grid[i][t - back], grid[i][t], grid[j][t - back], grid[j][t]];
     if (!a0 || !a1 || !b0 || !b1 || mod(a0.m - a1.m, 12) === 0 || mod(b0.m - b1.m, 12) === 0) continue;
     const now = perfect(a1, b1);
     if (now && now === perfect(a0, b0)) return true;
@@ -214,6 +214,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       if (a !== b && [a, b].every((x) => x === 'repeat' || x === 'broken') && r() < 0.75) return [b, a, 1];
       return pick([['repeat', 'repeat', 4], ['quavers', 'quavers', form === 'tutti' ? 2 : 0.5], ['hold', 'hold', 1.5], ...(ties[0] > 1 ? [['suspend', 'suspend', 3] as Motif<Upper>] : [])]);
     };
+    const simple = (...x: string[]) => x.every((y) => y === 'hold' || y === 'repeat');
     const hold: Motif<'hold'> = ['hold', 'hold', 1];
 
     const figures = (c: Cell, bass: Low, alto: Upper, top: Upper): Figure[] | null => {
@@ -223,6 +224,9 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       const all = f as Figure[], fits = (x: Figure, lo: number, hi: number) => x.every(({ p }) => !p || (p.m >= lo && p.m <= hi));
       if (!fits(all[0], 36, 64) && bass !== 'hold' && bass !== 'repeat') return null;
       if ((!fits(all[1], 50, 84) && alto !== 'hold' && alto !== 'repeat') || (!fits(all[2], 55, 89) && top !== 'hold' && top !== 'repeat')) return null;
+      // no leap beyond an octave into the next chord, no augmented second
+      const awkward = (p: Pitch | null, q: Pitch) => !!p && (Math.abs(p.m - q.m) > 12 || (Math.abs(p.l - q.l) === 1 && Math.abs(p.m - q.m) > 2));
+      if (!simple(bass, alto, top) && all.some((x, v) => awkward(x.at(-1)!.p, c.next.voices[v]))) return null;
       return bass === 'hold' && alto === 'hold' && top === 'hold' ? all : parallels(all, c.next.voices) || harsh(all, c.h) ? null : all;
     };
     const wanted = (c: Cell, m: { bass: Motif<Low>; alto: Motif<Upper>; top: Motif<Upper>; close: boolean }): [Low, Upper, Upper] => {

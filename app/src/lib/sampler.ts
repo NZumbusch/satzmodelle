@@ -1,6 +1,6 @@
 // Plays notes with recorded instruments (public/samples), live or into an offline render.
 // If samples cannot be loaded, a simple synthesiser plays.
-import { orchestrate, playedInRole, strings, type Continuo, type Played, type Role } from './ensemble';
+import { chordal, orchestrate, playedInRole, strings, type Continuo, type Played, type Role } from './ensemble';
 import { SAMPLES, type SampleSet } from './sampledata';
 
 /** what the user chooses; strings and the ensemble combine several sample sets */
@@ -89,9 +89,10 @@ export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instru
 }
 
 /** One note of a written voice. */
-export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo) {
-  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by), at, seconds, level);
+export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }) {
+  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand), at, seconds, level);
   else playNote(ctx, out, inst, midi, at, seconds, level);
+  if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level);
 }
 
 /** A chord; `hand` is what this returned for the chord before (the ensemble's harpsichord moves little). */

@@ -1,7 +1,7 @@
 // The balance of the voices and the dynamics. Measured in recordings of baroque concertos, the lowest register is
 // about 3 dB weaker in solos than in tuttis, in the hardest ones more than 10 dB, and the loudness moves by about
 // 13 dB within a movement; plain synthesis is much more even than that. Pure.
-import type { Continuo } from './ensemble';
+import { rightHand, type Continuo } from './ensemble';
 import type { LineNote } from './models';
 import type { Decoration } from './diminution';
 import type { Phrase } from './phrases';
@@ -38,7 +38,7 @@ export function mix(lines: LineNote[], s: Omit<MixSettings, 'continuo'>, form: '
     const way = (n.start - p.from) / (p.to - p.from);
     const loud = p.base + (p.swell > 0 ? p.swell * (way - 1) : p.swell * way);
     const voice = n.role === 'bass' ? bass + p.bass : n.role === 'top' ? top : middle;
-    return { ...n, level: (n.level ?? 1) * factor(loud + voice) };
+    return { ...n, level: (n.level ?? 1) * factor(loud + voice), ...(n.hand ? { hand: { ...n.hand, level: factor(loud + middle) } } : {}) };
   });
 }
 
@@ -84,7 +84,7 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
 }
 
 /** For comparing: the bass in front, everything else behind it. */
-export const bassInFront = (lines: LineNote[]): LineNote[] => lines.map((n) => ({ ...n, level: n.role === 'bass' ? 1.4 : 0.35 }));
+export const bassInFront = (lines: LineNote[]): LineNote[] => lines.map((n) => ({ ...n, level: n.role === 'bass' ? 1.4 : 0.35, ...(n.hand ? { hand: { ...n.hand, level: 0.35 } } : {}) }));
 
 /**
  * Articulation and stress: repeated and leaping quavers are detached, as bows and quills do; semiquavers stay bound.
@@ -100,9 +100,26 @@ export function phrased(lines: LineNote[]): LineNote[] {
   });
 }
 
+/** The keyboard realises the bass, one chord for each harmony, while the other voices have their figures. */
+function realised(lines: LineNote[], p: Phrase): LineNote[] {
+  let hand: number[] = [];
+  const chords = p.harmonies.map((h) => ({ at: h.at, dur: h.dur, notes: (hand = rightHand(h.voices.map((v) => v.m), hand)) }));
+  const struck = new Set<number>();
+  // the bass strikes it, or where it is held over any other voice
+  return [...lines].sort((a, b) => a.start - b.start || Number(b.role === 'bass') - Number(a.role === 'bass')).map((n) => {
+    const i = chords.findIndex((c) => Math.abs(c.at - n.start) < 1e-6);
+    if (i < 0 || struck.has(i)) return { ...n, hand: { notes: [], dur: 0 } };
+    struck.add(i);
+    return { ...n, hand: { notes: chords[i].notes, dur: Math.min(2, chords[i].dur) } };
+  });
+}
+
 /** A passage as it is played: articulation, continuo, balance and dynamics. */
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
-  const lines = decoration === 'none' ? p.lines : phrased(p.lines);
-  return mix(ensemble ? continuo(lines, s.continuo, parts, decoration === 'upper' || decoration === 'both') : lines, s, p.form, parts.map((y) => y.from));
+  const upper = decoration === 'upper' || decoration === 'both';
+  let lines = decoration === 'none' ? p.lines : phrased(p.lines);
+  if (ensemble) lines = continuo(lines, s.continuo, parts, upper);
+  if (ensemble && upper) lines = realised(lines, p);
+  return mix(lines, s, p.form, parts.map((y) => y.from));
 }

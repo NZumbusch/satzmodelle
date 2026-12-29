@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bassInFront, continuo, mix, raised, type Balance } from './mix';
+import { DEFAULT_MIX, arrange, bassInFront, continuo, mix, raised, type Balance } from './mix';
 import { MODELS, modelQuestion } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
@@ -8,6 +8,17 @@ const mean = (l: typeof lines, role: string) => { const x = l.filter((n) => n.ro
 const share = (bass: Balance, form: 'tutti' | 'solo') => { const l = mix(lines, { bass, dynamics: false }, form, [0, 4], () => 0.5); return mean(l, 'bass') / mean(l, 'top'); };
 
 describe('mix', () => {
+  it('a decorated passage has one chord of the keyboard for each harmony and keeps its written lengths', () => {
+    for (const decoration of ['upper', 'both'] as const) for (let i = 0; i < 20; i++) {
+      const p = makePhrase({ ...DEFAULT_PHRASES, decoration }, i % 2 ? 'solo' : 'tutti', false)!;
+      const l = arrange(p, { ...DEFAULT_MIX, dynamics: true }, decoration, true), hands = l.filter((n) => n.hand!.notes.length);
+      expect(new Set(hands.map((n) => n.start)).size).toBe(hands.length);
+      expect(hands.length).toBeGreaterThan(p.harmonies.length * 0.9);
+      for (const n of hands) { const h = p.harmonies.find((x) => Math.abs(x.at - n.start) < 1e-6)!; for (const m of n.hand!.notes) expect(h.voices.map((v) => v.m % 12)).toContain(m % 12); }
+      expect(l.reduce((s, n) => s + n.dur, 0)).toBeCloseTo(p.lines.reduce((s, n) => s + n.dur, 0));
+      for (const n of l) expect(n.gate).toBeGreaterThan(0.6);
+    }
+  });
   it('leaves a clear and even sound alone', () => {
     expect(mix(lines, { bass: 'clear', dynamics: false }, 'tutti', [0])).toBe(lines);
   });

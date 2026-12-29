@@ -95,6 +95,11 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
     return [chord(k, 4, x < 0.6 ? 'seventh' : 'root', 1)];
   };
   const I = chord(k, 0, 'root', 2);
+  // 3 – 4 – 5 – 1 in the bass, the usual close of a ritornello
+  const quick = (): Chord[] => [chord(k, 0, 'sixth', 0.5), pick([chord(k, 3, 'root', 0.5), chord(k, 1, 'sixth', 0.5)], r)];
+  // the Neapolitan sixth goes straight to the leading note
+  if (k.minor && [0, 5].includes(last) && r() < 0.15) return [{ bass: n(3), pairs: [[n(5), n(1, -1)]], dur: 1, root: 1 }, { bass: n(4), pairs: [[n(4), seven]], dur: 1, root: 4, dominant: true }, I];
+  if (((last === 4 && !sixth) || last === 5) && r() < 0.35) return [...quick(), ...V(), I];
   if (last === 4 && !sixth) return [chord(k, 0, r() < 0.5 ? 'sixth' : 'root', 1), pre(), ...V(), I];
   if ([1, 3].includes(last)) return [...(r() < 0.3 && last === 3 ? [chord(k, 1, 'sixth', 1)] : []), ...V(), I];
   if ([0, 5].includes(last)) return [pre(), ...V(), I];

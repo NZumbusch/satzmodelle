@@ -91,14 +91,15 @@ const SECTION_OF: Record<Role, Section> = { bass: 'cello', tenor: 'viola', alto:
 const roleAt = (place: number, voices: number): Role =>
   place === 0 ? 'bass' : place === voices - 1 ? 'top' : place === voices - 2 ? 'alto' : 'tenor';
 
-/** One note of a written part. Nothing is added; in the ensemble the harpsichord or the lute plays along with every voice. */
-export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord'): Played[] {
+/** One note of a written part. Nothing is added; `doubled`: in the ensemble the harpsichord or the lute plays along with every voice, otherwise only with the bass. */
+export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord', doubled = true): Played[] {
   const set = section(SECTION_OF[role], midi);
   if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }];
   const lead: Played = role === 'top' && midi >= FLUTE_FROM
     ? { set: 'flute', midi, delay: 0, level: 0.75 }
     : { set, midi, delay: 0, level: role === 'bass' ? 1 : 0.65 };
   if (by === 'viola') return [role === 'bass' ? { ...lead, set: section('viola', midi) } : lead];
+  if (!doubled && role !== 'bass') return [lead];
   return [lead, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
 }
 
@@ -115,3 +116,7 @@ export function roles(notes: { part: number; midi: number; start: number; dur: n
     return roleAt(sounding.filter((m) => m.midi < n.midi).length, sounding.length);
   });
 }
+
+/** The right hand of a figured bass, slightly broken from the bottom up. */
+export const chordal = (notes: number[], by: Continuo): Played[] =>
+  by === 'viola' ? [] : notes.map((midi, i) => ({ set: by, midi, delay: (by === 'lute' ? 0.03 : 0.018) * i, level: 0.42 }));
