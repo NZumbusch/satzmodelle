@@ -74,7 +74,8 @@ describe('phrases', () => {
     for (const x of all) {
       const [d, t] = x.p.harmonies.slice(-2), tonic = x.p.end.pc;
       expect(mod(t.voices[0].m, 12), where(x, 0)).toBe(tonic);
-      expect(mod(d.voices[0].m, 12)).toBe(mod(tonic + 7, 12));
+      // an epilogue may hold the tonic in the bass
+      expect(mod(d.voices[0].m, 12)).toBe(d.pedal && x.form === 'tutti' ? tonic : mod(tonic + 7, 12));
       expect(d.voices.map((p) => mod(p.m, 12))).toContain(mod(tonic + 11, 12));
       if (x.form === 'solo') expect(x.p.end).not.toEqual(x.p.key);
     }
@@ -170,7 +171,7 @@ describe('phrases', () => {
   it('ordinary chords without a sequence, and rounds', () => {
     for (let i = 1; i < 40; i++) {
       const p = makePhrase(set({}), 'tutti', i % 2 === 0, random(i), null)!;
-      expect(p.parts.map((x) => x.id).slice(1)).toEqual(['chords', 'cadence']);
+      expect(p.parts.map((x) => x.id).slice(1, 3)).toEqual(['chords', 'cadence']);
       const round = phraseRound(set({ form: 'both', decoration: 'both' }), 'both', random(i));
       expect(round.length).toBe(5);
       expect(round.map((x) => x.form)).toEqual(['tutti', 'solo', 'tutti', 'solo', 'tutti']);

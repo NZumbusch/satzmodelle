@@ -87,8 +87,12 @@ follow from that and from feedback while using it on a tablet.
   resolved. Diminutions come in levels and can be taken away afterwards.
 - **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
   or accompanies, and tuttis and solos have their own: repeated notes and broken chords, octaves in the bass; in solos
-  bariolage, waves of scales and repeated quavers, now and then syncopated. The choice follows a real concerto
-  note by note and the density and intervals of eleven recordings: a solo has a calmer bass and often held middle voices.
+  bariolage, waves of scales and repeated quavers, now and then syncopated. Figures and their weights follow a count of
+  36 fast movements from opp. 6 and 8 and of the sequences in them, not single passages: in tuttis the violins often go
+  together, in solos the bass is calmer and the middle voice held, after the beat or silent.
+- **A tutti may begin in unison and end with an epilogue**, as about every tenth bar of the tuttis is in unison. The
+  score then says "unis." and the keyboard adds no chord: the harmony is to be heard from the bass alone.
+- **Violins lead the tuttis**, solos belong to them or to the flute. A long note before a close may have a trill.
 - **Falling fifths vary as in the concertos**: about a third have applied dominants, rising pairs nearly half. A solo may
   close with the rule of the octave or a dominant pedal, a major key may borrow the chords before its last dominant
   from the minor. The name of the model stays the same, the score shows the difference.

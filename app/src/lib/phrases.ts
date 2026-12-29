@@ -72,6 +72,9 @@ function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
     () => [I(), chord(k, 4, 'sixfive', 1), I(1)],
     () => [I(), chord(k, 0, 'sixth', 1), chord(k, 4, 'sixth', 1), I()],
     () => [I(3), chord(k, 4, 'root', 1), I()],
+    () => [I(), chord(k, 3, 'root', 1), chord(k, 4, 'root', 1), I()],
+    // the bass climbs to the third and comes back over the leading note
+    (): Chord[] => [I(), { bass: n(1), pairs: [[seven, n(3)]], dur: 1, root: 6, dominant: true }, chord(k, 0, 'sixth', 1), chord(k, 4, 'sixfive', 1), I(1)],
   ], r)();
 }
 
@@ -117,6 +120,17 @@ function dominantPedal(k: SpelledKey): Chord[] {
     { bass: n(4), pairs: [[seven, n(1)]], dur: 1, root: 4, dominant: true }, { bass: n(4), pairs: [[n(0), n(2)]], dur: 1, root: 0, pedal: true },
     { bass: n(4), pairs: [[seven, n(1)]], dur: 1, root: 4, dominant: true }, { bass: n(4), pairs: [[seven, n(3)]], dur: 1, root: 4, dominant: true }, chord(k, 0, 'root', 2),
   ];
+}
+
+/** What follows the cadence of a ritornello: the close once more, or the tonic held in the bass. */
+function epilogue(k: SpelledKey, r: Random): Chord[] {
+  const n = (s: number) => pitch(k, s), seven = pitch(k, 6, k.minor ? 1 : 0), I = chord(k, 0, 'root', 2);
+  return pick([
+    () => [chord(k, 0, 'sixth', 0.5), r() < 0.5 ? chord(k, 3, 'root', 0.5) : chord(k, 1, 'sixth', 0.5), chord(k, 4, 'root', 1), I],
+    () => [chord(k, 3, 'root', 1), chord(k, 4, 'root', 1), I],
+    (): Chord[] => [{ bass: n(0), pairs: [[n(3), n(5)]], dur: 1, root: 3, pedal: true }, { bass: n(0), pairs: [[seven, n(3)]], dur: 1, root: 4, pedal: true }, I],
+    () => climb(k),
+  ], r)();
 }
 
 /** The bass climbs from the tonic to the dominant, then the close: the rule of the octave as a cadence. */
@@ -347,6 +361,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
     const close = cadence(key, list.at(-1)!.chord.root, r), end = close && land(close, length(), r);
     if (!end) return null;
     add('cadence', key, end);
+    if (r() < 0.3) add('confirm', key, epilogue(key, r));
     return { list, parts, end: key };
   }
   if (!id || !run(id, false)) return null;
