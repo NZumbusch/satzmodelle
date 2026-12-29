@@ -18,13 +18,16 @@ export function bassDegree(h: Harmony): number | null {
   return alter === 0 || (alter === 1 && h.key.minor && step === 6) ? step + 1 : null;
 }
 
+/** A dominant of another step than the tonic: the key would be doubtful. */
+const applied = (h: Harmony) => !!h.dominant && ![4, 6].includes(h.root);
+
 /** Where a passage may stop: never while it is still open which key it is. */
 export function stops(p: Phrase): { stop: number; degree: number; away: boolean }[] {
   const changed = p.harmonies.findIndex((h) => !same(h.key, p.key));
   const settled = changed < 0 ? Infinity : p.harmonies.findIndex((h, i) => i >= changed && h.root === 4 && h.dominant);
   return p.harmonies.slice(0, -1).flatMap((h, stop) => {
     const degree = bassDegree(h), away = stop > settled;
-    return stop < FIRST || degree === null || (changed >= 0 && stop >= changed && !away) ? [] : [{ stop, degree, away }];
+    return stop < FIRST || degree === null || applied(h) || (changed >= 0 && stop >= changed && !away) ? [] : [{ stop, degree, away }];
   });
 }
 

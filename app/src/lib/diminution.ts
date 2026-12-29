@@ -15,12 +15,12 @@ const GRID = 8;
 /** Notes with their lengths in semiquavers; no pitch: a rest. `tie`: goes on from the same note before it. */
 type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
 
-type Upper = 'hold' | 'repeat' | 'broken' | 'mixed' | 'turn' | 'run' | 'corta' | 'sigh' | 'suspend' | 'quavers' | 'bariolage' | 'alternate' | 'wave' | 'climb' | 'close';
+type Upper = 'offbeat' | 'hold' | 'repeat' | 'broken' | 'mixed' | 'turn' | 'run' | 'corta' | 'sigh' | 'suspend' | 'quavers' | 'bariolage' | 'alternate' | 'wave' | 'climb' | 'close';
 type Low = 'hold' | 'repeat' | 'octaves' | 'broken' | 'walk' | 'scale' | 'breath' | 'crotchets';
 /** A motif is two figures in turn, with its weight. */
 type Motif<T> = [T, T, number];
 const TOP: Record<Form, Motif<Upper>[]> = {
-  tutti: [['repeat', 'broken', 5], ['broken', 'repeat', 3], ['broken', 'broken', 3], ['mixed', 'mixed', 2], ['corta', 'broken', 2], ['corta', 'corta', 1], ['sigh', 'sigh', 2], ['repeat', 'run', 1], ['turn', 'turn', 1]],
+  tutti: [['repeat', 'broken', 5], ['broken', 'repeat', 3], ['broken', 'broken', 3], ['mixed', 'mixed', 2], ['corta', 'broken', 2], ['corta', 'corta', 1], ['sigh', 'sigh', 2], ['repeat', 'run', 1], ['turn', 'turn', 1], ['offbeat', 'offbeat', 2], ['offbeat', 'broken', 1]],
   solo: [['bariolage', 'bariolage', 3], ['wave', 'wave', 3], ['alternate', 'alternate', 2], ['broken', 'broken', 2], ['climb', 'bariolage', 2], ['turn', 'broken', 2], ['run', 'run', 2], ['repeat', 'broken', 1]],
 };
 const CADENCE: Motif<Upper>[] = [['repeat', 'broken', 2], ['corta', 'quavers', 2], ['broken', 'broken', 2], ['turn', 'quavers', 1], ['run', 'run', 1]];
@@ -97,6 +97,8 @@ function upperFigure(id: Upper, cell: Cell, v: 1 | 2, tied: boolean): Figure | n
     }
     // two quavers, a breath, and the next note already as an upbeat
     case 'sigh': return n < 8 ? each(2, [t, c]) : [...each(2, [t, c]), { p: null, n: 2 }, { p: soon, n: 2 }];
+    // syncopated: the longer notes fall between the beats
+    case 'offbeat': return n < 8 ? null : [{ p: t, n: 2 }, { p: t, n: 4 }, ...(n > 8 ? [{ p: c, n: 4 }] : []), { p: n > 8 ? t : c, n: 2 }];
     case 'suspend':
       if (!tied) return [{ p: t, n }];
       return [{ p: t, n: 2, tie: true }, ...each(2, ({ 4: [c], 8: [low, c, t], 12: [low, c, t, c, t] } as Record<number, Pitch[]>)[n] ?? [])];

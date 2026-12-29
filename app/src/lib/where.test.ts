@@ -13,6 +13,7 @@ describe('where am I', () => {
       degrees.add(q.degree);
       if (q.away) away++;
       expect(q.degree).toBe(bassDegree(last));
+      expect(!last.dominant || [4, 6].includes(last.root)).toBe(true);
       expect(q.key).toBe(last.key);
       expect(q.key === q.phrase.key).toBe(!q.away);
       if (q.away) expect(h.slice(0, q.stop).some((x) => x.key === q.key && x.root === 4 && x.dominant)).toBe(true);

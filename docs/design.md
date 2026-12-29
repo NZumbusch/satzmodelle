@@ -87,7 +87,10 @@ follow from that and from feedback while using it on a tablet.
   resolved. Diminutions come in levels and can be taken away afterwards.
 - **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
   or accompanies, and tuttis and solos have their own: repeated notes and broken chords, octaves in the bass; in solos
-  bariolage, waves of scales and repeated quavers. The choice follows the note values and intervals of a real concerto.
+  bariolage, waves of scales and repeated quavers, now and then syncopated. The choice follows the note values and intervals of a real concerto.
+- **Falling fifths vary as in the concertos**: about a third have applied dominants, rising pairs nearly half. A solo may
+  close with the rule of the octave or a dominant pedal, a major key may borrow the chords before its last dominant
+  from the minor. The name of the model stays the same, the score shows the difference.
 - **The balance can be made harder.** As in recordings the bass can be weaker, more so in solos, and parts loud or soft.
   It is even by default; with the solution the bass can be brought to the front.
 - **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
@@ -97,7 +100,7 @@ follow from that and from feedback while using it on a tablet.
 - **Some decorated passages are in 3/4**, as several of the concertos: one harmony then lasts a bar of three crotchets.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
 - **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos whether the home key was
-  left. It never stops while the key is still open, that is before the first dominant of the new key.
+  left. It never stops on an applied dominant or while the key is still open, that is before the first dominant of the new key.
 - **Satzmodelle auf Zeit**: one play, a tap as soon as the model is recognised. Only right answers enter the average.
 - **Easy, medium, hard, own choice.** One tap starts a round; degrees, sequences, bass and continuo only show under
   *eigene Wahl*, which no level ever changes. After nine of ten right the next level is suggested.
