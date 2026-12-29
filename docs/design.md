@@ -85,10 +85,15 @@ follow from that and from feedback while using it on a tablet.
   lengthened. Sequences may start on either half, which is good practice; the harmonic rhythm is not shaped further.
 - **A sequence enters only where it is prepared.** No parallel fifths or octaves, dissonances are prepared and
   resolved. Diminutions come in levels and can be taken away afterwards.
+- **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
+  or accompanies, and tuttis and solos have their own: repeated notes and broken chords, octaves in the bass; in solos
+  bariolage, waves of scales and repeated quavers. The choice follows the note values and intervals of a real concerto.
 - **The balance can be made harder.** As in recordings the bass can be weaker, more so in solos, and parts loud or soft.
   It is even by default; with the solution the bass can be brought to the front.
 - **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
   keeps the written register, as the dictation asks for the bass and not for its octave.
+- **The keyboard plays a figured bass** in decorated passages, one chord for each harmony, and does not double the figures.
+  "Medium" is the pace of a recorded allegro.
 - **The solution is a score of all voices**, with figures and marked dissonances, so that the voice leading can be read.
 - **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos whether the home key was
   left. It never stops while the key is still open, that is before the first dominant of the new key.

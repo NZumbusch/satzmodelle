@@ -6,8 +6,8 @@
   import { itemName, mixedText } from '../lib/labels';
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
   import { arrange } from '../lib/mix';
-  import { TEMPI, type LineNote } from '../lib/models';
-  import { excerpt, spelledKeyName } from '../lib/phrases';
+  import type { LineNote } from '../lib/models';
+  import { PACE, excerpt, spelledKeyName } from '../lib/phrases';
   import { pauseActive } from '../lib/playback';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
@@ -41,7 +41,7 @@
 
   function sound(sounds: Sound[], lines: LineNote[] = []) {
     pauseActive();
-    playSounds(sounds, settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
+    playSounds(sounds, settings.synthVoice, 1, { lines, beat: PACE[s.tempo] });
   }
   const hear = (cadence: boolean) => q && sound(cadence ? [...cadenceSounds(q.phrase.key), { notes: [], seconds: 0.6 }] : [], q.lines);
   /** the tonic, then a degree */

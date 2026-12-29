@@ -194,6 +194,8 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
   const held: (LineNote | null)[] = [null, null, null];
   const before = (i: number, v: number) => h[i - 1]?.voices[v].m === h[i].voices[v].m;
 
+  // parts contrast above, while the bass likes to go on as it began
+  let above: Motif<Upper> | null = null, beneath: Motif<Low> | null = null;
   for (const part of parts) {
     const cells: Cell[] = [];
     for (let i = part.from; i < part.to; i++) {
@@ -238,11 +240,13 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
 
     let best: (Figure[] | null)[] = [], motif = null as Parameters<typeof wanted>[1] | null, missing = Infinity;
     for (let i = 0; i < TRIES && missing > cells.length / 6; i++) {
-      const top = upper ? pick(tops) : hold;
-      const m = { bass: low ? pick(BASS[closing ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 };
+      const fresh = tops.filter((x) => !above || x[0] !== above[0] || x[1] !== above[1]);
+      const top = upper ? pick(fresh) : hold, go = beneath && r() < 0.5;
+      const m = { bass: low ? go ? beneath! : pick(BASS[closing ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 };
       const all = cells.map((c) => figures(c, ...wanted(c, m))), miss = all.filter((x) => !x).length;
       if (miss < missing) [best, motif, missing] = [all, m, miss];
     }
+    [above, beneath] = [motif!.top, motif!.bass];
     cells.forEach((c, i) => {
       let chosen = best[i];
       if (!chosen) {

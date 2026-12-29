@@ -2,10 +2,12 @@
 // modulation through one or two sequences (solo). The upper voices are found by searching for the smoothest
 // way through all chords; a sequence only enters where its dissonances are prepared. Pure.
 import { decorate, type Decoration } from './diminution';
-import { slice, type LineNote } from './models';
+import { slice, type LineNote, type Tempo } from './models';
 import { NATURAL, SEQUENCES, WEIGHT, mod, pitch, sequence, startsOf, up, type Chord, type Pitch, type SequenceId, type SpelledKey } from './sequences';
 
 export type Random = () => number;
+/** Seconds of a minim. A Vivaldi allegro takes about one; semiquavers need more time than held chords. */
+export const PACE: Record<Tempo, number> = { slow: 1.3, medium: 1, fast: 0.75 };
 export type Form = 'tutti' | 'solo';
 export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean }
 export const DEFAULT_PHRASES: PhraseSettings = {
@@ -106,6 +108,15 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
   return null;
 }
 
+/** The dominant held in the bass with the tonic passing over it, as before the end of many solos. */
+function dominantPedal(k: SpelledKey): Chord[] {
+  const n = (s: number) => pitch(k, s), seven = pitch(k, 6, k.minor ? 1 : 0);
+  return [
+    { bass: n(4), pairs: [[seven, n(1)]], dur: 1, root: 4, dominant: true }, { bass: n(4), pairs: [[n(0), n(2)]], dur: 1, root: 0, pedal: true },
+    { bass: n(4), pairs: [[seven, n(1)]], dur: 1, root: 4, dominant: true }, { bass: n(4), pairs: [[seven, n(3)]], dur: 1, root: 4, dominant: true }, chord(k, 0, 'root', 2),
+  ];
+}
+
 /** Half notes in a bar. */
 export const BAR = 2;
 /**
@@ -166,7 +177,9 @@ function slots(list: { chord: Chord; key: SpelledKey; block: number }[], form: F
     }
     if (!i || list[i - 1].block !== x.block) {
       const own = list.filter((y) => y.block === x.block).map((y) => y.chord.bass.m);
-      const fits = [-1, 0, 1].filter((o) => Math.min(...own) + 12 * o >= 35 && Math.max(...own) + 12 * o <= 64);
+      // from the low C of the cello up, a semitone below it only if nothing else is left
+      const from = (low: number) => [-1, 0, 1].filter((o) => Math.min(...own) + 12 * o >= low && Math.max(...own) + 12 * o <= 64);
+      const fits = from(36).length ? from(36) : from(35);
       shift = fits.length ? fits.reduce((a, b) => (Math.abs(x.chord.bass.m + 12 * b - last) < Math.abs(x.chord.bass.m + 12 * a - last) ? b : a)) : 0;
     }
     const b = up(x.chord.bass, 7 * shift, 12 * shift);
@@ -337,7 +350,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   if (!end) return null;
   add('cadence', key, end);
   // the new key is confirmed
-  add('confirm', key, [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);
+  add('confirm', key, r() < 0.4 ? dominantPedal(key) : [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);
   return { list, parts, end: key };
 }
 

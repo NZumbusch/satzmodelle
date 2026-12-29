@@ -72,8 +72,8 @@ backup imported twice give the same attempts.
 | `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
 | `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
 | `phrases.ts` | passages: opening, sequence or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
-| `diminution.ts` | figures for the upper voice and the bass, with a check for parallels (pure, tested) |
-| `mix.ts` | balance of bass, middle and top, and dynamics, as levels of the notes (pure, tested) |
+| `diminution.ts` | motifs of figures for all three voices; of several the one that fits most chords, with checks for parallels and clashes (pure, tested) |
+| `mix.ts` | balance of bass, middle and top, dynamics and articulation, and the chords of the keyboard, as marks on the notes (pure, tested) |
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
 | `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
 | `markers.ts` | markers per track, sections between markers |

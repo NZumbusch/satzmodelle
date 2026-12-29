@@ -3,8 +3,8 @@
   import { onDestroy, onMount } from 'svelte';
   import Score from './Score.svelte';
   import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
-  import { TEMPI, type LineNote } from '../lib/models';
-  import { excerpt, phraseRound, spelledKeyName, type Part, type Phrase } from '../lib/phrases';
+  import type { LineNote } from '../lib/models';
+  import { PACE, excerpt, phraseRound, spelledKeyName, type Part, type Phrase } from '../lib/phrases';
   import { arrange, bassInFront } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
@@ -43,7 +43,7 @@
   function play(lines: LineNote[], cadence?: Phrase) {
     pauseActive();
     if (open && front) lines = bassInFront(lines);
-    playSounds(cadence ? [...cadenceSounds(cadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: TEMPI[s.tempo] });
+    playSounds(cadence ? [...cadenceSounds(cadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: PACE[s.tempo] });
   }
   function hear(cadence: boolean) {
     if (!p) return;
