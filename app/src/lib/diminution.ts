@@ -24,7 +24,7 @@ type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
  * In 3/4 the first half is played twice; where no note begins in the middle, the form for three crotchets follows a |.
  */
 type Shape = string;
-const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', CLOSE = '6t2x|4t6t2x', SUSPEND = '2~lkt';
+const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', SUSPEND = '2~lkt';
 /** A motif is one to four figures in turn. */
 interface Motif { figures: Shape[]; weight: number }
 /** "weight figure" or "weight figure figure" */
@@ -65,6 +65,8 @@ const TOGETHER = 0.2;
 const RUNS = motifs('2 tdtuvutd', '2 2t1edtuvw', '2 tuvwyvut', '2 tdefedtu', '2 tdefghio', '1 tuvutdtu', '2 tdtuPQRS', '2 tkKktdtu 2tttt', '2 tklktdtu', '1 toihgfed 2tttt');
 const CALM = motifs('4 2tttt', '3 4tt', '2 ~', '2 2tttS', '1 4t2t.');
 const EXCHANGE: Record<Form, number> = { tutti: 0.16, solo: 0.05 };
+/** The last dominant: a long note, often with a trill, that goes to the tonic early, or 2 – 7 – 1. */
+const CLOSES = motifs('4 6t2x|4t6t2x', '1 4t2t1tx', '2 4tk');
 const TRIES = 24;
 /** How low and how high the figures of the voices go. */
 const LIMITS: [number, number][] = [[36, 64], [50, 84], [55, 89]];
@@ -98,7 +100,7 @@ interface Cell { h: Harmony; /** voices that follow */ next: Harmony; at: number
 /** The figure of one voice (0 the bass) in a cell; null where it does not fit there. `tied`: its note was already there. */
 function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null {
   const { h, next, n } = c, t = h.voices[v], x = next.voices[v];
-  if (shape === HOLD || ![4, 8, 12].includes(n)) return [{ p: t, n, tie: true }];
+  if (shape === HOLD || ![4, 8, 12].includes(n)) return [{ p: t, n, tie: shape === HOLD || n > 2 }];
   const [whole, three] = shape.split('|');
   const list: { id: string; n: number }[] = [];
   let size = 1;
@@ -259,12 +261,12 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       if (!simple(...shapes) && all.some((x, v) => awkward(x.at(-1)!.p, c.next.voices[v]))) return null;
       return shapes.every((x) => x === HOLD) ? all : parallels(all, c.next.voices) || harsh(all, c.h) ? null : all;
     });
-    const wanted = (c: Cell, m: { bass: Motif; alto: Motif; top: Motif; close: boolean }): [Shape, Shape, Shape] => {
+    const wanted = (c: Cell, m: { bass: Motif; alto: Motif; top: Motif; close: Shape | null }): [Shape, Shape, Shape] => {
       if (c.n > whole || !h[index(c) + 1]) return [HOLD, HOLD, HOLD];
       // a bass note that is held over as a dissonance is not left
-      const fixed = low && (c.h.bassDissonant || c.next.bassDissonant), close = m.close && c.last;
+      const fixed = low && (c.h.bassDissonant || c.next.bassDissonant), close = c.last && m.close && (c.n === 4 ? '3t1x' : m.close);
       const turn = ({ figures: f }: Motif) => f[c.k % f.length];
-      return [fixed ? REPEAT : turn(m.bass), close ? REPEAT : turn(m.alto), close ? CLOSE : turn(m.top)];
+      return [fixed ? REPEAT : turn(m.bass), close ? REPEAT : turn(m.alto), close || turn(m.top)];
     };
 
     const run = low && upper && !closing && r() < EXCHANGE[form];
@@ -272,7 +274,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     for (let i = 0; i < TRIES && missing > cells.length / 6; i++) {
       const fresh = tops.filter((x) => x.figures[0] !== above?.figures[0]);
       const go = beneath && r() < 0.5, top = upper ? run ? pick(CALM) : varied(fresh) : hold;
-      const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : varied(BASS[closing && form === 'tutti' ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 };
+      const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : varied(BASS[closing && form === 'tutti' ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 ? pick(CLOSES).figures[0] : null };
       const all = cells.map((c) => figures(c, ...wanted(c, m))), miss = all.filter((x) => !x).length;
       if (miss < missing) [best, motif, missing] = [all, m, miss];
     }

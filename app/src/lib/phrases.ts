@@ -113,6 +113,15 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
   return null;
 }
 
+/** Closes that hurry at the end, with a harmony on each quaver, as in op. 8 no. 6. */
+function hurried(chords: Chord[], k: SpelledKey, r: Random): Chord[] {
+  const [pre, V, I] = chords.slice(-3), tonic = chord(k, 0, 'root', 0.25), IV = chord(k, 3, 'root', 0.25);
+  if (r() < 0.7 || V?.root !== 4) return chords;
+  if (V.dur === 2) return [...chords.slice(0, -2), { ...V, dur: 1 }, tonic, IV, { ...V, dur: 0.5 }, I];
+  if (V.dur === 1 && pre.dur === 1 && pre.root === 3) return [...chords.slice(0, -3), { ...pre, dur: 0.5 }, chord(k, 4, 'sixth', 0.5), tonic, chord(k, 0, 'sixth', 0.25), IV, { ...V, dur: 0.25 }, I];
+  return chords;
+}
+
 /** The dominant held in the bass with the tonic passing over it, as before the end of many solos. */
 function dominantPedal(k: SpelledKey): Chord[] {
   const n = (s: number) => pitch(k, s), seven = pitch(k, 6, k.minor ? 1 : 0);
@@ -360,7 +369,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
     if (id) { if (!run(id, true)) return null; } else add('chords', key, ordinary(key, r));
     const close = cadence(key, list.at(-1)!.chord.root, r), end = close && land(close, length(), r);
     if (!end) return null;
-    add('cadence', key, end);
+    add('cadence', key, hurried(end, key, r));
     if (r() < 0.3) add('confirm', key, epilogue(key, r));
     return { list, parts, end: key };
   }
@@ -374,7 +383,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   if (second && !run(second, true)) return null;
   const close = cadence(key, second ? list.at(-1)!.chord.root : goal.root!, r), end = close && land(close, length(), r);
   if (!end) return null;
-  add('cadence', key, end);
+  add('cadence', key, hurried(end, key, r));
   // the new key is confirmed
   const how = r();
   add('confirm', key, how < 0.35 ? dominantPedal(key) : how < 0.6 ? climb(key) : [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);

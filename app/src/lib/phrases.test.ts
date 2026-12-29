@@ -89,7 +89,8 @@ describe('phrases', () => {
       expect(mod(tonic.at, BAR * long), where(x, tonic.at)).toBe(0);
       let dominant = 0;
       while (chords.at(-1)?.root === 4) dominant += chords.pop()!.dur;
-      expect([long, 2 * long], where(x, tonic.at)).toContain(dominant);
+      // a hurried close has harmonies on the quavers
+      expect([long / 4, long / 2, long, 2 * long], where(x, tonic.at)).toContain(dominant);
     }
   });
   it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {
