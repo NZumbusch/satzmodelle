@@ -1,0 +1,62 @@
+<script lang="ts">
+  // The solution of a passage: its parts with their scores, each can be heard.
+  import Score from './Score.svelte';
+  import { playSounds } from '../lib/cadence';
+  import { bassInFront } from '../lib/mix';
+  import type { LineNote } from '../lib/models';
+  import { excerpt, type Part, type Phrase } from '../lib/phrases';
+  import { pauseActive } from '../lib/playback';
+  import { SEQUENCES, type SequenceId } from '../lib/sequences';
+  import { settings, t } from '../lib/state.svelte';
+
+  let { p, beat, decorated, until, plain = $bindable(false), front = $bindable(false) }: {
+    p: Phrase; /** seconds of a half note */ beat: number; /** there are figures that can be left out */ decorated: boolean; /** the last chord that was heard */ until?: number; plain?: boolean; front?: boolean;
+  } = $props();
+
+  const stop = $derived(until === undefined ? p.harmonies.length : until + 1);
+  const isSequence = (x: string): x is SequenceId => (SEQUENCES as readonly string[]).includes(x);
+  const partName = (x: Part) => t(isSequence(x.id) ? `seq.${x.id}` : `phr.part.${x.id}`);
+  const place = (i: number) => {
+    const last = p.parts.length - 1;
+    if (p.form === 'tutti') return t(!i || (i === 1 && p.parts[1].again) ? 'phr.place.vordersatz' : i === last || p.parts[i].id === 'confirm' ? 'phr.place.epilog' : 'phr.place.fortspinnung');
+    return t(i === 0 ? 'phr.place.old' : i >= last - 1 ? 'phr.place.new' : 'phr.place.modulation');
+  };
+  function play(lines: LineNote[]) {
+    pauseActive();
+    playSounds([], settings.synthVoice, 1, { lines: front ? bassInFront(lines) : lines, beat });
+  }
+</script>
+
+{#if decorated}
+  <label class="check"><input type="checkbox" bind:checked={plain} />{t('phr.plain')}</label>
+{/if}
+<label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
+{#each p.parts as part, i}{#if !part.again && part.from < stop}
+  {@const end = Math.min(part.to, stop)}
+  {@const to = Math.min(part.to + 1, stop)}
+  {@const from = p.harmonies[part.from].at}
+  <div class="part">
+    <div class="head">
+      <span><span class="muted small">{place(i)}</span><strong>{partName(part)}</strong>{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>
+      <button class="btn" aria-label={t('phr.hear', { part: partName(part) })} onclick={() => play(excerpt(p, part.from, end, !plain))}>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+      </button>
+    </div>
+    <Score notes={excerpt(p, part.from, to, !plain)} times={p.harmonies.slice(part.from, to).map((h) => h.at - from)} key={part.key} split
+      ends={to > end ? p.harmonies[end].at - from : undefined} onplay={(k) => play(excerpt(p, part.from + k, part.from + k + 1, false))} />
+    {#if isSequence(part.id)}<p class="muted small">{t(`seq.${part.id}.hint`)}</p>{/if}
+  </div>
+{/if}{/each}
+<p class="muted small">{t('score.legend')} {t('phr.pale')}</p>
+
+<style>
+  p { margin: 0; }
+  .icon { width: 24px; height: 24px; fill: currentColor; }
+  .part { border-top: 1px solid var(--line); padding-top: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .head > span { display: flex; flex-direction: column; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+</style>

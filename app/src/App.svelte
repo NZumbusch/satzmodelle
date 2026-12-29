@@ -16,6 +16,7 @@
   import AttemptDetail from './components/AttemptDetail.svelte';
   import Dialog from './components/Dialog.svelte';
   import UpdateCard from './components/UpdateCard.svelte';
+  import RoundDetail from './components/RoundDetail.svelte';
   import StatsScreen from './components/StatsScreen.svelte';
   import { nav, back, home, lib, reloadLibrary, settings, t } from './lib/state.svelte';
   import { initNative } from './lib/native';
@@ -118,6 +119,8 @@
       <StatsScreen />
     {:else if route.name === 'attempt'}
       <AttemptDetail id={route.id} />
+    {:else if route.name === 'round'}
+      <RoundDetail id={route.id} />
     {:else if route.name === 'editor'}
       <ExerciseEditor id={route.id} />
     {/if}

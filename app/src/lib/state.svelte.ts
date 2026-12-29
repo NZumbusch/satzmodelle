@@ -189,7 +189,7 @@ export type Route =
   | { name: 'degrees' }
   | { name: 'library' }
   | { name: 'model'; id: string }
-  | { name: 'attempt'; id: string }
+  | { name: 'attempt'; id: string } | { name: 'round'; id: string }
   | { name: 'settings' }
   | { name: 'history'; view?: 'replay' | 'hearing' | 'concerts' }
   | { name: 'stats'; view?: 'replay' | 'hearing' | 'concerts' }

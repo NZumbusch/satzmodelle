@@ -1,17 +1,23 @@
 <script lang="ts">
   // A listening round in the history; a tap shows the single degrees, models or sequences.
+  import { hasExamples } from '../lib/db';
   import { itemName, mixedText, timeText } from '../lib/labels';
   import type { HearingRound } from '../lib/rounds';
-  import { settings, t } from '../lib/state.svelte';
+  import { go, settings, t } from '../lib/state.svelte';
 
   let { round: r }: { round: HearingRound } = $props();
   let open = $state(false);
+  let scores = $state(false);
+  async function toggle() {
+    open = !open;
+    if (open) scores = await hasExamples(r);
+  }
   const clock = (d: string) => new Date(d).toLocaleTimeString(settings.lang, { hour: '2-digit', minute: '2-digit' });
   const minutes = $derived(Math.round((Date.parse(r.endedAt) - Date.parse(r.startedAt)) / 60000));
   const share = $derived(r.ok / r.n);
 </script>
 
-<button class="arow" aria-expanded={open} onclick={() => (open = !open)}>
+<button class="arow" aria-expanded={open} onclick={toggle}>
   <span class="time">{clock(r.startedAt)}</span>
   <span class="what">
     <span class="name">{t(`deg.kind.${r.kind}`)}</span>
@@ -32,6 +38,7 @@
       <li><strong>{itemName(r.kind, x.id)}</strong> {x.ok}/{x.n}{timeText([x]) ? ` · ${timeText([x])}` : ''} <span class="muted">{mixedText(r.kind, x)}</span></li>
     {/each}
   </ul>
+  {#if scores}<button class="btn look" onclick={() => go({ name: 'round', id: r.id })}>{t('round.open')}</button>{/if}
 {/if}
 
 <style>
@@ -47,6 +54,7 @@
   .yes { color: var(--good); }
   .partly { color: var(--mid); }
   .no { color: var(--bad); }
+  .look { margin: 0 0 12px; }
   ul { list-style: none; margin: 0 0 10px; padding: 0 4px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
   @media (max-width: 560px) {
     .arow { grid-template-columns: minmax(0, 1fr) auto; }

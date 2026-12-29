@@ -1,15 +1,16 @@
 <script lang="ts">
   // Passages like in a Vivaldi concerto: listen, write the bass on paper, then compare it with the solution.
   import { onDestroy, onMount } from 'svelte';
-  import Score from './Score.svelte';
+  import PhraseScore from './PhraseScore.svelte';
   import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
   import type { LineNote } from '../lib/models';
-  import { PACE, excerpt, phraseRound, spelledKeyName, type Part, type Phrase } from '../lib/phrases';
+  import { PACE, phraseRound, spelledKeyName, type Phrase } from '../lib/phrases';
   import { arrange, bassInFront } from '../lib/mix';
   import { pauseActive } from '../lib/playback';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
+  import { slim, type Grade } from '../lib/examples';
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
   import { tally, type HearingRound } from '../lib/rounds';
   import { saveRound } from '../lib/rounds.svelte';
@@ -17,8 +18,7 @@
   let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
   const s = $derived(setup.phrases);
   let id = '', startedAt = '';
-  const GRADES = ['all', 'some', 'none'] as const;
-  type Grade = (typeof GRADES)[number];
+  const GRADES: Grade[] = ['all', 'some', 'none'];
 
   let round = $state.raw<Phrase[]>([]);
   let grades = $state<{ bass: Grade | null; models: Grade | null; plays: number }[]>([]);
@@ -30,12 +30,6 @@
   const p = $derived<Phrase | undefined>(round[at]);
   const g = $derived(grades[at]);
   const isSequence = (x: string): x is SequenceId => (SEQUENCES as readonly string[]).includes(x);
-  const partName = (x: Part) => t(isSequence(x.id) ? `seq.${x.id}` : `phr.part.${x.id}`);
-  const place = (x: Phrase, i: number) => {
-    const last = x.parts.length - 1;
-    if (x.form === 'tutti') return t(!i || (i === 1 && x.parts[1].again) ? 'phr.place.vordersatz' : i === last || x.parts[i].id === 'confirm' ? 'phr.place.epilog' : 'phr.place.fortspinnung');
-    return t(i === 0 ? 'phr.place.old' : i >= last - 1 ? 'phr.place.new' : 'phr.place.modulation');
-  };
 
   onMount(start);
   onDestroy(stopCadence);
@@ -79,7 +73,7 @@
       ok: done.filter((y) => y.bass === 'all' && y.models === 'all').length, bass: done.filter((y) => y.bass === 'all').length,
       plays: done.reduce((n, y) => n + y.plays, 0),
       items: tally(done.flatMap((y, i) => round[i].parts.filter((z) => isSequence(z.id)).map((z) => ({ id: z.id, ok: y.models === 'all' })))) as HearingRound['items'],
-    });
+    }, { kind: 'phrase', phrase: slim(round[at]), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right: g.bass === 'all' && g.models === 'all', bass: g.bass, models: g.models });
   }
   const next = $derived(round.length && grades.filter((x) => x.bass === 'all' && x.models === 'all').length >= round.length * 0.9 ? harder(level) : undefined);
   function raise() {
@@ -111,26 +105,7 @@
     {:else}
       <h2>{t('phr.solution')}</h2>
       {#if p.form === 'solo'}<p>{t('phr.keys', { from: spelledKeyName(p.key), to: spelledKeyName(p.end) })}</p>{/if}
-      {#if s.decoration !== 'none'}
-        <label class="check"><input type="checkbox" bind:checked={plain} />{t('phr.plain')}</label>
-      {/if}
-      <label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
-      {#each p.parts as part, i}{#if !part.again}
-        {@const to = Math.min(part.to + 1, p.harmonies.length)}
-        {@const from = p.harmonies[part.from].at}
-        <div class="part">
-          <div class="head">
-            <span><span class="muted small">{place(p, i)}</span><strong>{partName(part)}</strong>{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>
-            <button class="btn" aria-label={t('phr.hear', { part: partName(part) })} onclick={() => play(excerpt(p, part.from, part.to, !plain))}>
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-            </button>
-          </div>
-          <Score notes={excerpt(p, part.from, to, !plain)} times={p.harmonies.slice(part.from, to).map((h) => h.at - from)} key={part.key} split
-            ends={to > part.to ? p.harmonies[part.to].at - from : undefined} onplay={(k) => play(excerpt(p, part.from + k, part.from + k + 1, false))} />
-          {#if isSequence(part.id)}<p class="muted small">{t(`seq.${part.id}.hint`)}</p>{/if}
-        </div>
-      {/if}{/each}
-      <p class="muted small">{t('score.legend')} {t('phr.pale')}</p>
+      <PhraseScore {p} decorated={s.decoration !== 'none'} beat={PACE[s.tempo]} bind:plain bind:front />
       {#each ['bass', 'models'] as const as k}
         <div role="group" aria-label={t(`phr.grade.${k}`)}>
           <span class="lbl">{t(`phr.grade.${k}`)}</span>
@@ -163,12 +138,6 @@
   .change { display: flex; margin: 0 auto; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .icon { width: 24px; height: 24px; fill: currentColor; }
-  .part { border-top: 1px solid var(--line); padding-top: 12px; }
-  .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .head > span { display: flex; flex-direction: column; }
-  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
-  .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .muted { color: var(--muted); }
-  .small { font-size: 13px; }
 </style>

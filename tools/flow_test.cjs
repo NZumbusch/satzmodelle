@@ -51,6 +51,18 @@ async function record(p, ms = 700) {
 }
 const submit = async (p) => { await button(p, 'Abgeben').click(); await p.getByRole('heading', { name: 'Vergleichen' }).waitFor(); };
 const next = async (p) => { await p.locator('.nextbar .go').click(); };
+/** The questions of a round with their scores, from the history. */
+async function lookBack(p, kind, n) {
+  await button(p, 'Verlauf').click();
+  await p.locator('.arow', { hasText: kind }).first().click();
+  await button(p, 'Aufgaben und Noten ansehen').click();
+  await p.locator('.card li').nth(n - 1).waitFor();
+  assert.equal(await p.locator('.card li').count(), n);
+  await p.locator('.card li button').first().click();
+  await p.locator('.score svg').first().waitFor();
+  await button(p, 'Ohne Kadenz').click();
+  await p.getByRole('button', { name: /^Akkord 1 hören/ }).first().click();
+}
 const area = async (p, id) => { await button(p, 'Start').click(); await p.locator(`[data-area=${id}]`).click(); };
 async function start(p, kind = 'Frei üben') {
   await area(p, 'replay');
@@ -421,6 +433,7 @@ const tests = {
     await p.getByText('verwechselt mit Parallelismus').first().waitFor();
     await button(p, 'Auswahl ändern').click();
     await button(p, '10 Aufgaben starten').waitFor();
+    await lookBack(p, 'Satzmodelle', 10);
   },
 
   async 'degrees: passages answered on paper, with the solution as a score'(p) {
@@ -457,6 +470,8 @@ const tests = {
     }
     await p.getByText('Bass ganz richtig: 2 von 5').waitFor();
     await p.getByText('Modelle erkannt: 5 von 5').waitFor();
+    await lookBack(p, 'Vivaldi-Abschnitte', 5);
+    await p.getByLabel('Ohne Verzierungen hören').check();
   },
 
   async 'degrees: models against the clock'(p) {
@@ -495,11 +510,13 @@ const tests = {
       await p.getByRole('status').getByText(/Stufe [1-7] in .+-(Dur|Moll)/).waitFor();
       await button(p, 'Stufe 1').click(); // only plays now
       await p.getByRole('button', { name: /^Akkord 1 hören/ }).click();
+      const whole = p.getByLabel('Den ganzen Abschnitt bis hierher zeigen');
+      if (await whole.count()) { await whole.check(); await p.getByText('Bass hervorheben').waitFor(); assert.equal(await p.getByText('Die letzten Akkorde').count(), 0); }
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
     await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
-    await p.getByText('neue Tonart').first().waitFor();
-    await button(p, 'Fortschritt').click();
+    await lookBack(p, 'Wo bin ich?', 10);
+    await button(p, 'Fortschritt').click(); await p.getByText('neue Tonart').first().waitFor();
     await p.getByText('ganz richtig in einer Runde').waitFor();
   },
 

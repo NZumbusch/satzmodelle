@@ -4,6 +4,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { mergeAttempts, sameAttempt } from './attempt';
 import { checkConversion, convertAttempts, linkRecordings, type LegacyHistory, type LegacyProgress } from './legacy';
 import type { Dictation, StoredConcert } from './concerts';
+import { exampleKey, exampleRange, firstKept, type Example, type StoredExample } from './examples';
 import { mergeStamped, type HearingRound } from './rounds';
 import type { Attempt, Category, ModelOverride, PracticeSession, Recording, StoredModel } from './types';
 
@@ -27,6 +28,8 @@ interface Schema extends DBSchema {
   concerts: { key: string; value: StoredConcert };
   dictations: { key: string; value: Dictation };
   rounds: { key: string; value: HearingRound };
+  /** questions of the last rounds, only on this device (see examples.ts) */
+  examples: { key: string; value: StoredExample };
   /** one entry, key 'current' */
   session: { key: string; value: PracticeSession };
 }
@@ -46,7 +49,7 @@ export function db() {
 async function open(): Promise<IDBPDatabase<Schema>> {
   let failure: unknown;
   try {
-    return await openDB<Schema>(DB_NAME, 6, {
+    return await openDB<Schema>(DB_NAME, 7, {
       async upgrade(d, _old, _new, tx) {
         try {
           const has = (name: string) => (d.objectStoreNames as unknown as DOMStringList).contains(name);
@@ -61,6 +64,7 @@ async function open(): Promise<IDBPDatabase<Schema>> {
           if (!has('concerts')) d.createObjectStore('concerts', { keyPath: 'id' });
           if (!has('dictations')) d.createObjectStore('dictations', { keyPath: 'id' });
           if (!has('rounds')) d.createObjectStore('rounds', { keyPath: 'id' });
+          if (!has('examples')) d.createObjectStore('examples', { keyPath: 'key' });
           if (has('progress')) await convert(d, tx as Upgrade, has('history'));
         } catch (e) {
           // all or nothing: the old database stays exactly as it was
@@ -145,6 +149,22 @@ export async function putRounds(list: HearingRound[]) {
   const tx = (await db()).transaction('rounds', 'readwrite');
   for (const r of list) tx.store.put(r);
   await tx.done;
+}
+
+export async function putExample(r: HearingRound, i: number, example: Example) {
+  const tx = (await db()).transaction('examples', 'readwrite');
+  tx.store.put({ key: exampleKey(r, i), example });
+  const first = i ? null : firstKept(await tx.store.getAllKeys());
+  if (first) tx.store.delete(IDBKeyRange.upperBound(first, true));
+  await tx.done;
+}
+
+export async function examplesOf(r: HearingRound): Promise<Example[]> {
+  return (await (await db()).getAll('examples', IDBKeyRange.bound(...exampleRange(r)))).map((x) => x.example);
+}
+
+export async function hasExamples(r: HearingRound): Promise<boolean> {
+  return (await (await db()).count('examples', IDBKeyRange.bound(...exampleRange(r)))) > 0;
 }
 
 /** Take over dictations and rounds from elsewhere: the newer state wins, running dictations stay. */
@@ -263,7 +283,7 @@ export async function gcPacks() {
 /** Wipe everything: library, attempts, edits, user files, recordings. */
 export async function deleteAllData() {
   const d = await db();
-  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings', 'concerts', 'dictations', 'rounds'] as const;
+  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings', 'concerts', 'dictations', 'rounds', 'examples'] as const;
   const tx = d.transaction([...stores], 'readwrite');
   await Promise.all(stores.map((s) => tx.objectStore(s).clear()));
   await tx.done;

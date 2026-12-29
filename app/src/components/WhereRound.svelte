@@ -1,9 +1,11 @@
 <script lang="ts">
   // A passage stops: which degree is in the bass, and is it still the home key?
   import { onDestroy, onMount } from 'svelte';
+  import PhraseScore from './PhraseScore.svelte';
   import Score from './Score.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
   import { itemName, mixedText } from '../lib/labels';
+  import { slim } from '../lib/examples';
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
   import { arrange } from '../lib/mix';
   import type { LineNote } from '../lib/models';
@@ -23,6 +25,8 @@
   let answers = $state<{ degree: number | null; away: boolean | null }[]>([]);
   let at = $state(0);
   let checked = $state(false);
+  /** the whole passage instead of its last chords */
+  let whole = $state(false);
 
   const q = $derived(round[at]);
   const a = $derived(answers[at]);
@@ -59,7 +63,7 @@
   }
   function open(i: number) {
     at = i;
-    checked = false;
+    checked = whole = false;
     scrollTo(0, 0);
     if (round[i]) hear(true);
     else stopCadence();
@@ -81,7 +85,8 @@
   function solve() {
     checked = true;
     const now = new Date().toISOString();
-    saveRound({ id, kind: 'where', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: count, items: $state.snapshot(items) as HearingRound['items'] });
+    saveRound({ id, kind: 'where', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: count, items: $state.snapshot(items) as HearingRound['items'] },
+      { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right, stop: q.stop, degree: q.degree, away: q.away, key: q.key, given: $state.snapshot(a) });
   }
   const next = $derived(round.length && count >= round.length * 0.9 ? harder(level) : undefined);
   function raise() {
@@ -131,10 +136,12 @@
         <span class="muted small">{t('where.compare')}</span>
       </div>
       <div>
-        <strong>{t('where.last')}</strong>
+        {#if from > 0}<label class="check"><input type="checkbox" bind:checked={whole} />{t('where.whole')}</label>{/if}
+        {#if !whole}<strong>{t('where.last')}</strong>
         <Score notes={excerpt(q.phrase, from, q.stop + 1, false)} times={q.phrase.harmonies.slice(from, q.stop + 1).map((h) => h.at - q.phrase.harmonies[from].at)} key={q.key} split
-          onplay={(i) => sound([], excerpt(q.phrase, from + i, from + i + 1, false))} />
+          onplay={(i) => sound([], excerpt(q.phrase, from + i, from + i + 1, false))} />{/if}
       </div>
+      {#if whole}<PhraseScore p={{ ...q.phrase, lines: q.lines }} decorated={s.decoration !== 'none'} beat={PACE[s.tempo]} until={q.stop} />{/if}
       <button class="btn primary big" onclick={() => open(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
     {:else if modulating}
       <button class="btn primary big" disabled={a.degree === null || a.away === null} onclick={solve}>{t('deg.check')}</button>
@@ -178,6 +185,8 @@
   ul { list-style: none; margin: 0; padding: 0; }
   li { padding: 8px 0; }
   li + li { border-top: 1px solid var(--line); }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .muted { color: var(--muted); }
   .small { font-size: 13px; }
 </style>

@@ -77,6 +77,7 @@ backup imported twice give the same attempts.
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
 | `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
 | `viola.ts` | the optional fourth voice of a passage, found after the other three |
+| `examples.ts` | questions of the last 40 listening rounds for the history: in the store `examples`, only on this device, not in the backup or on Drive |
 | `markers.ts` | markers per track, sections between markers |
 | `own.ts` | exercises made in the app |
 | `attempt.ts` | one attempt as a state machine, hint points, lists, merge (newer state wins, conflict-free) (pure, tested) |

@@ -99,7 +99,8 @@
   function solve() {
     checked = true;
     const now = new Date().toISOString();
-    saveRound({ id, kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'] });
+    saveRound({ id, kind, level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done, ok: right, ...(s.bass ? { bass: basses } : {}), items: $state.snapshot(items) as HearingRound['items'] },
+      { kind: 'model', question: round[at], beat: TEMPI[s.tempo], right: checkModel(round[at], a, s.bass).all, model: a.model, bass: s.bass ? $state.snapshot(a.bass) : [] });
   }
   const secure = $derived(right >= round.length * 0.9);
   const more = $derived(secure && level === 'own' ? nextModel(s.models) : undefined);

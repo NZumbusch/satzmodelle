@@ -68,6 +68,7 @@
     await (await db()).clear('attempts');
     await (await db()).clear('dictations');
     await (await db()).clear('rounds');
+    await (await db()).clear('examples');
     await clearSession();
     // so the synced copy drops the old attempts too
     settings.drive.resetAt = settings.drive.listeningResetAt = new Date().toISOString();
