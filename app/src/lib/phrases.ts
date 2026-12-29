@@ -63,7 +63,11 @@ function chord(k: SpelledKey, degree: number, shape: Shape, dur: number, natural
 
 function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
   const I = (dur = 2) => chord(k, 0, 'root', dur), seven = pitch(k, 6, k.minor ? 1 : 0), n = (s: number) => pitch(k, s);
-  if (id === 'pendulum') return r() < 0.5 ? [I(), chord(k, 4, 'root', 2), I()] : [I(), chord(k, 4, 'sixth', 2), I()];
+  if (id === 'pendulum') {
+    const V = (dur: number) => chord(k, 4, r() < 0.5 ? 'root' : 'sixth', dur), IV = () => chord(k, 3, r() < 0.7 ? 'root' : 'sixth', 1);
+    // most tuttis go to and fro several times, to the dominant or to the fourth degree
+    return pick([() => [I(), V(2), I()], () => [I(1), V(1), I(1), V(1), I()], () => [I(1), IV(), I(1), V(1), I()], () => [I(1), IV(), I(1), IV(), I()]], r)();
+  }
   if (id === 'pedal') {
     const over = (a: Pitch, b: Pitch, root: number): Chord => ({ bass: n(0), pairs: [[a, b]], dur: 1, root, pedal: true });
     return [I(), over(n(3), n(5), 3), over(seven, n(3), 4), I()];
@@ -78,7 +82,7 @@ function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
   ], r)();
 }
 
-const NEXT: Record<number, number[]> = { 0: [3, 4, 5, 1], 1: [4], 3: [4, 1, 0], 4: [0, 5], 5: [3, 1] };
+const NEXT: Record<number, number[]> = { 0: [3, 4, 5, 1], 1: [4], 3: [4, 1, 0, 0], 4: [0, 0, 5], 5: [3, 1, 4] };
 function ordinary(k: SpelledKey, r: Random): Chord[] {
   const out: number[] = [];
   let at = 0;
@@ -104,6 +108,8 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
   const I = chord(k, 0, 'root', 2);
   // 3 – 4 – 5 – 1 in the bass, the usual close of a ritornello
   const quick = (): Chord[] => [chord(k, 0, 'sixth', 0.5), pick([chord(m, 3, 'root', 0.5), chord(m, 1, 'sixth', 0.5)], r)];
+  // 4 – 1 – 5 – 1 in the bass
+  if ([0, 5].includes(last) && r() < 0.25) return [chord(m, 3, 'root', 0.5), chord(k, 0, 'root', 0.5), ...V(), I];
   // the Neapolitan sixth goes straight to the leading note
   if (k.minor && [0, 5].includes(last) && r() < 0.15) return [{ bass: n(3), pairs: [[n(5), n(1, -1)]], dur: 1, root: 1 }, { bass: n(4), pairs: [[n(4), seven]], dur: 1, root: 4, dominant: true }, I];
   if (((last === 4 && !sixth) || last === 5) && r() < 0.35) return [...quick(), ...V(), I];
