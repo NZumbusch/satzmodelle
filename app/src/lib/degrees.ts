@@ -83,36 +83,73 @@ const LOW = 41, HIGH = 59; // bass F2–B3
 const bassNotes = (pc: number) => [pc + 36, pc + 48].filter((m) => m >= LOW && m <= HIGH);
 const nearest = (list: number[], to: number) => list.reduce((a, b) => (Math.abs(b - to) < Math.abs(a - to) ? b : a));
 
-/** Bass and three upper voices: every note of the chord, leading note not doubled, small steps, no parallels. */
-export function voice(pcs: number[], bassPc: number, leading: number, prev?: number[], bassAt?: number): number[] {
-  const bass = bassAt ?? nearest(bassNotes(bassPc), prev?.[0] ?? 48);
-  let best: number[] = [], cost = Infinity;
-  const notes = Array.from({ length: 23 }, (_, i) => 57 + i).filter((m) => pcs.includes(mod12(m)));
-  for (const a of notes) for (const b of notes) for (const c of notes) {
-    if (!(a < b && b < c) || c - a > 12 || a <= bass) continue;
-    const v = [bass, a, b, c], have = v.map(mod12);
-    if (!pcs.every((p) => have.includes(p))) continue;
-    let s = have.filter((p) => p === leading).length > 1 ? 500 : 0;
-    if (have.filter((p) => p === pcs[1]).length > 1) s += 3;
-    if (!prev) s += Math.abs(c - 72);
-    else for (let i = 0; i < 4; i++) {
-      if (i) s += Math.abs(v[i] - prev[i]);
-      for (let j = i + 1; j < 4; j++) {
-        const now = mod12(v[j] - v[i]);
-        if (v[i] !== prev[i] && now === mod12(prev[j] - prev[i]) && (now === 0 || now === 7)) s += 20;
-      }
-    }
-    if (s < cost) { cost = s; best = v; }
+/** A chord to be voiced: its key, degree and the pitch class in the bass if that is not the root. */
+interface Step { key: Key; degree: number; bass?: number }
+const DIM = 6;
+
+/** Every complete chord of bass and three upper voices without a doubled leading note, with what speaks against it. */
+function voicings({ key, degree, bass }: Step): { v: number[]; cost: number }[] {
+  const pcs = triad(key, degree), leading = degreePc(key, 7), low = bass ?? pcs[0], out: { v: number[]; cost: number }[] = [];
+  const notes = Array.from({ length: 25 }, (_, i) => 55 + i).filter((m) => pcs.includes(mod12(m)));
+  const soft = mod12(pcs[2] - pcs[0]) === DIM; // a diminished chord likes its third doubled
+  for (const b of bassNotes(low)) for (const x of notes) for (const y of notes) for (const z of notes) {
+    if (x > y || y > z || z - x > 12 || x <= b) continue;
+    const v = [b, x, y, z], have = v.map(mod12), times = (p: number) => have.filter((q) => q === p).length;
+    if (!pcs.every((p) => have.includes(p)) || times(leading) > 1) continue;
+    const third = times(pcs[1]) > 1;
+    out.push({ v, cost: (soft ? (third ? 0 : 4) : third ? (low === pcs[1] ? 10 : 3) : 0) + Math.max(0, x - b - 16) + (x === y || y === z ? 4 : 0) });
   }
-  return best;
+  return out;
 }
 
-function voiceAll(list: { key: Key; degree: number; bass?: number }[], start?: number[]): number[][] {
-  const out: number[][] = [];
-  for (const { key, degree, bass } of list) {
-    const pcs = triad(key, degree);
-    out.push(voice(pcs, bass ?? pcs[0], degreePc(key, 7), out.at(-1) ?? start));
+/** What speaks against going from one chord to the next. */
+function motion(p: number[], v: number[], from: Step, to: Step): number {
+  let s = Math.abs(v[0] - p[0]) * 0.3;
+  const bass = Math.abs(v[0] - p[0]);
+  if (bass > 7) s += bass === 12 ? 3 : 12;
+  if (bass === 6) s += 3;
+  const leading = degreePc(from.key, 7), sixth = [from.key, to.key].filter((k) => k.minor).map((k) => degreePc(k, 6));
+  // the leading note of a dominant goes up
+  const leads = (from.degree === 5 || from.degree === 7) && [leading, mod12(leading + 1)].some((x) => triad(to.key, to.degree).includes(x));
+  for (let i = 0; i < 4; i++) {
+    const step = v[i] - p[i], size = Math.abs(step);
+    if (leads && mod12(p[i]) === leading && step !== 1 && step !== 0) s += 80;
+    // no augmented second between the sixth and seventh of a minor key
+    if (size === 3 && sixth.some((x) => (mod12(p[i]) === x && mod12(v[i]) === mod12(x + 3)) || (mod12(v[i]) === x && mod12(p[i]) === mod12(x + 3)))) s += 80;
+    if (i) {
+      s += size + (size > 7 ? 12 : size === 6 ? 10 : size > 4 ? 2 : 0);
+      if (v[i] < p[i - 1] || (i < 3 && v[i] > p[i + 1])) s += 5;
+    }
+    for (let j = i + 1; j < 4; j++) {
+      const now = mod12(v[j] - v[i]);
+      if (now !== 0 && now !== 7) continue;
+      if (step && v[j] !== p[j] && now === mod12(p[j] - p[i])) s += 80;
+      // hidden ones between the outer voices
+      else if (i === 0 && j === 3 && step * (v[3] - p[3]) > 0 && Math.abs(v[3] - p[3]) > 2) s += 8;
+    }
   }
+  return s;
+}
+
+/** The smoothest way through all chords, from the last chord of the cadence on. */
+function voiceAll(list: Step[], start?: number[]): number[][] {
+  const home: Step = { key: list[0].key, degree: 1 };
+  let ways: { v: number[]; cost: number; before?: (typeof ways)[number] }[] = start ? [{ v: start, cost: 0 }] : [];
+  list.forEach((to, i) => {
+    const from = i ? list[i - 1] : home;
+    ways = voicings(to).map(({ v, cost }) => {
+      if (!ways.length) return { v, cost: cost + Math.abs(v[3] - 72) };
+      let best = ways[0], least = Infinity;
+      for (const w of ways) {
+        if (w.cost >= least) continue;
+        const c = w.cost + motion(w.v, v, from, to);
+        if (c < least) [best, least] = [w, c];
+      }
+      return { v, cost: least + cost, before: best };
+    });
+  });
+  const out: number[][] = [];
+  for (let w: (typeof ways)[number] | undefined = ways.reduce((a, b) => (b.cost < a.cost ? b : a)); w && out.length < list.length; w = w.before) out.unshift(w.v);
   return out;
 }
 
@@ -163,6 +200,9 @@ const bassOf = (degree: number, sixth: boolean) => (sixth ? ((degree + 1) % 7) +
 /** Degrees that can be in the bass of a progression without modulation. */
 export const bassDegrees = (s: DegreeSettings) => [...new Set(s.degrees.flatMap((d) => (s.inversions ? [d, bassOf(d, true)] : [d])))].sort((a, b) => a - b);
 
+/** Where a first inversion fits: not at the end, and a dominant with its leading note in the bass only before I. */
+const sixthFits = (list: number[], i: number) => i < list.length - 1 && (list[i] !== 5 || list[i + 1] === 1);
+
 /* ---- questions */
 export const playsMinor = (s: DegreeSettings, r: Random) => s.mode === 'minor' || (s.mode === 'both' && r() < 0.5);
 
@@ -204,7 +244,9 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND,
     }
     if (s.kind !== 'progression') return { kind: 'chord', key, target: 0, chords: [chordOn(key, degree, s.inversions && r() < 0.5)], accepted: [[degree]] };
     if (s.modulation && modulates[i]) return useful(() => modulating(key, s, r), (x) => x.accepted.map(([d]) => d));
-    const list = useful(() => progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r).map((d) => ({ d, sixth: s.inversions && r() < 0.35 })),
+    const list = useful(() => progression(degrees, s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length, r).map((d, i, all) => ({ d, sixth: s.inversions && sixthFits(all, i) && r() < 0.5 }))
+      // the leading note in the bass leads to the root
+      .map((x, i, all) => ({ ...x, sixth: x.sixth && !(i && x.d === 1 && bassOf(all[i - 1].d, all[i - 1].sixth) === 7) })),
       (x) => x.map(({ d, sixth }) => bassOf(d, sixth)));
     return {
       kind: s.kind, key, target: 0, accepted: list.map(({ d, sixth }) => [bassOf(d, sixth)]), chordDegrees: list.map(({ d, sixth }) => ({ degrees: [d], sixth })),
@@ -215,8 +257,7 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND,
 
 /** One chord as it is heard after the cadence. */
 export function chordOn(key: Key, degree: number, inverted = false): number[] {
-  const pcs = triad(key, degree);
-  return voice(pcs, pcs[inverted ? 1 : 0], degreePc(key, 7), cadence(key).at(-1));
+  return voiceAll([{ key, degree, bass: triad(key, degree)[inverted ? 1 : 0] }], cadence(key).at(-1))[0];
 }
 
 /** A degree to compare with, played like the question. */

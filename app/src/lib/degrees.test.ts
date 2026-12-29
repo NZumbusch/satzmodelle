@@ -75,6 +75,20 @@ describe('a round', () => {
     for (const q of round) for (const [d] of q.accepted) expect(bassDegrees(s)).toContain(d);
     expect(round.some((q) => q.accepted.some(([d]) => d === 7))).toBe(true);
   });
+  it('leads the four voices properly: no parallels, no augmented seconds, the leading note goes up', () => {
+    const mod = (n: number) => ((n % 12) + 12) % 12, faults: string[] = [];
+    for (let seed = 1; seed <= 40; seed++) for (const over of [{ degrees: [1, 4, 5], length: 3 }, { degrees: [1, 2, 4, 5, 6] }, { degrees: [1, 2, 3, 4, 5, 6, 7], length: 5, inversions: true, newKey: true, modulation: true }])
+      for (const q of makeRound(set({ kind: 'progression', mode: 'both', ...over }), random(seed))) q.chords.slice(1).forEach((b, i) => {
+        const p = q.chords[i], k = q.newFrom !== undefined && i + 1 >= q.newFrom ? targetKey(q.key, q.target) : q.key, tell = (x: string) => faults.push(`${x}: ${p} > ${b}`);
+        const from = q.chordDegrees![i].degrees.at(-1)!, to = q.chordDegrees![i + 1].degrees[0], sixth = degreePc(k, 6), seventh = degreePc(k, 7);
+        for (let x = 0; x < 4; x++) {
+          for (let y = x + 1; y < 4; y++) if (b[x] !== p[x] && b[y] !== p[y] && [0, 7].includes(mod(b[y] - b[x])) && mod(b[y] - b[x]) === mod(p[y] - p[x])) tell('parallels');
+          if (k.minor && Math.abs(b[x] - p[x]) === 3 && [p[x], b[x]].every((m) => [sixth, seventh].includes(mod(m)))) tell('augmented second');
+          if ([5, 7].includes(from) && to === 1 && mod(p[x]) === seventh && b[x] !== p[x] + 1) tell('leading note');
+        }
+      });
+    expect(faults).toEqual([]);
+  }, 20000);
   it('modulating progressions sound as the solution says', () => {
     let modulated = 0, total = 0;
     for (let seed = 1; seed <= 60; seed++) for (const length of [4, 5, 6]) for (const inversions of [false, true])
