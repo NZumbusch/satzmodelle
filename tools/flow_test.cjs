@@ -435,6 +435,32 @@ const tests = {
     await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
   },
 
+  async 'degrees: progressions with large leaps and the raised fourth'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Folgen').click();
+    await button(p, 'mittel').click();
+    await p.getByLabel('Grosse Sprünge im Bass').check();
+    await button(p, '10 Aufgaben starten').click();
+    let raised = 0;
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      const slots = await p.locator('.slot').count();
+      for (let k = 0; k < slots; k++) await button(p, 'Stufe ♯4').click();
+      await button(p, 'Prüfen').click();
+      const said = await p.getByRole('status').innerText();
+      if (/Bass: .*♯4 – 5/.test(said)) {
+        raised++;
+        assert.match(said, /\(V6(\/5)?\) – V/);
+        if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+      }
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    assert.ok(raised > 0);
+    await p.getByText('♯4', { exact: true }).first().waitFor();
+    await button(p, 'Auswahl ändern').click();
+    assert.equal(await p.getByLabel('Grosse Sprünge im Bass').isChecked(), true);
+  },
+
   async 'degrees: weak spots come back, are listed and can be practised'(p) {
     await area(p, 'hearing');
     await button(p, 'Basstöne').click();
