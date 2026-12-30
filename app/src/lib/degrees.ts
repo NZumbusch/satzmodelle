@@ -3,14 +3,14 @@
 import { cadence } from './cadence';
 import type { Key } from './keys';
 import type { Decoration } from './diminution';
-import { needOf, share, shuffle, type Need, type Random } from './need';
-import { homeKey, relatedKey, setChords, type Phrase, type Shape } from './phrases';
+import { needOf, pickBy, share, shuffle, type Need, type Random } from './need';
+import { goalId, homeKey, relatedKey, setChords, type Phrase, type Shape } from './phrases';
 import { pitch, type Pitch, type SpelledKey } from './sequences';
 
 export type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
-  /** model = Satzmodelle, see models.ts, speed = the same against the clock; where = a passage stops, see where.ts; phrase = passages like in a concerto, see phrases.ts */
-  kind: DegreeKind | 'model' | 'speed' | 'phrase' | 'where';
+  /** model = Satzmodelle, see models.ts, speed = the same against the clock; where = a passage stops, see where.ts; goal = only the key a progression leads to; phrase = passages like in a concerto, see phrases.ts */
+  kind: DegreeKind | 'model' | 'speed' | 'phrase' | 'where' | 'goal';
   /** degrees in play, 1–7 */
   degrees: number[];
   mode: 'major' | 'minor' | 'both';
@@ -52,6 +52,8 @@ export interface Question {
   target: number;
   /** index of the first chord counted in the new key */
   newFrom?: number;
+  /** a second reading that is just as right: it closes on the dominant, or in the key of the dominant */
+  also?: { target: number; newFrom: number; accepted: number[][] };
 }
 
 export const DEFAULT_DEGREES: DegreeSettings = {
@@ -172,19 +174,21 @@ function shapes(list: number[], s: DegreeSettings, minor: boolean, r: Random, co
 export const paceOf = (s: DegreeSettings) => (s.decoration && s.decoration !== 'none' ? 1 : 1.3);
 
 /** One progression, set by the engine of the passages. */
-function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulates: boolean, r: Random): Question {
-  const degrees = s.degrees.length ? s.degrees : DEFAULT_DEGREES.degrees, length = s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length;
+function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulates: boolean, r: Random, need?: Need): Question {
+  const degrees = s.degrees.length ? s.degrees : DEFAULT_DEGREES.degrees, length = s.modulation || modulates ? Math.max(MIN_MODULATING, s.length) : s.length;
   const rich = !!s.decoration && s.decoration !== 'none';
   for (let tries = 0; ; tries++) {
     let list = progression(degrees, modulates ? 0 : length, r), target = 0, to = home, both: number[] = [];
     if (modulates) {
-      target = pick(targets(home), r);
+      target = s.kind === 'goal' ? pickBy(targets(home), (d) => needOf(need, goalId(home.minor, d - 1)), r) : pick(targets(home), r);
       to = relatedKey(home, target - 1);
       const all = pivots(home, to), chosen = all.filter(([h, n]) => s.degrees.includes(h) || s.degrees.includes(n));
       both = pick(chosen.length ? chosen : all, r);
       // usual steps from I to the common chord, then the cadence in the new key
       list = [...pick(walks(length - 3, both[0]), r), both[0], 5, 1];
     }
+    // where only the goal is asked, staying at home sounds just like leaving: from I to a cadence
+    else if (s.kind === 'goal') list = [...pick(walks(length - 2, 5), r), 5, 1];
     const newFrom = modulates ? list.length - 2 : undefined, inNew = (i: number) => newFrom !== undefined && i >= newFrom;
     const form = shapes(list, s, home.minor, r, modulates ? list.length - 3 : -1);
     // a chord on the way becomes the dominant of the next one, mostly with its leading note in the bass
@@ -205,12 +209,16 @@ function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulates: boo
     const phrase = setChords(list.map((d, i) => ({ key: applied[i] ? relatedKey(home, list[i + 1] - 1) : borrowed[i] ? { ...home, minor: true } : inNew(i) ? to : home, degree: applied[i] ? 4 : d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true, leaps: s.leaps }, r, tries > 60);
     if (!phrase) continue;
     const chordDegrees = list.map((d, i) => ({ degrees: modulates && i === newFrom! - 1 ? [...new Set(both)] : [applied[i] ? 5 : d], shape: form[i], ...(applied[i] ? { applied: true } : borrowed[i] ? { borrowed: true } : {}) }));
-    return {
-      kind: 'progression', key: home, target, newFrom, phrase, chordDegrees,
-      // with leaps the accidental counts too
-      accepted: chordDegrees.map((x, i) => s.leaps
+    // with leaps the accidental counts too
+    const accepted = chordDegrees.map((x, i) => s.leaps
         ? (x.degrees.length > 1 ? [home, to] : [inNew(i) ? to : home]).map((k) => noteDegree(k, phrase.harmonies[i].voices[0]))
-        : x.degrees.map((d) => bassOf(d, x.shape))),
+        : x.degrees.map((d) => bassOf(d, x.shape)));
+    // the dominant with its own dominant before it, at the very end: nothing decides against its key
+    const close = list.length - 2, dominant = relatedKey(home, 4);
+    return {
+      kind: 'progression', key: home, target, newFrom, phrase, chordDegrees, accepted,
+      ...(s.modulation && !modulates && !home.minor && applied[close] && list.at(-1) === 5
+        ? { also: { target: 5, newFrom: close, accepted: accepted.map((x, i) => (i < close ? x : [noteDegree(dominant, phrase.harmonies[i].voices[0])])) } } : {}),
       chords: phrase.harmonies.map((h) => [...h.voices, ...(h.viola ? [h.viola] : [])].map((p) => p.m).sort((a, b) => a - b)),
     };
   }
@@ -238,7 +246,7 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND,
     const all = need ? [make(), make(), make()] : [make()], worth = all.map((x) => of(x).reduce((a, d) => a + needOf(need, d), 0) / of(x).length);
     return all[worth.indexOf(Math.max(...worth))];
   };
-  const modulates = shuffle(order.map((_, i) => i % 2 === 0), r);
+  const modulates = shuffle(order.map((_, i) => (s.kind === 'goal' ? i % 5 !== 4 : i % 2 === 0)), r);
   let key = newKey(), home = homeKey(key.minor, r);
   return order.map((degree, i) => {
     if (i && s.newKey) [key, home] = [newKey(), homeKey(playsMinor(s, r), r)];
@@ -246,6 +254,7 @@ export function makeRound(s: DegreeSettings, r: Random = Math.random, n = ROUND,
       const chords = [[pick(bassNotes(degreePc(key, degree)), r)]];
       return { kind: s.kind, key, target: 0, chords, accepted: [[degree]] };
     }
+    if (s.kind === 'goal') return progressionQuestion(home, s, modulates[i], r, need);
     if (s.kind !== 'progression') return { kind: 'chord', key, target: 0, chords: [chordOn(key, degree, s.inversions && r() < 0.5)], accepted: [[degree]] };
     return useful(() => progressionQuestion(home, s, s.modulation && modulates[i], r), (x) => x.accepted.map(([d]) => d));
   });
@@ -265,11 +274,27 @@ export function example(q: Question, degree: number): number[] {
   return [nearest(bassNotes(degreePc(q.key, degree)), q.chords[0][0])];
 }
 
+/** The key in which it ends, as a step of the home key (0 = home). */
+export const goalOf = (q: Question) => (q.target ? q.target - 1 : 0);
+/** What tells the goal: is the last chord minor, and which note of the old key is in it, 1 or 7? In minor that is the seventh of the signature. */
+export function lastChord(p: Phrase): { minor: boolean; old: 'home' | 'one' | 'seven' | 'neither' } {
+  // the whole triad, also where a voice leaves out its fifth
+  const pcs = [0, 2, 4].map((x) => mod12(pitch(p.end, x).m)), has = (step: number) => pcs.includes(mod12(pitch(p.key, step).m));
+  return { minor: p.end.minor, old: p.end.pc === p.key.pc ? 'home' : has(0) ? 'one' : has(6) ? 'seven' : 'neither' };
+}
+
 export interface Answer { degrees: (number | null)[]; target: number | null }
 export const emptyAnswer = (q: Question): Answer => ({ degrees: q.accepted.map(() => null), target: null });
 
-export function check(q: Question, a: Answer, modulation: boolean) {
-  const degrees = q.accepted.map((ok, i) => a.degrees[i] !== null && ok.includes(a.degrees[i]!));
+/** The reading an answer is measured by: the one whose key was named. */
+export const measured = (q: Question, a: Answer): Question => (q.also && a.target === q.also.target ? { ...q, ...q.also } : q);
+
+export function check(asked: Question, a: Answer, modulation: boolean) {
+  const q = measured(asked, a);
+  const minorAt = (i: number) => (q.newFrom !== undefined && i >= q.newFrom ? targetKey(q.key, q.target).minor : q.key.minor);
+  // in major nobody means another note by ♯7 than the leading note
+  const meant = (d: number, i: number) => (d === RAISED + 7 && !minorAt(i) ? 7 : d);
+  const degrees = q.accepted.map((ok, i) => a.degrees[i] !== null && ok.includes(meant(a.degrees[i]!, i)));
   const target = !modulation || a.target === q.target;
   return { degrees, target, all: target && degrees.every(Boolean) };
 }

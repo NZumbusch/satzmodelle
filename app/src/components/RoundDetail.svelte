@@ -26,6 +26,7 @@
   const keyOf = (x: Example) => (x.kind === 'model' ? spelled(x.question.key) : x.phrase.key);
   function title(x: Example): string {
     if (x.kind === 'model') return t(`mod.${x.question.model}`);
+    if (x.kind === 'goal') return t('goal.end', { key: spelledKeyName(x.phrase.end) });
     if (x.kind === 'where') return [x, ...(x.also ? [x.also] : [])].map((r) => t('where.solution', { d: degreeName(r.degree), key: spelledKeyName(r.key) })).join(` ${t('where.or')} `);
     return t(`phr.form.${x.phrase.form}`);
   }
@@ -38,6 +39,7 @@
   function answer(x: Example): string {
     if (x.kind === 'phrase') return `${t('phr.grade.bass')} ${t(`phr.grade.${x.bass}`)} · ${t('phr.grade.models')} ${t(`phr.grade.${x.models}`)}`;
     if (x.right) return '';
+    if (x.kind === 'goal') return t('round.given', { x: spelledKeyName(x.given ? relatedKey(x.phrase.key, x.given) : x.phrase.key) });
     const parts = x.kind === 'model'
       ? [x.model && x.model !== x.question.model ? t(`mod.${x.model}`) : '', x.bass.length && x.bass.some((d, i) => d !== x.question.bass[i]) ? x.bass.map(step).join(' – ') : '']
       : [x.given.degree !== x.degree ? t('deg.degree', { d: step(x.given.degree) }) : '', keyGiven(x)];

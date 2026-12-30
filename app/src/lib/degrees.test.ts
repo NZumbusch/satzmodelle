@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DEGREES, bassDegrees, LOWERED, RAISED, check, chordOn, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, pivots, progression, targetKey, targets, triad, type DegreeSettings } from './degrees';
+import { goalOf, lastChord, measured, DEFAULT_DEGREES, bassDegrees, LOWERED, RAISED, check, chordOn, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, pivots, progression, targetKey, targets, triad, type DegreeSettings } from './degrees';
 import type { Key } from './keys';
+import { setupFor, type HearingSetup } from './levels';
 
 /** repeatable random numbers */
 function random(seed: number) {
@@ -167,6 +168,41 @@ describe('answers', () => {
     }
     expect(check(q, emptyAnswer(q), true).all).toBe(false);
   });
+  const hard = set({ kind: 'progression', degrees: [1, 2, 3, 4, 5, 6, 7], length: 5, inversions: true, sevenths: true, modulation: true, leaps: true });
+  it('a close on V after its own dominant also counts as a modulation', () => {
+    const all = Array.from({ length: 40 }, (_, i) => makeRound(hard, random(i))).flat(), both = all.filter((q) => q.also);
+    expect(both.length).toBeGreaterThan(5);
+    for (const q of both) {
+      expect(q.target).toBe(0);
+      for (const x of [q.accepted, q.also!.accepted]) expect(check(q, { degrees: x.map((y) => y[0]), target: x === q.accepted ? 0 : 5 }, true).all).toBe(true);
+      // the numbers have to fit the key that was named
+      expect(check(q, { degrees: q.also!.accepted.map((y) => y[0]), target: 0 }, true).all).toBe(false);
+      expect(q.also!.accepted.at(-1)).toEqual([1]);
+      expect(measured(q, { degrees: [], target: 5 }).accepted).toBe(q.also!.accepted);
+    }
+    const inMinor = Array.from({ length: 20 }, (_, i) => makeRound({ ...hard, mode: 'minor' }, random(i))).flat();
+    expect(inMinor.some((q) => q.also)).toBe(false);
+  }, 30000);
+  it('♯7 is the leading note in major too, but not the lowered 7 in minor', () => {
+    const q = makeRound({ ...hard, modulation: false }, random(1))[0], degrees = q.accepted.map((x) => x[0]), accepted = [[7], ...q.accepted.slice(1)];
+    degrees[0] = RAISED + 7;
+    expect(check({ ...q, key: { ...q.key, minor: false }, accepted }, { degrees, target: null }, false).all).toBe(true);
+    expect(check({ ...q, key: { ...q.key, minor: true }, accepted }, { degrees, target: null }, false).all).toBe(false);
+  });
+  it('asks only for the goal: every one ends with a cadence, and the last chord tells it', () => {
+    for (const level of ['easy', 'medium', 'hard', 'expert'] as const) {
+      const s = setupFor('goal', level, { degrees: DEFAULT_DEGREES } as HearingSetup).degrees;
+      const all = Array.from({ length: 30 }, (_, i) => makeRound(s, random(i))).flat();
+      expect(all.filter((q) => q.target).length).toBe(240);
+      for (const q of all) {
+        const p = q.phrase!, step = goalOf(q), end = step ? targetKey(q.key, q.target) : q.key, last = lastChord(p);
+        expect([p.end.pc, p.end.minor]).toEqual([end.pc, end.minor]);
+        expect(p.harmonies.at(-1)!.voices[0].m % 12).toBe(end.pc);
+        const want: Record<string, string> = q.key.minor ? { 0: 'home', 2: 'seven', 3: 'one', 4: 'seven', 5: 'one' } : { 0: 'home', 1: 'neither', 2: 'seven', 3: 'one', 4: 'seven', 5: 'one' };
+        expect(last).toEqual({ old: want[step], minor: end.minor });
+      }
+    }
+  }, 60000);
   it('plays an example near the question', () => {
     const q = makeRound(set({}), random(6))[0];
     expect(example(q, q.accepted[0][0])).toEqual(q.chords[0]);

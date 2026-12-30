@@ -2,6 +2,7 @@
   // A passage stops: which degree is in the bass, and is it still the home key?
   import { onDestroy, onMount } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
+  import KeyCircle from './KeyCircle.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import Score from './Score.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
@@ -11,7 +12,7 @@
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
   import { arrange } from '../lib/mix';
   import type { LineNote } from '../lib/models';
-  import { NEIGHBOURS, PACE, excerpt, goalId, relatedKey, spelledKeyName } from '../lib/phrases';
+  import { PACE, excerpt, goalId, relatedKey, spelledKeyName } from '../lib/phrases';
   import { pauseActive } from '../lib/playback';
   import { needs } from '../lib/weak';
   import { tally, type HearingRound } from '../lib/rounds';
@@ -39,7 +40,6 @@
   const sol = $derived(q && a ? reading(at) : q);
   const other = $derived(q?.also ? (sol === q ? q.also : q) : undefined);
   const right = $derived(!!q && isRight(at));
-  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
   const DEGREES = [1, 2, 3, 4, 5, 6, 7];
   /** the last chords in the key that is reached, for the score */
   const from = $derived.by(() => {
@@ -138,12 +138,7 @@
     {#if modulating}
       <div role="group" aria-label={t('where.askKey')}>
         <h2>{t('where.askKey')}</h2>
-        <div class="circle">
-          {#each NEIGHBOURS[q.phrase.key.minor ? 'minor' : 'major'].flat() as x (x)}
-            <button class="key tonality" class:on={!checked && a.target === x} class:good={checked && sol.target === x} class:bad={checked && a.target === x && sol.target !== x}
-              aria-pressed={a.target === x} onclick={() => chooseKey(x)}>{spelledKeyName(keyAt(x))}<small>{x ? t('where.step', { d: ROMAN[x + 1] }) : t('where.home')}</small></button>
-          {/each}
-        </div>
+        <KeyCircle home={q.phrase.key} given={a.target} good={checked ? sol.target : undefined} onchoose={chooseKey} />
       </div>
     {/if}
 
@@ -192,13 +187,6 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .row { margin-top: 0; }
   .btn svg { width: 24px; height: 24px; fill: currentColor; }
-  .key { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0; }
-  .circle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-  .tonality { font-size: 17px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .tonality small { font-size: 12px; font-weight: 400; color: var(--muted); }
-  .key.on { border-color: var(--accent); }
-  .good { border-color: var(--good); color: var(--good); opacity: 1; }
-  .bad { border-color: var(--bad); color: var(--bad); opacity: 1; }
   .goodText { color: var(--good); }
   .badText { color: var(--bad); }
   .feedback { display: flex; flex-direction: column; gap: 4px; }

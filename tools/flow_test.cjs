@@ -668,6 +668,28 @@ const tests = {
     await p.getByText('ganz richtig in einer Runde').waitFor();
   },
 
+  async 'degrees: where does it go'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Wohin geht es?').click();
+    await button(p, 'sehr schwer').click();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await p.locator('.score').count(), 0);
+      assert.equal(await p.locator('.tonality').count(), 6);
+      await p.locator('.tonality').nth(i % 6).click();
+      await p.getByRole('status').getByText(/Schlussakkord: (Dur|Moll)|Die alte 1 ist am Ende/).waitFor();
+      assert.equal(await p.locator('.tonality.good').count(), 1);
+      if (process.env.SHOT && await p.locator('.tonality.bad').count()) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+      await p.locator('.tonality').first().click(); // only plays now
+      await button(p, 'Alte 1, dann der Schlussakkord').click();
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
+    await lookBack(p, 'Wohin geht es?', 10);
+    await button(p, 'Fortschritt').click(); await p.getByText(/^Tonart der [IV]+\. Stufe/).first().waitFor();
+  },
+
   async 'degrees: where am I, on notes outside the key'(p) {
     await area(p, 'hearing');
     await button(p, 'Wo bin ich?').click();

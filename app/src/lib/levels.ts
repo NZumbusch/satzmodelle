@@ -6,15 +6,15 @@ import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import { SEQUENCES, WEIGHT } from './sequences';
 
 export type HearingKind = DegreeSettings['kind'];
-export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'speed', 'where', 'phrase'];
+export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'speed', 'goal', 'where', 'phrase'];
 /** Exercises on the Satzmodelle, and on passages. */
 export const isModel = (k: HearingKind): k is 'model' | 'speed' => k === 'model' || k === 'speed';
 export const isPassage = (k: HearingKind): k is 'phrase' | 'where' => k === 'phrase' || k === 'where';
 export const DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'own'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 /** Progressions and Satzmodelle have a fourth level, with diminutions. */
-export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => x !== 'expert' || k === 'progression' || isModel(k));
-export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', speed: 'easy', phrase: 'easy', where: 'easy' };
+export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => (k === 'goal' ? x !== 'own' : x !== 'expert' || k === 'progression' || isModel(k)));
+export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', speed: 'easy', phrase: 'easy', where: 'easy', goal: 'easy' };
 
 /** Everything a round needs. */
 export interface HearingSetup {
@@ -25,13 +25,18 @@ export interface HearingSetup {
 }
 
 const ALL = [1, 2, 3, 4, 5, 6, 7];
-const DEGREES: Record<'bass' | 'chord' | 'progression', Partial<Record<Difficulty, Partial<DegreeSettings>>>> = {
+const DEGREES: Record<'bass' | 'chord' | 'progression' | 'goal', Partial<Record<Difficulty, Partial<DegreeSettings>>>> = {
   bass: { easy: {}, medium: { degrees: ALL }, hard: { degrees: ALL, mode: 'both', newKey: true } },
   chord: { easy: {}, medium: { degrees: [1, 2, 4, 5, 6], mode: 'both' }, hard: { degrees: ALL, mode: 'both', newKey: true, inversions: true } },
   progression: {
     easy: { length: 3 }, medium: { degrees: [1, 2, 4, 5, 6], mode: 'both' },
     hard: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 5, modulation: true, leaps: true },
     expert: { degrees: ALL, mode: 'both', newKey: true, inversions: true, length: 6, modulation: true, sevenths: true, decoration: 'both', leaps: true },
+  },
+  goal: {
+    easy: { degrees: [1, 2, 4, 5, 6], length: 5, modulation: true }, medium: { degrees: ALL, mode: 'both', newKey: true, length: 5, inversions: true, modulation: true },
+    hard: { degrees: ALL, mode: 'both', newKey: true, length: 6, inversions: true, sevenths: true, modulation: true, decoration: 'upper' },
+    expert: { degrees: ALL, mode: 'both', newKey: true, length: 6, inversions: true, sevenths: true, modulation: true, decoration: 'both', leaps: true },
   },
 };
 const BASE: DegreeSettings = { kind: 'bass', degrees: [1, 4, 5], mode: 'major', newKey: false, inversions: false, length: 4, modulation: false };
@@ -57,7 +62,7 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
       { form: 'both', models: [...SEQUENCES], decoration: 'both', ordinary: true, whole: true, foreign: true, tempo: 'fast' },
     ),
     // held chords are balanced as they always were; figures sound like a recording
-    mix: level === 'expert' ? { ...DEFAULT_MIX, bass: 'recording', dynamics: true, continuo: 'mixed' } : kind === 'progression' ? DEFAULT_MIX : byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),
+    mix: level === 'expert' ? { ...DEFAULT_MIX, bass: 'recording', dynamics: true, continuo: 'mixed' } : kind === 'progression' || kind === 'goal' ? DEFAULT_MIX : byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),
   };
 }
 

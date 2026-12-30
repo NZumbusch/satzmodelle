@@ -71,7 +71,7 @@ describe('where am I', () => {
   });
   it('a second reading is always another key, and most questions have only one', () => {
     let two = 0;
-    const round = Array.from({ length: 30 }, () => whereRound(all, 'both')).flat();
+    const round = Array.from({ length: 80 }, () => whereRound(all, 'both')).flat();
     for (const q of round) if (q.also) {
       two++;
       expect(q.also.target).not.toBe(q.target);

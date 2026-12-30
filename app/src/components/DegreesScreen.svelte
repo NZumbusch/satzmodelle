@@ -3,11 +3,12 @@
   import { onDestroy } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
   import ModelRound from './ModelRound.svelte';
+  import GoalRound from './GoalRound.svelte';
   import PhraseRound from './PhraseRound.svelte';
   import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreeName, degreePc, measured, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
@@ -39,7 +40,7 @@
   const own = $derived(level === 'own');
   const setup = $derived(setupFor(s.kind, level, { degrees: s, models: m, phrases: ph, mix }));
   const u = $derived(setup.degrees);
-  let models = $state(false), phrases = $state(false);
+  let models = $state(false), phrases = $state(false), goals = $state(false);
   let round = $state.raw<Question[]>([]);
   let answers = $state<Answer[]>([]);
   let at = $state(0);
@@ -62,6 +63,8 @@
   /** a bass note as a number, a chord as a Roman numeral */
   const name = (d: number) => (s.kind === 'bass' || s.kind === 'progression' ? degreeName(d) : ROMAN[d]);
 
+  const listed = (x: number[][]) => x.map((y) => y.map(name).join('=')).join(' – ');
+
   onDestroy(stopCadence);
 
   /* ---- sound */
@@ -77,6 +80,10 @@
 
   /* ---- round */
   function start() {
+    if (s.kind === 'goal') {
+      goals = true;
+      return;
+    }
     if (isPassage(s.kind)) {
       phrases = true;
       return;
@@ -142,7 +149,7 @@
   const right = $derived(round.slice(0, done).filter((x, i) => check(x, answers[i], modulation).all).length);
   const items = $derived(tally(round.slice(0, done).flatMap((x, i) => {
     const ok = check(x, answers[i], modulation).degrees;
-    return x.accepted.map(([d], k) => ({ id: d, ok: ok[k], given: answers[i].degrees[k] }));
+    return measured(x, answers[i]).accepted.map(([d], k) => ({ id: d, ok: ok[k], given: answers[i].degrees[k] }));
   })));
   function toggleSequence(x: SequenceId) {
     const have = ph.models.includes(x);
@@ -185,6 +192,8 @@
 
 {#if models}
   <ModelRound {setup} {level} speed={s.kind === 'speed'} onleave={() => (models = false)} />
+{:else if goals}
+  <GoalRound {setup} {level} onleave={() => (goals = false)} />
 {:else if phrases && s.kind === 'where'}
   <WhereRound {setup} {level} onleave={() => (phrases = false)} />
 {:else if phrases}
@@ -193,7 +202,7 @@
   <section class="card setup">
     <h2>{t('nav.hearing')}</h2>
     {@render pick(t('deg.kind'), KINDS.map((k) => ({ on: s.kind === k, text: t(`deg.kind.${k}`), set: () => (s.kind = k) })))}
-    <p class="muted">{t(s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}</p>
+    <p class="muted">{t(s.kind === 'goal' ? 'goal.intro' : s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}</p>
     <div>
       {@render pick(t('lvl.title'), levelsOf(s.kind).map((x) => ({ on: level === x, text: t(`lvl.${x}`), set: () => (settings.levels[s.kind] = x) })))}
       {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}` as I18nKey)}</p>{/if}
@@ -329,10 +338,11 @@
           {result.all ? t('deg.right') : q.kind === 'progression' ? t('deg.wrong.progression') : t('deg.wrong', { d: name(q.accepted[0][0]) })}
         </strong>
         {#if q.kind === 'progression'}
-          <span>{t('deg.solution', { list: q.accepted.map((x) => x.map(name).join('=')).join(' – ') })}</span>
+          <span>{t('deg.solution', { list: listed(q.accepted) })}</span>
           {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('=')).join(' – ') })}</span>{/if}
           {#if modulation}
             <span>{q.target ? t('deg.sol.mod', { d: ROMAN[q.target], key: q.phrase ? spelledKeyName(q.phrase.end) : keyName(targetKey(q.key, q.target)) }) : t('deg.sol.stay')}</span>
+            {#if q.also}<span>{t('deg.sol.also', { list: listed(q.also.accepted), d: ROMAN[q.also.target], key: keyName(targetKey(q.key, q.also.target)) })}</span>{/if}
           {/if}
         {/if}
         <span class="muted small">{t(q.kind === 'progression' ? 'deg.compare.progression' : 'deg.compare')}</span>
