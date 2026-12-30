@@ -69,14 +69,14 @@ backup imported twice give the same attempts.
 | `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
-| `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed samples start inside the sound for short notes; small hall; synthesised fallback |
+| `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed notes of written lines are short strokes, or begin with one (`SHORT`, never the same recording twice in a row); in chords, short bowed notes start inside the sound; small hall; synthesised fallback |
 | `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
 | `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
 | `phrases.ts` | passages: opening, sequence (or a whole ritornello with one or two sequences, now and then a half close, and repeats) or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
 | `diminution.ts` | motifs of figures (short strings, notation explained in the file) for all three voices; of several the one that fits most chords, with checks for parallels and clashes (pure, tested) |
 | `mix.ts` | balance of bass, middle and top, dynamics and articulation, and the chords of the keyboard, as marks on the notes (pure, tested) |
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
-| `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute on top |
+| `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute, violins or a solo violin on top |
 | `viola.ts` | the optional fourth voice of a passage, found after the other three |
 | `web.ts`, `scripts/web-app.mjs`, `scripts/sw-template.js` | browser version: sound on Apple devices, lasting storage; the service worker for offline use, written by the build |
 | `leadin.ts` | chords before a Satzmodell with their voice leading (pure, tested) |

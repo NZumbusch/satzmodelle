@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chance, closest, playChord, type Instrument } from './sampler';
-import { SAMPLES } from './sampledata';
+import { another, chance, closest, playChord, type Instrument } from './sampler';
+import { SAMPLES, SHORT } from './sampledata';
 
 const DIR = 'public/samples';
-const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88] };
+const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88], solo: [55, 91] };
 
 describe('small differences', () => {
   it('are the same every time, but not for every note', () => {
@@ -15,11 +15,27 @@ describe('small differences', () => {
   });
 });
 
+describe('short strokes', () => {
+  it('of a repeated note come from two recordings in turn', () => {
+    const list = [55, 56, 58, 59].map((midi) => ({ midi }));
+    const first = another(list, 56), second = another(list, 56, first);
+    expect([first.midi, second.midi]).toEqual([56, 55]);
+    expect(another(list, 56, second)).toBe(first);
+    expect(another([list[0]], 55, list[0])).toBe(list[0]);
+  });
+});
+
 describe('instrument samples', () => {
   it('every sample exists, and no file is left over', () => {
     for (const [voice, list] of Object.entries(SAMPLES)) {
       expect(readdirSync(`${DIR}/${voice}`).sort()).toEqual(list.map(([m]) => `${m}.mp3`).sort());
       for (const [, from, to] of list) if (to) expect(to - from!).toBeGreaterThan(0.5);
+    }
+  });
+  it('so do the short strokes, with two recordings near every note', () => {
+    for (const [set, list] of Object.entries(SHORT)) {
+      expect(readdirSync(`${DIR}/short-${set}`).sort()).toEqual(list.map((m) => `${m}.mp3`).sort());
+      for (let [m, to] = RANGE[set]; m <= to; m++) expect(list.filter((x) => Math.abs(x - m) <= 2).length, `${set} ${m}`).toBeGreaterThan(1);
     }
   });
   it('are named with source and licence', () => {

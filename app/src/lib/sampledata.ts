@@ -1,7 +1,7 @@
 // Which samples exist in public/samples/<voice>/<midi>.mp3: [midi] or [midi, loop start, loop end] in seconds.
 // See public/samples/README.md for sources and licences.
 export type SampleEntry = [midi: number, loopStart?: number, loopEnd?: number];
-export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'bassoon' | 'violin1' | 'violin2' | 'viola' | 'cello';
+export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'bassoon' | 'violin1' | 'violin2' | 'viola' | 'cello' | 'solo';
 export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
   piano: [
     [27], [30], [33], [36], [39],
@@ -54,5 +54,32 @@ export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
     [36, 1.100896, 2.881005], [39, 1.285465, 3.221587], [42, 1.447755, 3.113152], [45, 1.466481, 3.216243], [48, 2.095261, 3.536757],
     [51, 1.868639, 3.111047], [54, 2.066009, 3.47102], [57, 2.327279, 3.551497], [60, 1.839751, 3.639819], [63, 2.157879, 3.448153],
     [66, 1.379932, 3.640816], [69, 2.088207, 3.613417],
+  ],
+  solo: [
+    [55], [58], [61], [64], [67], [70], [73], [76], [79], [82], [85], [88], [91],
+  ],
+};
+
+/** Short bow strokes, in public/samples/short-<set>/<midi>.mp3; quick notes and the beginning of longer ones. */
+export const SHORT: Partial<Record<SampleSet, number[]>> = {
+  violin1: [
+    55, 56, 58, 59, 61, 62, 64, 65, 67, 68, 70, 71, 73, 74, 76, 77, 79, 80, 82, 83,
+    85, 86, 88, 89, 91, 92, 94, 95,
+  ],
+  violin2: [
+    55, 56, 58, 59, 61, 62, 64, 65, 67, 68, 70, 71, 73, 74, 76, 77, 79, 80, 82, 83,
+    85, 86,
+  ],
+  viola: [
+    48, 49, 51, 52, 54, 55, 57, 58, 60, 61, 63, 64, 66, 67, 69, 70, 72, 73, 75, 76,
+    78, 79,
+  ],
+  cello: [
+    36, 37, 39, 40, 42, 43, 45, 46, 48, 49, 51, 52, 54, 55, 57, 58, 60, 61, 63, 64,
+    66, 67, 69, 70, 72, 73,
+  ],
+  solo: [
+    55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74,
+    75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91,
   ],
 };

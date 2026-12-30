@@ -1,17 +1,17 @@
 // Plays notes with recorded instruments (public/samples), live or into an offline render.
 // If samples cannot be loaded, a simple synthesiser plays.
-import { chordal, orchestrate, playedInRole, strings, type Continuo, type Played, type Role } from './ensemble';
-import { SAMPLES, type SampleSet } from './sampledata';
+import { chordal, orchestrate, playedInRole, strings, type Continuo, type Played, type Player, type Role } from './ensemble';
+import { SAMPLES, SHORT, type SampleSet } from './sampledata';
 
 /** what the user chooses; strings and the ensemble combine several sample sets */
 export type Voice = 'piano' | 'organ' | 'strings' | 'harpsichord' | 'ensemble';
 export const VOICES: Voice[] = ['piano', 'organ', 'strings', 'harpsichord', 'ensemble'];
 const SECTIONS: SampleSet[] = ['cello', 'viola', 'violin2', 'violin1'];
-const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'lute', 'flute', 'bassoon'] : [v]);
+const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'lute', 'flute', 'bassoon', 'solo'] : [v]);
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
-interface Part { set: SampleSet; samples: Sample[] | null }
+interface Part { set: SampleSet; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
 export interface Instrument { voice: Voice; parts: Partial<Record<SampleSet, Part>> }
 
 const BOWED = [0, 1, 0.6, 0.4, 0.25, 0.15, 0.1];
@@ -20,13 +20,13 @@ const HARMONICS: Record<SampleSet, number[]> = {
   harpsichord: [0, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1],
   lute: [0, 1, 0.5, 0.3, 0.15, 0.08],
   organ: [0, 1, 0.6, 0.15, 0.3, 0.05, 0.12],
-  violin1: BOWED, violin2: BOWED, viola: BOWED, cello: BOWED,
+  violin1: BOWED, violin2: BOWED, viola: BOWED, cello: BOWED, solo: BOWED,
   flute: [0, 1, 0.3, 0.1, 0.04],
   bassoon: [0, 0.6, 1, 0.8, 0.5, 0.3, 0.15],
 };
 /** evens out how loud the instruments are; seconds a note takes to end */
-const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.3, lute: 1.6, flute: 0.8, bassoon: 1.1, violin1: 1.4, violin2: 1.4, viola: 1.4, cello: 1.4 };
-const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, bassoon: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18 };
+const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.3, lute: 1.6, flute: 0.8, bassoon: 1.1, violin1: 1.4, violin2: 1.4, viola: 1.4, cello: 1.4, solo: 1.4 };
+const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, bassoon: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18, solo: 0.1 };
 
 const loading = new Map<SampleSet, Promise<Part>>();
 const loaded = new Map<Voice, Instrument>();
@@ -49,12 +49,16 @@ export async function loadInstrument(voice: Voice, ctx: BaseAudioContext): Promi
 
 async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
   try {
-    const samples = await Promise.all(SAMPLES[set].map(async ([midi, from, to]): Promise<Sample> => {
-      const r = await fetch(`samples/${set}/${midi}.mp3`);
+    const recording = async (folder: string, midi: number) => {
+      const r = await fetch(`samples/${folder}/${midi}.mp3`);
       if (!r.ok) throw new Error(`${r.status}`);
-      return { midi, buffer: await ctx.decodeAudioData(await r.arrayBuffer()), ...(to ? { loop: [from!, to] as [number, number] } : {}) };
-    }));
-    return { set, samples };
+      return { midi, buffer: await ctx.decodeAudioData(await r.arrayBuffer()) };
+    };
+    const [samples, short] = await Promise.all([
+      Promise.all(SAMPLES[set].map(async ([midi, from, to]): Promise<Sample> => ({ ...(await recording(set, midi)), ...(to ? { loop: [from!, to] as [number, number] } : {}) }))),
+      Promise.all((SHORT[set] ?? []).map((midi) => recording(`short-${set}`, midi))),
+    ]);
+    return { set, samples, short };
   } catch (e) {
     console.warn('samples missing, using the synthesiser', set, e);
     return { set, samples: null };
@@ -90,7 +94,7 @@ export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instru
 }
 
 /** One note of a written voice; `free`: with the small differences of people playing together. */
-export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: 'violin' | 'bassoon', free = false) {
+export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: Player, free = false) {
   if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level, free);
   else playNote(ctx, out, inst, midi, at, seconds, level, free);
   if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level, free);
@@ -136,14 +140,45 @@ export function chance(set: SampleSet, midi: number, at: number): (i: number) =>
 /** Seconds that an instrument is early or late, share of the level, cents. */
 const FREE = { at: 0.006, level: 0.07, cents: 4 };
 
-function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part, midi: number, at: number, seconds: number, level: number, free = false) {
+const before = new WeakMap<BaseAudioContext, Map<SampleSet, Sample>>();
+/** One of the recordings near a note, never the same one twice in a row. */
+export function another<T extends { midi: number }>(samples: T[], midi: number, last?: T): T {
+  const near = samples.filter((s) => s !== last && Math.abs(s.midi - midi) <= 2);
+  return closest(near.length ? near : samples, midi);
+}
+
+/** A short stroke; seconds until it gives way to a longer sound. */
+function stroke(ctx: BaseAudioContext, out: AudioNode, set: SampleSet, short: Sample[], midi: number, cents: number, at: number, seconds: number, loud: number, release: number) {
+  let last = before.get(ctx);
+  if (!last) before.set(ctx, (last = new Map()));
+  const s = another(short, midi, last.get(set));
+  last.set(set, s);
+  const n = ctx.createBufferSource(), g = ctx.createGain();
+  n.buffer = s.buffer;
+  n.playbackRate.value = 2 ** ((midi - s.midi + cents / 100) / 12);
+  g.gain.setValueAtTime(loud, at);
+  g.gain.setTargetAtTime(0, at + seconds, release);
+  n.connect(g).connect(out);
+  n.start(at);
+  n.stop(at + seconds + 8 * release);
+}
+/** Bowed notes up to this length are a single short stroke; longer ones only begin with it. */
+const STROKE = 0.3;
+
+function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, free = false) {
   if (level < 5e-4) return;
   const by = free ? chance(set, midi, at) : () => 0;
   at = Math.max(0, at + by(1) * FREE.at);
   level *= 1 + by(2) * FREE.level;
+  const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = free && !!short?.length;
+  if (struck) {
+    const brief = seconds <= STROKE;
+    // a little earlier, because the strokes take a moment to sound
+    stroke(ctx, out, set, short!, midi, by(4) * FREE.cents, Math.max(0, at - 0.02), brief ? seconds : 0.1, level * GAIN[set] * 0.85, brief ? Math.max(0.04, seconds * 0.35) : 0.07);
+    if (brief) return;
+  }
   const g = ctx.createGain();
   g.connect(out);
-  const end = at + Math.max(0.05, seconds);
   if (samples) {
     // quick notes also borrow the recording next to theirs, so that repeated ones differ
     const own = closest(samples, midi), other = free && seconds < 0.4 && by(3) > 0 && samples.length > 2 ? closest(samples.filter((x) => x !== own), midi) : own;
@@ -152,10 +187,13 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part,
     n.buffer = s.buffer;
     n.playbackRate.value = 2 ** ((midi - s.midi + (by(4) * FREE.cents) / 100) / 12);
     if (s.loop) { n.loop = true; [n.loopStart, n.loopEnd] = s.loop; }
-    const loud = level * GAIN[set], bowed = (SECTIONS as string[]).includes(set), slow = bowed || set === 'bassoon';
+    const loud = level * GAIN[set], slow = bowed || set === 'bassoon';
     // short notes of the strings and the bassoon start inside the sample, with an attack of their own
-    const skip = slow ? onset(s.buffer) * Math.min(1, Math.max(0, (1.2 - seconds) / 0.6)) : 0;
-    if (skip) {
+    const skip = slow ? onset(s.buffer) * (struck ? 1 : Math.min(1, Math.max(0, (1.2 - seconds) / 0.6))) : 0;
+    if (struck) {
+      g.gain.setValueAtTime(0, at + 0.03);
+      g.gain.linearRampToValueAtTime(loud, at + 0.16);
+    } else if (skip) {
       g.gain.setValueAtTime(0, at);
       g.gain.linearRampToValueAtTime(loud * 1.15, at + 0.02);
       g.gain.setTargetAtTime(loud, at + 0.02, 0.04);

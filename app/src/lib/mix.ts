@@ -212,7 +212,7 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
     lines = realised(lines, p);
     // violins lead a tutti; a solo belongs to them or to the flute
     const violin = p.form === 'tutti' || r() < 0.6;
-    if (violin) lines = lines.map((n) => (n.role === 'top' ? { ...n, player: 'violin' } : n));
+    if (violin) lines = lines.map((n) => (n.role === 'top' ? { ...n, player: p.form === 'solo' ? 'violin' : 'violins' } : n));
     // in about half of a solo only the bass and the keyboard accompany; its chords already hold the middle voice
     const bare = parts.map(() => p.form === 'solo' && r() < 0.5);
     lines = lines.map((n) => ((n.role === 'alto' || n.role === 'tenor') && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));

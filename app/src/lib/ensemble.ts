@@ -85,6 +85,8 @@ export function orchestrate(chord: number[], previous: number[] = []): { played:
 
 /** Who plays the bass in the ensemble; with the viola there is no cello and no keyboard (bassetto). */
 export type Continuo = 'harpsichord' | 'lute' | 'viola';
+/** Who leads instead of the flute: the violins, or one of them; the bassoon leads or joins the bass. */
+export type Player = 'violins' | 'violin' | 'bassoon';
 export type Role = 'bass' | 'tenor' | 'alto' | 'top';
 const SECTION_OF: Record<Role, Section> = { bass: 'cello', tenor: 'viola', alto: 'violin2', top: 'violin1' };
 /** the role of the voice at a place counted from the bass */
@@ -92,10 +94,11 @@ const roleAt = (place: number, voices: number): Role =>
   place === 0 ? 'bass' : place === voices - 1 ? 'top' : place === voices - 2 ? 'alto' : 'tenor';
 
 /** One note of a written part. Nothing is added; `doubled`: in the ensemble the harpsichord or the lute plays along with every voice, otherwise only with the bass; `player`: who leads instead of the flute, or a bassoon that joins the bass. */
-export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord', doubled = true, player?: 'violin' | 'bassoon'): Played[] {
+export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord', doubled = true, player?: Player): Played[] {
   const set = section(SECTION_OF[role], midi);
   if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }];
   if (role === 'top' && player === 'bassoon') return [{ set: 'bassoon', midi, delay: 0, level: 0.95 }];
+  if (role === 'top' && player === 'violin' && midi >= RANGE.violin1[0]) return [{ set: 'solo', midi, delay: 0, level: 0.95 }, ...(doubled && by !== 'viola' ? [{ set: by, midi, delay: 0, level: 0.5 } as Played] : [])];
   const lead: Played = role === 'top' && !player && midi >= FLUTE_FROM
     ? { set: 'flute', midi, delay: 0, level: 0.75 }
     : { set, midi, delay: 0, level: role === 'bass' ? 1 : role === 'top' ? 0.85 : 0.65 };

@@ -10,13 +10,16 @@ Free recordings of single notes, used to play cadences, scale degrees and MusicX
 | `bassoon` | bassoon | as above | CC0 1.0 |
 | `harpsichord` | French harpsichord | *Versilian Community Sample Library* by Versilian Studios, <https://github.com/sgossner/VCSL> | CC0 1.0 |
 | `lute` | classical guitar with nylon strings, in place of a lute | *Spanish classical guitar* by roberto@zenvoid.org, FreePats project, <https://github.com/freepats/spanish-classical-guitar> | CC0 1.0 |
-| `violin1`, `violin2`, `viola`, `cello` | string sections | *Sonatina Symphonic Orchestra* by Mattias Westlund, continued by Peter Eastman, <https://github.com/peastman/sso> | [CC Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/) |
+| `violin1`, `violin2`, `viola`, `cello`, `solo` | string sections, solo violin | *Sonatina Symphonic Orchestra* by Mattias Westlund, continued by Peter Eastman, <https://github.com/peastman/sso> | [CC Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/) |
 
-The string sections may only be passed on **non-commercially**, with credit. Replace them before selling anything that
+`short-…` holds short bow strokes of the same players, from the same source: two recordings for every third note, so
+that a repeated note never sounds twice the same.
+
+The string recordings may only be passed on **non-commercially**, with credit. Replace them before selling anything that
 contains them. Everything else here may also be used commercially.
 
 Changes: every third note or so, shortened, level evened out, encoded as MP3; all but the piano tuned to
 equal temperament at a' = 440 Hz; organ, flute and bassoon mono,
-with a crossfaded loop; the strings keep their own loop points. File names are MIDI note numbers.
+with a crossfaded loop; the string sections keep their own loop points. File names are MIDI note numbers.
 
 `tools/samples.sha256` lists these files; `tools/privacy_check.py` accepts exactly them and no other audio.
