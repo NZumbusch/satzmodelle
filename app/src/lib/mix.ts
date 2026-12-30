@@ -42,7 +42,7 @@ export function mix(lines: LineNote[], s: Pick<MixSettings, 'bass' | 'dynamics'>
   });
 }
 
-export const CONTINUOS = ['harpsichord', 'lute', 'viola', 'mixed'] as const;
+export const CONTINUOS = ['harpsichord', 'lute', 'positive', 'viola', 'mixed'] as const;
 export type ContinuoChoice = (typeof CONTINUOS)[number];
 
 const VIOLA_FROM = 48, HIGHEST = 93;
@@ -72,7 +72,7 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
   let last: Continuo | undefined;
   return parts.flatMap(({ from, inner }, i) => {
     const mine = cut.filter((n) => n.start >= from - 1e-6 && n.start < (parts[i + 1]?.from ?? end) - 1e-6);
-    const options: Continuo[] = inner ? ['viola', 'lute', 'harpsichord'] : ['harpsichord', 'lute'];
+    const options: Continuo[] = inner ? ['viola', 'lute', 'harpsichord', 'positive'] : ['harpsichord', 'lute', 'positive'];
     const fresh = options.filter((x) => x !== last);
     let by: Continuo = choice === 'mixed' ? fresh[Math.floor(r() * fresh.length)] : choice === 'viola' && !inner ? 'harpsichord' : choice;
     const high = by === 'viola' ? raised(alone ? mine.filter((n) => n.role !== 'tenor') : mine) : null;
@@ -86,7 +86,7 @@ export function continuo(lines: LineNote[], choice: ContinuoChoice, parts: { fro
 /** In some parts a bassoon plays the bass along with the cello, not where a viola has it. */
 export function joined(lines: LineNote[], parts: number[], r: () => number = Math.random): LineNote[] {
   const plays = parts.map(() => r() < 0.4);
-  return lines.map((n) => (n.role === 'bass' && n.by !== 'viola' && plays[parts.findLastIndex((t) => t <= n.start + 1e-6)] ? { ...n, player: 'bassoon' } : n));
+  return lines.map((n) => (n.role === 'bass' && n.by !== 'viola' && plays[parts.findLastIndex((t) => t <= n.start + 1e-6)] ? { ...n, player: n.player === 'cello' ? 'cello and bassoon' : 'bassoon' } : n));
 }
 
 const BASSOON = [36, 76], CELLO_FROM = 36;
@@ -202,20 +202,25 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
   let lines = decoration === 'none' ? p.lines : textured(shaped(phrased(p.lines, p.triple)), parts.map((y) => y.from));
-  // a bassoon solo; in about half of its sequences only high strings accompany
-  const solo = ensemble && upper && s.bassoon && p.form === 'solo' && r() < 0.5
+  // now and then a bassoon solo; in about half of its sequences only high strings accompany
+  const solo = ensemble && upper && s.bassoon && p.form === 'solo' && r() < 0.4
     ? soloBassoon(realised(continuo(lines, s.continuo === 'viola' ? 'harpsichord' : s.continuo, parts.map((y) => ({ ...y, inner: false })), true, r), p), parts.map((y) => y.from), parts.map((y) => y.inner && (s.continuo === 'viola' || r() < 0.5)))
     : null;
   if (solo) lines = solo;
   else if (ensemble) lines = continuo(lines, s.continuo, parts, upper, r);
   if (ensemble && upper && !solo) {
     lines = realised(lines, p);
-    // violins lead a tutti; a solo belongs to them or to the flute
-    const violin = p.form === 'tutti' || r() < 0.6;
-    if (violin) lines = lines.map((n) => (n.role === 'top' ? { ...n, player: p.form === 'solo' ? 'violin' : 'violins' } : n));
+    // violins lead a tutti; a solo belongs to one of them, to a recorder or to the flute
+    const x = r(), player = p.form === 'tutti' ? 'violins' : x < 0.5 ? 'violin' : x < 0.8 ? 'recorder' : undefined;
+    lines = lines.map((n) => (n.role === 'top' ? { ...n, player } : n));
     // in about half of a solo only the bass and the keyboard accompany; its chords already hold the middle voice
     const bare = parts.map(() => p.form === 'solo' && r() < 0.5);
     lines = lines.map((n) => ((n.role === 'alto' || n.role === 'tenor') && bare[parts.findLastIndex((y) => y.from <= n.start + 1e-6)] ? { ...n, level: SILENT } : n));
+  }
+  if (ensemble) {
+    // one cello accompanies a solo; each passage has its own harpsichord
+    if (p.form === 'solo') lines = lines.map((n) => (n.role === 'bass' ? { ...n, player: 'cello' } : n));
+    if (r() < 0.5) lines = lines.map((n) => ((n.by ?? 'harpsichord') === 'harpsichord' ? { ...n, by: 'italian' } : n));
   }
   if (ensemble && s.bassoon && !solo) lines = joined(lines, parts.map((y) => y.from), r);
   // what comes a second time is an echo

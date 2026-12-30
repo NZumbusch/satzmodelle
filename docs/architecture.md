@@ -76,7 +76,7 @@ backup imported twice give the same attempts.
 | `diminution.ts` | motifs of figures (short strings, notation explained in the file) for all three voices; of several the one that fits most chords, with checks for parallels and clashes (pure, tested) |
 | `mix.ts` | balance of bass, middle and top, dynamics and articulation, and the chords of the keyboard, as marks on the notes (pure, tested) |
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
-| `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cello and harpsichord bass, figured-bass realisation, strings, flute, violins or a solo violin on top |
+| `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cellos (one in a solo) with harpsichord, lute or small organ, figured-bass realisation, strings, flute, recorder, bassoon, violins or a solo violin on top |
 | `viola.ts` | the optional fourth voice of a passage, found after the other three |
 | `web.ts`, `scripts/web-app.mjs`, `scripts/sw-template.js` | browser version: sound on Apple devices, lasting storage; the service worker for offline use, written by the build |
 | `leadin.ts` | chords before a Satzmodell with their voice leading (pure, tested) |

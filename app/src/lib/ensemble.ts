@@ -8,7 +8,7 @@ export interface Played { set: SampleSet; midi: number; delay: number; level: nu
 
 const RIGHT_HAND = { low: 55, high: 76, middle: 65 };
 /** lowest note the flute takes; below it a violin or viola plays */
-const FLUTE_FROM = 60;
+const FLUTE_FROM = 60, RECORDER = [60, 89], SOLO_CELLO = [36, 74];
 
 /** Notes outside a section's range go to the next lower or higher one. */
 const RANGE = { cello: [0, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 127] } as const;
@@ -83,10 +83,10 @@ export function orchestrate(chord: number[], previous: number[] = []): { played:
   return { played, hand };
 }
 
-/** Who plays the bass in the ensemble; with the viola there is no cello and no keyboard (bassetto). */
-export type Continuo = 'harpsichord' | 'lute' | 'viola';
-/** Who leads instead of the flute: the violins, or one of them; the bassoon leads or joins the bass. */
-export type Player = 'violins' | 'violin' | 'bassoon';
+/** Who plays the bass in the ensemble: a French or an Italian harpsichord, a lute, a small organ; with the viola there is no cello and no keyboard (bassetto). */
+export type Continuo = 'harpsichord' | 'italian' | 'lute' | 'positive' | 'viola';
+/** Who leads instead of the flute: the violins, one of them, a recorder or a bassoon. In the bass: one cello instead of all, a bassoon with the cellos, or both. */
+export type Player = 'violins' | 'violin' | 'recorder' | 'bassoon' | 'cello' | 'cello and bassoon';
 export type Role = 'bass' | 'tenor' | 'alto' | 'top';
 const SECTION_OF: Record<Role, Section> = { bass: 'cello', tenor: 'viola', alto: 'violin2', top: 'violin1' };
 /** the role of the voice at a place counted from the bass */
@@ -98,13 +98,15 @@ export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensem
   const set = section(SECTION_OF[role], midi);
   if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }];
   if (role === 'top' && player === 'bassoon') return [{ set: 'bassoon', midi, delay: 0, level: 0.95 }];
-  if (role === 'top' && player === 'violin' && midi >= RANGE.violin1[0]) return [{ set: 'solo', midi, delay: 0, level: 0.95 }, ...(doubled && by !== 'viola' ? [{ set: by, midi, delay: 0, level: 0.5 } as Played] : [])];
-  const lead: Played = role === 'top' && !player && midi >= FLUTE_FROM
+  const single = role === 'top' && player === 'violin' && midi >= RANGE.violin1[0] ? 'solo'
+    : role === 'top' && player === 'recorder' && midi >= RECORDER[0] && midi <= RECORDER[1] ? 'recorder'
+      : role === 'bass' && player?.startsWith('cello') && midi >= SOLO_CELLO[0] && midi <= SOLO_CELLO[1] ? 'solocello' : null;
+  const lead: Played = single ? { set: single, midi, delay: 0, level: single === 'solocello' ? 1 : single === 'solo' ? 0.95 : 0.8 } : role === 'top' && (!player || player === 'recorder') && midi >= FLUTE_FROM
     ? { set: 'flute', midi, delay: 0, level: 0.75 }
     : { set, midi, delay: 0, level: role === 'bass' ? 1 : role === 'top' ? 0.85 : 0.65 };
   if (by === 'viola') return [role === 'bass' ? { ...lead, set: section('viola', midi) } : lead];
   if (!doubled && role !== 'bass') return [lead];
-  const joined: Played[] = role === 'bass' && player === 'bassoon' ? [{ set: 'bassoon', midi, delay: 0, level: 0.75 }] : [];
+  const joined: Played[] = role === 'bass' && player?.endsWith('bassoon') ? [{ set: 'bassoon', midi, delay: 0, level: 0.75 }] : [];
   return [lead, ...joined, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
 }
 
@@ -124,4 +126,4 @@ export function roles(notes: { part: number; midi: number; start: number; dur: n
 
 /** The right hand of a figured bass, slightly broken from the bottom up. */
 export const chordal = (notes: number[], by: Continuo): Played[] =>
-  by === 'viola' ? [] : notes.map((midi, i) => ({ set: by, midi, delay: (by === 'lute' ? 0.03 : 0.018) * i, level: 0.42 }));
+  by === 'viola' ? [] : notes.map((midi, i) => ({ set: by, midi, delay: ({ lute: 0.03, positive: 0 }[by as string] ?? 0.018) * i, level: by === 'positive' ? 0.3 : 0.42 }));

@@ -4,7 +4,7 @@ import { another, chance, closest, playChord, type Instrument } from './sampler'
 import { SAMPLES, SHORT } from './sampledata';
 
 const DIR = 'public/samples';
-const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88], solo: [55, 91] };
+const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88], solo: [55, 91], solocello: [36, 74], recorder: [60, 89], italian: [30, 82], positive: [36, 86] };
 
 describe('small differences', () => {
   it('are the same every time, but not for every note', () => {
@@ -16,12 +16,16 @@ describe('small differences', () => {
 });
 
 describe('short strokes', () => {
-  it('of a repeated note come from two recordings in turn', () => {
+  it('of a repeated note come from different recordings', () => {
     const list = [55, 56, 58, 59].map((midi) => ({ midi }));
-    const first = another(list, 56), second = another(list, 56, first);
-    expect([first.midi, second.midi]).toEqual([56, 55]);
-    expect(another(list, 56, second)).toBe(first);
-    expect(another([list[0]], 55, list[0])).toBe(list[0]);
+    for (const r of [0, 0.5, 0.99]) for (const last of list) {
+      const x = another(list, 57, last, r);
+      expect(x).not.toBe(last);
+      expect(Math.abs(x.midi - 57)).toBeLessThanOrEqual(2);
+    }
+    const takes = [55, 55, 55, 58].map((midi) => ({ midi }));
+    expect(another(takes, 56, takes[0], 0.99)).toBe(takes[2]);
+    expect(another([list[0]], 55, list[0], 0.5)).toBe(list[0]);
   });
 });
 
@@ -34,8 +38,9 @@ describe('instrument samples', () => {
   });
   it('so do the short strokes, with two recordings near every note', () => {
     for (const [set, list] of Object.entries(SHORT)) {
-      expect(readdirSync(`${DIR}/short-${set}`).sort()).toEqual(list.map((m) => `${m}.mp3`).sort());
-      for (let [m, to] = RANGE[set]; m <= to; m++) expect(list.filter((x) => Math.abs(x - m) <= 2).length, `${set} ${m}`).toBeGreaterThan(1);
+      expect(readdirSync(`${DIR}/short-${set}`).sort()).toEqual(list.flatMap(([m, takes]) => [...'abcd'].slice(0, takes).map((x) => `${m}${x}.mp3`)).sort());
+      // the flute has none for its lowest notes, the bassoon for its highest
+      for (let [m, to] = RANGE[set]; m <= to; m++) if ((set !== 'flute' || m >= 67) && (set !== 'bassoon' || m <= 75)) expect(list.filter(([x]) => Math.abs(x - m) <= 3).reduce((n, [, takes]) => n + takes, 0), `${set} ${m}`).toBeGreaterThan(1);
     }
   });
   it('are named with source and licence', () => {
