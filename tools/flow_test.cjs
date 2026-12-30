@@ -113,7 +113,8 @@ const tests = {
     while (await p.locator('.task').count()) {
       const title = await p.locator('.count').innerText();
       await button(p, 'Überspringen').click();
-      await p.waitForFunction((x) => document.querySelector('.count')?.innerText !== x, title);
+      // between two pieces neither the task nor the summary is there for a moment
+      await p.waitForFunction((x) => (document.querySelector('.task') && document.querySelector('.count')?.innerText !== x) || document.body.innerText.includes('Sitzung beendet'), title);
     }
     await p.getByText('0 geschafft, 1 teilweise, 0 noch nicht').waitFor();
     await p.locator('.arow').first().click();
