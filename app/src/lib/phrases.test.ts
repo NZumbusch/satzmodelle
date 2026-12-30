@@ -122,9 +122,10 @@ describe('phrases', () => {
       const at = (role: string, t: number) => of[role].find((n) => n.start <= t + 1e-6 && n.start + n.dur > t + 1e-6)?.midi;
       const from = unison(x.p);
       for (const h of x.p.harmonies.filter((y) => y.at >= from)) (['bass', 'alto', 'top'] as const).forEach((role, v) => {
-        // only the middle voice may come after the beat
+        // the upper voices may come after the beat, but then the note was not held over
         const m = at(role, h.at);
-        if (role !== 'alto' || m) expect(m, where(x, h.at)).toBe(h.voices[v].m);
+        if (role === 'bass' || m) expect(m, where(x, h.at)).toBe(h.voices[v].m);
+        else if (role === 'top') expect(h.voices[v].m, where(x, h.at)).not.toBe(x.p.harmonies[x.p.harmonies.indexOf(h) - 1]?.voices[v].m);
       });
       // sixths of a semiquaver, for triplets and demisemiquavers
       for (let t = from + 1 / 48; t < x.p.beats; t += 1 / 48) for (const [a, b] of [['bass', 'alto'], ['bass', 'top'], ['alto', 'top']]) {

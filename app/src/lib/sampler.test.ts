@@ -1,10 +1,19 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { closest, playChord, type Instrument } from './sampler';
+import { chance, closest, playChord, type Instrument } from './sampler';
 import { SAMPLES } from './sampledata';
 
 const DIR = 'public/samples';
 const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88] };
+
+describe('small differences', () => {
+  it('are the same every time, but not for every note', () => {
+    const x = [0, 0.25, 0.5, 0.75].map((at) => chance('violin1', 70, at)(1));
+    expect(x).toEqual([0, 0.25, 0.5, 0.75].map((at) => chance('violin1', 70, at)(1)));
+    expect(new Set(x).size).toBe(4);
+    expect(Math.max(...x.map(Math.abs))).toBeLessThanOrEqual(1);
+  });
+});
 
 describe('instrument samples', () => {
   it('every sample exists, and no file is left over', () => {

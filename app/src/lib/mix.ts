@@ -144,6 +144,40 @@ export function phrased(lines: LineNote[], triple = false): LineNote[] {
   });
 }
 
+/** A line grows a little towards its high notes. */
+function shaped(lines: LineNote[]): LineNote[] {
+  const mean = (role: string) => { const own = lines.filter((n) => n.role === role); return own.reduce((a, n) => a + n.midi, 0) / Math.max(1, own.length); };
+  const middle = Object.fromEntries([...new Set(lines.map((n) => n.role))].map((x) => [x, mean(x)]));
+  return lines.map((n) => ({ ...n, level: (n.level ?? 1) * (1 + Math.max(-0.12, Math.min(0.12, (n.midi - middle[n.role]) * 0.012))) }));
+}
+
+/** dB: what leads, what goes along with it, what accompanies on repeated or held notes. */
+const PLACES = { lead: 1, along: -1, behind: -3.5 };
+/**
+ * Balance by texture, for each part: the voice that moves most leads, one with the same rhythm goes along, repeated and
+ * held notes stay behind. The bass is the subject of these exercises: it may come forward, but never steps back.
+ */
+export function textured(lines: LineNote[], parts: number[]): LineNote[] {
+  const part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
+  const db = parts.map((_, i) => {
+    const mine = lines.filter((n) => part(n) === i && !n.quick), voices = [...new Set(mine.map((n) => n.role))].map((role) => {
+      const own = mine.filter((n) => n.role === role).sort((a, b) => a.start - b.start);
+      return { role, rhythm: new Set(own.map((n) => Math.round(n.start * 48))), moves: own.filter((n, j) => j && n.midi !== own[j - 1].midi).length };
+    });
+    const lead = voices.reduce((a, b) => (b.moves > a.moves * (b.role === 'top' ? 1 : 1.3) ? b : a), voices.find((v) => v.role === 'top') ?? voices[0]);
+    // in unison nobody leads
+    const at = new Map<number, Set<number>>();
+    for (const n of mine) { const t = Math.round(n.start * 48); at.set(t, (at.get(t) ?? new Set()).add(n.midi % 12)); }
+    if (voices.every((v) => v.rhythm.size === at.size) && [...at.values()].every((x) => x.size === 1)) return {};
+    return Object.fromEntries(voices.map((v) => {
+      const shared = [...v.rhythm].filter((t) => lead.rhythm.has(t)).length / Math.max(1, new Set([...v.rhythm, ...lead.rhythm]).size);
+      const x = v === lead ? PLACES.lead : shared > 0.75 || v.moves > lead.moves * 0.7 ? PLACES.along : PLACES.behind;
+      return [v.role, v.role === 'bass' ? Math.max(0, x) : x];
+    }));
+  }) as Partial<Record<LineNote['role'], number>>[];
+  return lines.map((n) => ({ ...n, level: (n.level ?? 1) * factor(db[part(n)]?.[n.role] ?? 0) }));
+}
+
 /** The keyboard realises the bass, one chord for each harmony, while the other voices have their figures. */
 function realised(lines: LineNote[], p: Phrase): LineNote[] {
   let hand: number[] = [];
@@ -167,7 +201,7 @@ const ECHO = 0.5;
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
-  let lines = decoration === 'none' ? p.lines : phrased(p.lines, p.triple);
+  let lines = decoration === 'none' ? p.lines : textured(shaped(phrased(p.lines, p.triple)), parts.map((y) => y.from));
   // a bassoon solo; in about half of its sequences only high strings accompany
   const solo = ensemble && upper && s.bassoon && p.form === 'solo' && r() < 0.5
     ? soloBassoon(realised(continuo(lines, s.continuo === 'viola' ? 'harpsichord' : s.continuo, parts.map((y) => ({ ...y, inner: false })), true, r), p), parts.map((y) => y.from), parts.map((y) => y.inner && (s.continuo === 'viola' || r() < 0.5)))

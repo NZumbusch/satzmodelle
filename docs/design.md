@@ -103,6 +103,11 @@ follow from that and from feedback while using it on a tablet.
   How often each voice repeats notes, steps and leaps was compared with them and with RV 156, 393, 395, 397 and 577.
   Dotted quavers with two quick notes and swift scales are rare guests, as in op. 8.
   Some solos have triplets, never in 3/4, and a part that begins with them keeps them.
+- **Figures lead into each other**: of several motifs that fit, the one that reaches the next harmony mostly by step is taken. In the solos
+  of opp. 6 and 8 about 45 % of the figures do so and 12 % leap a fourth or fifth. Within a part the pace stays, and neighbouring
+  parts contrast in pace or in kind (steps, broken chords, repeated notes). Some figures begin after a rest, like an upbeat.
+- **The balance follows the texture**: what moves most leads, the same rhythm goes along, repeated and held notes stay behind.
+  The bass never steps back. Repeated quick notes differ slightly in recording, loudness and pitch; the tempo stays strict.
 - **Openings and closes follow the bass steps of the scores**: to and fro between tonic and dominant or fourth degree,
   closes on 4 – 5 – 1, 3 – 4 – 5 – 1 or 4 – 1 – 5 – 1, some of them hurried, with a harmony on each quaver.
 - **A tutti can be a whole ritornello**, as an option and at the hard level: head, one or two

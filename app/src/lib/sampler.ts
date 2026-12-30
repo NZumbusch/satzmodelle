@@ -76,24 +76,24 @@ function wave(ctx: BaseAudioContext, set: SampleSet) {
 }
 
 /** One note of an instrument with a single sample set; level 1 = a single melody note. */
-export function playNote(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, at: number, seconds: number, level = 1) {
+export function playNote(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, at: number, seconds: number, level = 1, free = false) {
   const part = inst.parts[inst.voice as SampleSet];
-  if (part) playPart(ctx, out, part, midi, at, seconds, level);
+  if (part) playPart(ctx, out, part, midi, at, seconds, level, free);
 }
 
 /** Notes given to several instruments. */
-export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, played: Played[], at: number, seconds: number, level = 1) {
+export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, played: Played[], at: number, seconds: number, level = 1, free = false) {
   for (const p of played) {
     const part = inst.parts[p.set];
-    if (part) playPart(ctx, out, part, p.midi, at + p.delay, seconds - p.delay, level * p.level);
+    if (part) playPart(ctx, out, part, p.midi, at + p.delay, seconds - p.delay, level * p.level, free);
   }
 }
 
-/** One note of a written voice. */
-export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: 'violin' | 'bassoon') {
-  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level);
-  else playNote(ctx, out, inst, midi, at, seconds, level);
-  if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level);
+/** One note of a written voice; `free`: with the small differences of people playing together. */
+export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: 'violin' | 'bassoon', free = false) {
+  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level, free);
+  else playNote(ctx, out, inst, midi, at, seconds, level, free);
+  if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level, free);
 }
 
 /** How loud a note is when the bass is to stand out. */
@@ -128,16 +128,29 @@ function onset(buffer: AudioBuffer): number {
   return at;
 }
 
-function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part, midi: number, at: number, seconds: number, level: number) {
+/** Differences between -1 and 1 for one note of an instrument, the same every time. */
+export function chance(set: SampleSet, midi: number, at: number): (i: number) => number {
+  const seed = midi * 7919 + set.length * 104729 + set.charCodeAt(set.length - 1) * 1299709 + Math.round(at * 1000) * 15485863;
+  return (i) => { const x = Math.sin((seed % 1e6) + i * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+}
+/** Seconds that an instrument is early or late, share of the level, cents. */
+const FREE = { at: 0.006, level: 0.07, cents: 4 };
+
+function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part, midi: number, at: number, seconds: number, level: number, free = false) {
   if (level < 5e-4) return;
+  const by = free ? chance(set, midi, at) : () => 0;
+  at = Math.max(0, at + by(1) * FREE.at);
+  level *= 1 + by(2) * FREE.level;
   const g = ctx.createGain();
   g.connect(out);
   const end = at + Math.max(0.05, seconds);
   if (samples) {
-    const s = closest(samples, midi);
+    // quick notes also borrow the recording next to theirs, so that repeated ones differ
+    const own = closest(samples, midi), other = free && seconds < 0.4 && by(3) > 0 && samples.length > 2 ? closest(samples.filter((x) => x !== own), midi) : own;
+    const s = Math.abs(other.midi - midi) <= 3 ? other : own;
     const n = ctx.createBufferSource();
     n.buffer = s.buffer;
-    n.playbackRate.value = 2 ** ((midi - s.midi) / 12);
+    n.playbackRate.value = 2 ** ((midi - s.midi + (by(4) * FREE.cents) / 100) / 12);
     if (s.loop) { n.loop = true; [n.loopStart, n.loopEnd] = s.loop; }
     const loud = level * GAIN[set], bowed = (SECTIONS as string[]).includes(set), slow = bowed || set === 'bassoon';
     // short notes of the strings and the bassoon start inside the sample, with an attack of their own

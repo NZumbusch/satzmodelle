@@ -25,7 +25,9 @@ type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
  * In 3/4 the first half is played twice; where no note begins in the middle, the form for three crotchets follows a |.
  */
 type Shape = string;
-const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', SUSPEND = '2~lkt', STEPS = ['2tuvu', '2t1de2dt', '2tdtS'];
+/** How many notes a figure has. */
+const notesIn = (x: Shape) => x.replace(/\|.*|[^a-zA-Z]/g, '').length;
+const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', SUSPEND = '2~lkt', QUICK = ['tdefedtu', 'tdtuvuvw', 'tbabtbab', 'tdtuPQRS'], STEPS = ['2tuvu', '2t1de2dt', '2tdtS'];
 /** A motif is one to four figures in turn. */
 interface Motif { figures: Shape[]; weight: number }
 /** "weight figure" or "weight figure figure" */
@@ -35,6 +37,8 @@ const TOP: Record<Form, Motif[]> = {
     '1 2tttt', '1 2tttt tklktklk', '1 tttttttt 2tttt', '2 2tttt tdtuPQRS', '1 2tttS', '1 tklktklk 2tttt', '1 tklktklk',
     // quavers along the scale and across the chord
     '3 2tdef', '2 2tded', '3 2tabc', '2 2tklk', '2 2ttoo', '2 2tolk', '2 2tkab', '2 2tuvw', '3 2tklm', '2 2tbab', '1 2ttuu 2tttt', '3 2tuvu', '2 2tudt', '3 2tdtS', '3 2tQRS', '2 2t4t2k|2t4t4k2t', '2 2t4a2t', '3 2tk.x', '2 4t2tS',
+    // after a rest, like an upbeat
+    '2 2.tkl', '2 2.tuv', '2 2.ttt', '2 2.PQR', '1 2.t1defg', '2 2.1tuvwyv',
     // quavers with a turn
     '3 2t1de2dt', '3 2t1de2fg', '2 2t1uv2wy', '3 2t1uv2ut tklktklk', '2 2t1ed2tt', '2 2t1edtuvw', '2 2ttt1RS', '2 2tt1def', '2 2t1tu2vt|2t1tu2vuvt', '2 4t1uvwy', '2 6t1RS|4t6t1RS',
     // semiquavers
@@ -45,6 +49,8 @@ const TOP: Record<Form, Motif[]> = {
   solo: motifs(
     // across the strings
     '4 tbabtbab', '3 tlnltlnl', '3 tklktklk', '3 tkKktkKk', '2 tavatava', '2 tatatata', '2 tklttklt', '2 tatktatk', '2 tktatkta', '2 tkkttkkt', '2 tkkktkkk', '1 tlnnnltt', '1 taaataaa', '1 tllltlll', '1 tadatada', '1 tklmtklm', '1 tkmktuvt',
+    // after a rest or a tied note, like an upbeat
+    '2 .tutdefg', '2 .tkltklk', '1 .tabcbab', '2 ~tdefedt', '1 2.1tuvwyv', '1 2.tuv',
     // along the scale
     '2 tklmnmlk', '2 tabcbabt', '1 toktlaka',
     '3 tvutdutd', '3 tvuvtvuv', '3 tvuvtudt', '2 tuvutvut', '2 tuvtedte', '2 tdtuvuvw', '2 tdutvuwv', '2 tutdedef', '2 tdefedtu', '2 tdtatdta', '2 tdefghio', '2 toihgfed tkmktkmk', '2 tdefgQRS', '2 tuvw2yS', '1 tdeftdef', '1 tedtetde',
@@ -76,6 +82,8 @@ const EXCHANGE: Record<Form, number> = { tutti: 0.16, solo: 0.05 };
 /** The last dominant: a long note, often with a trill, that goes to the tonic early, or 2 – 7 – 1. */
 const CLOSES = motifs('4 6t2x|4t6t2x', '1 4t2t1tx', '2 4tk');
 const TRIES = 24;
+/** Of so many motifs that fit, the one that flows best is taken. */
+const GOOD = 4;
 /** How low and how high the figures of the voices go. */
 const LIMITS: [number, number][] = [[36, 64], [50, 84], [55, 89]];
 
@@ -123,6 +131,8 @@ function figure(shape: Shape, c: Cell, v: number, tied: boolean): Figure | null 
     if (n === 12 && list[half].id === '~') [list[0], list[half]] = [list[half], list[0]];
   } else if (n === 4) return null;
   if (list[0].id === '~' && !tied) return [{ p: t, n }];
+  // a note that is held over, like every suspension, may not be left out
+  if (list[0].id === '.' && tied && v) return null;
 
   // over a suspension the note it resolves to already counts
   const own = next.root === h.root ? around(h, next) : h.voices;
@@ -194,6 +204,26 @@ function harsh(voices: Figure[], h: Harmony): boolean {
   return false;
 }
 
+/** How badly a voice gets from one figure into the next, on average: by step it flows, a fourth or more breaks it off. */
+function joins(list: (Figure | null | undefined)[], form: Form): number {
+  let sum = 0, n = 0;
+  list.forEach((f, i) => {
+    const a = f?.at(-1), b = list[i + 1]?.[0];
+    if (!a?.p || !b?.p || f!.length < 3) return;
+    const size = Math.abs(a.p.l - b.p.l), before = f!.at(-2)?.p;
+    // straight on in the same direction has the most drive
+    const on = before && size === 1 && (a.p.l - before.l) * (b.p.l - a.p.l) > 0;
+    sum += size === 0 ? 0.3 : size === 1 ? (on ? 0 : 0.1) : size === 2 ? 0.6 : form === 'solo' || size < 7 ? 1.2 : 0.6;
+    n++;
+  });
+  return n ? sum / n : 0.6;
+}
+/** Neighbouring parts differ in pace, or one moves by step and the other by leap or on one note. */
+function contrast(a: Motif, b: Motif): boolean {
+  const [x, y] = [a, b].map((m) => m.figures[0]), kind = (s: Shape) => (/[klmnabcoK]/.test(s) ? 2 : /[defghiuvwyPQR]/.test(s) ? 1 : 0);
+  return kind(x) !== kind(y) || Math.max(notesIn(x), notesIn(y)) >= 1.5 * Math.min(notesIn(x), notesIn(y));
+}
+
 export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Form, triple: boolean, r: Random): LineNote[] | null {
   /** semiquavers of a figure */
   const whole = triple ? 12 : GRID;
@@ -250,8 +280,10 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
      * the answer comes within the bar, so that the steps stay alike.
      */
     const varied = (table: Motif[]): Motif => {
-      const m = pick(table), [a, b] = m.figures, plain = table.filter((x) => x.figures[0][0] !== '*'), [c, d] = [pick(plain).figures[0], pick(plain).figures[0]];
-      if (a === SUSPEND || a[0] === '*' || r() < 0.3) return m;
+      const m = pick(table), [a, b] = m.figures, plain = table.filter((x) => x.figures[0][0] !== '*'), like = plain.filter((x) => Math.max(notesIn(x.figures[0]), notesIn(a)) <= 1.5 * Math.min(notesIn(x.figures[0]), notesIn(a)));
+      // the answers go on at the same pace; it changes with the next part
+      const [c, d] = [0, 1].map(() => pick(like.length && r() < 0.75 ? like : plain).figures[0]);
+      if (a === SUSPEND || a[0] === '*' || r() < (form === 'solo' ? 0.5 : 0.3)) return m;
       if ((SEQUENCES as readonly string[]).includes(part.id)) return b ? m : { ...m, figures: [a, c] };
       const x = b ?? c;
       return { ...m, figures: [[a, x, a, d], [a, x, d, x], [a, a, x, d], [a, x, d, c]][Math.floor(r() * 4)] };
@@ -284,13 +316,15 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     };
 
     const run = low && upper && !closing && r() < EXCHANGE[form];
-    let best: (Figure[] | null)[] = [], motif = null as Parameters<typeof wanted>[1] | null, missing = Infinity;
-    for (let i = 0; i < TRIES && missing > cells.length / 6; i++) {
+    let best: (Figure[] | null)[] = [], motif = null as Parameters<typeof wanted>[1] | null, least = Infinity;
+    for (let i = 0, good = 0; i < TRIES && good < GOOD; i++) {
       const fresh = tops.filter((x) => x.figures[0] !== above?.figures[0]);
       const go = beneath && r() < 0.5, top = upper ? run ? pick(CALM) : varied(fresh) : hold;
       const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : varied(BASS[closing && form === 'tutti' ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 ? pick(CLOSES).figures[0] : null };
       const all = cells.map((c) => figures(c, ...wanted(c, m))), miss = all.filter((x) => !x).length;
-      if (miss < missing) [best, motif, missing] = [all, m, miss];
+      if (miss <= cells.length / 6) good++;
+      const cost = Math.max(0, miss - cells.length / 6) * 4 + joins(all.map((x) => x?.[2]), form) * (form === 'solo' ? 1 : 0.5) + (upper && above && !closing && !contrast(m.top, above) ? 0.5 : 0);
+      if (cost < least) [best, motif, least] = [all, m, cost];
     }
     [above, beneath] = [motif!.top, run ? null : motif!.bass];
     cells.forEach((c, i) => {
@@ -298,7 +332,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       if (!chosen) {
         const [b, a, t] = wanted(c, motif!);
         const plain = (x: Shape, ...simple: Shape[]) => (x === HOLD ? [x] : [x, ...simple]);
-        search: for (const bass of plain(b, REPEAT, HOLD)) for (const top of plain(t, ...(form === 'tutti' ? STEPS : []), BROKEN, '2tt1tklk', REPEAT, HOLD)) for (const alto of plain(a, REPEAT, HOLD))
+        search: for (const bass of plain(b, REPEAT, HOLD)) for (const top of plain(t, ...(notesIn(t) >= 6 ? QUICK : form === 'tutti' ? STEPS : []), BROKEN, '2tt1tklk', REPEAT, HOLD)) for (const alto of plain(a, REPEAT, HOLD))
           if ((chosen = figures(c, bass, alto, top))) break search;
       }
       (chosen ?? c.h.voices.map((p): Figure => [{ p, n: c.n, tie: true }])).forEach((notes, v) => {

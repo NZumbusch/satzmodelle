@@ -23,7 +23,7 @@ export function events(inst: Instrument, { sounds, lines, beat }: Music): { list
     const seconds = n.dur * (n.gate ?? 1) * beat, held = n.hand ? n.hand.dur * beat : 0;
     list.push({
       at: from + n.start * beat, end: from + n.start * beat + Math.max(n.dur * beat, seconds, held),
-      play: (ctx, out, at) => playInRole(ctx, out, inst, n.midi + (n.shift ?? 0), n.role, at, seconds, 0.65 * (n.level ?? 1), n.by, n.hand && { notes: n.hand.notes, seconds: held, level: 0.65 * (n.hand.level ?? 1) }, n.player),
+      play: (ctx, out, at) => playInRole(ctx, out, inst, n.midi + (n.shift ?? 0), n.role, at, seconds, 0.65 * (n.level ?? 1), n.by, n.hand && { notes: n.hand.notes, seconds: held, level: 0.65 * (n.hand.level ?? 1) }, n.player, n.gate !== undefined),
     });
   }
   return { list, from, end: Math.max(from, ...list.map((e) => e.end)) };

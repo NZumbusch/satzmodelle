@@ -1,11 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MIX, arrange, bassInFront, continuo, joined, mix, phrased, raised, type Balance } from './mix';
+import { DEFAULT_MIX, arrange, bassInFront, continuo, joined, mix, phrased, raised, textured, type Balance } from './mix';
 import { MODELS, modelQuestion } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
 const { lines } = modelQuestion('fifths7', { pc: 0, minor: false });
 const mean = (l: typeof lines, role: string) => { const x = l.filter((n) => n.role === role); return x.reduce((a, n) => a + (n.level ?? 1), 0) / x.length; };
 const share = (bass: Balance, form: 'tutti' | 'solo') => { const l = mix(lines, { bass, dynamics: false }, form, [0, 4], () => 0.5); return mean(l, 'bass') / mean(l, 'top'); };
+
+describe('texture', () => {
+  const run = (role: 'bass' | 'alto' | 'top', from: number, count: number, move: number) => Array.from({ length: count }, (_, i) => ({ midi: 60 + (i % 4) * move, l: 0, start: from + (i * 4) / count, dur: 4 / count, role }));
+  const level = (l: { role: string; start: number; level?: number }[], role: string) => l.find((n) => n.role === role)!.level!;
+  it('what moves leads, repeated notes stay behind, and the bass never steps back', () => {
+    const solo = textured([...run('top', 0, 32, 2), ...run('alto', 0, 16, 0), ...run('bass', 0, 4, 2)], [0]);
+    expect(level(solo, 'top')).toBeGreaterThan(1);
+    expect(level(solo, 'alto')).toBeLessThan(0.75);
+    expect(level(solo, 'bass')).toBe(1);
+    const running = textured([...run('top', 0, 8, 0), ...run('alto', 0, 8, 0), ...run('bass', 0, 32, 2)], [0]);
+    expect(level(running, 'bass')).toBeGreaterThan(1);
+    expect(level(running, 'top')).toBeLessThan(0.75);
+    const unison = textured([...run('top', 0, 16, 2), ...run('alto', 0, 16, 2), ...run('bass', 0, 16, 2)], [0]);
+    expect(new Set(unison.map((n) => n.level)).size).toBe(1);
+  });
+});
 
 describe('mix', () => {
   it('a decorated passage has one chord of the keyboard for each harmony and keeps its written lengths', () => {
