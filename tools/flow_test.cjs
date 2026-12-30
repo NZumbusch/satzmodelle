@@ -665,6 +665,26 @@ const tests = {
     await p.getByText('ganz richtig in einer Runde').waitFor();
   },
 
+  async 'degrees: where am I, on notes outside the key'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Wo bin ich?').click();
+    await button(p, 'schwer').click();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      await button(p, 'Stufe 4').click({ delay: 600 });
+      await p.getByRole('group', { name: 'Vorzeichen' }).getByRole('button', { name: 'Stufe ♯4', exact: true }).click();
+      assert.equal(await button(p, 'Stufe ♯4').getAttribute('aria-pressed'), 'true');
+      if (process.env.SHOT && i === 1) await p.screenshot({ path: process.env.SHOT.replace('.png', '1.png'), fullPage: true });
+      await p.locator('.tonality').first().click();
+      await button(p, 'Prüfen').click();
+      const said = await p.getByRole('status').getByText(/Stufe [♯♭]?[1-7] in .+-(Dur|Moll)/).innerText();
+      if (process.env.SHOT && /[♯♭]/.test(said)) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    await lookBack(p, 'Wo bin ich?', 10);
+  },
+
   async 'concert: mistakes are counted and show in the progress'(p) {
     await openConcert(p);
     await button(p, 'Diktat beginnen').click();

@@ -1,12 +1,13 @@
 <script lang="ts">
   // Listening: choose an exercise and a level. Degrees are asked here, models and passages in their own rounds.
   import { onDestroy } from 'svelte';
+  import DegreeKeys from './DegreeKeys.svelte';
   import ModelRound from './ModelRound.svelte';
   import PhraseRound from './PhraseRound.svelte';
   import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
-  import { MIN_MODULATING, ROUND, again, LOWERED, RAISED, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { DECORATIONS } from '../lib/diminution';
@@ -44,9 +45,6 @@
   let at = $state(0);
   let checked = $state(false);
   let slot = $state(0);
-  /** the degree whose accidentals are shown after a long press */
-  let signsOf = $state(0);
-  let timer: ReturnType<typeof setTimeout> | undefined, held = false;
   /** in the solution: the bass louder than the rest */
   let front = $state(false), plain = $state(false);
   /** questions that repeat a mistake */
@@ -97,7 +95,7 @@
   }
   function open(i: number) {
     at = i;
-    slot = signsOf = 0;
+    slot = 0;
     checked = front = plain = false;
     scrollTo(0, 0);
     if (round[i]) hear();
@@ -125,22 +123,8 @@
     }
   }
 
-  /* a long press (or the right mouse button) offers the degree raised or lowered */
-  const accidentals = $derived(u.kind === 'progression' && !!u.leaps);
-  function press(d: number) {
-    held = false;
-    clearTimeout(timer);
-    if (accidentals) timer = setTimeout(() => { held = true; signsOf = d; }, 400);
-  }
-  const release = () => clearTimeout(timer);
-  function tap(d: number) {
-    if (held) held = false;
-    else choose(d);
-  }
-
   function choose(d: number) {
     if (!q || !a) return;
-    signsOf = 0;
     if (checked) {
       if (q.kind !== 'progression') hearOne(example(q, d));
       return;
@@ -250,6 +234,12 @@
         <p class="note">{t('phr.models.note')}</p>
       </div>
       <label class="check"><input type="checkbox" bind:checked={ph.four} onchange={saveSettings} />{t('phr.four')}</label>
+      {#if s.kind === 'where'}
+        <div>
+          <label class="check"><input type="checkbox" bind:checked={ph.foreign} onchange={saveSettings} />{t('where.foreign')}</label>
+          {#if ph.foreign}<p class="note">{t('where.foreign.note')}</p>{/if}
+        </div>
+      {/if}
       {#if ph.form !== 'solo'}
         <label class="check"><input type="checkbox" bind:checked={ph.ordinary} onchange={saveSettings} />{t('phr.ordinary')}</label>
         {#if s.kind === 'phrase'}<label class="check"><input type="checkbox" bind:checked={ph.whole} onchange={saveSettings} />{t('phr.whole')}</label>{/if}
@@ -320,24 +310,7 @@
       </div>
     {/if}
     {#if !(checked && q.kind === 'progression')}
-      <div class="keys" role="group" aria-label={t('deg.degrees')}>
-        {#each choices as d}
-          {@const given = checked && a.degrees[0] === d}
-          <button class="key" class:good={checked && q.accepted[0].includes(d)} class:bad={given && !result?.all}
-            aria-label={t('deg.degree', { d: name(d) })} onclick={() => tap(d)}
-            onpointerdown={() => press(d)} onpointerup={release} onpointerleave={release} onpointercancel={release}
-            oncontextmenu={(e) => { if (accidentals) { e.preventDefault(); release(); signsOf = d; } }}>{name(d)}</button>
-        {/each}
-      </div>
-      {#if accidentals}
-        {#if signsOf}
-          <div class="keys signs" role="group" aria-label={t('deg.signs')}>
-            {#each [LOWERED + signsOf, signsOf, RAISED + signsOf] as d (d)}
-              <button class="key" aria-label={t('deg.degree', { d: name(d) })} onclick={() => choose(d)}>{name(d)}</button>
-            {/each}
-          </div>
-        {:else}<p class="note">{t('deg.signs.note')}</p>{/if}
-      {/if}
+      {#key at}<DegreeKeys degrees={choices} {name} signs={q.kind === 'progression' && !!u.leaps} given={checked ? a.degrees[0] : null} good={checked ? q.accepted[0][0] : undefined} onchoose={choose} />{/key}
     {/if}
     {#if modulation && !checked}
       <div role="group" aria-label={t('deg.mod.ask')}>
@@ -407,10 +380,7 @@
   .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .btn svg { width: 24px; height: 24px; fill: currentColor; }
-  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
-  .signs { grid-template-columns: repeat(3, 1fr); padding: 8px; border: 1px solid var(--line); border-radius: 14px; }
-  .key { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-  .key, .slot { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0; }
+  .slot { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0; }
   .slots { display: flex; gap: 8px; }
   .slot { flex: 1; min-width: 0; background: none; border-color: var(--line); }
   .slot.on { border-color: var(--accent); }

@@ -12,7 +12,7 @@ export type Random = () => number;
 /** Seconds of a minim. A Vivaldi allegro takes about one; semiquavers need more time than held chords. */
 export const PACE: Record<Tempo, number> = { slow: 1.3, medium: 1, fast: 0.75 };
 export type Form = 'tutti' | 'solo';
-export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean; /** tuttis are whole ritornellos */ whole?: boolean; /** a viola as fourth voice */ four?: boolean; /** weak sequences come more often; never stored */ need?: Need }
+export interface PhraseSettings { form: Form | 'both'; models: SequenceId[]; decoration: Decoration; /** some tuttis without any sequence */ ordinary: boolean; /** tuttis are whole ritornellos */ whole?: boolean; /** a viola as fourth voice */ four?: boolean; /** "Where am I?" also stops on notes outside the key */ foreign?: boolean; /** weak sequences come more often; never stored */ need?: Need }
 export const DEFAULT_PHRASES: PhraseSettings = {
   form: 'tutti', models: ['fifths7', 'risingFifths', 'up56chrom', 'thirds65'], decoration: 'none', ordinary: true,
 };

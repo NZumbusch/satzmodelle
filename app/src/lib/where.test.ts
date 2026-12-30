@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PHRASES, NEIGHBOURS, goalId, makePhrase, phraseRound, relatedKey } from './phrases';
+import { LOWERED, RAISED, degreeName } from './degrees';
 import { SEQUENCES } from './sequences';
 import { alsoRight, bassDegree, readingOf, stops, targetOf, untilStop, whereRound } from './where';
 
@@ -79,6 +80,22 @@ describe('where am I', () => {
     }
     expect(two).toBeGreaterThan(3);
     expect(two).toBeLessThan(round.length / 3);
+  }, 20000);
+  it('can stop on notes outside the key; on an applied dominant both keys are right', () => {
+    const pcOf = (key: { pc: number; minor: boolean }, d: number) => (key.pc + (key.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11])[(d % 10) - 1] + (d > LOWERED ? 11 : d > RAISED ? 1 : 0)) % 12;
+    const seen = new Set<string>();
+    let outside = 0, both = 0;
+    const round = Array.from({ length: 40 }, () => whereRound({ ...all, foreign: true }, 'both')).flat();
+    for (const q of round) {
+      const h = q.phrase.harmonies[q.stop], bass = h.voices[0].m % 12;
+      for (const x of [q, ...(q.also ? [q.also] : [])]) expect(pcOf(x.key, x.degree)).toBe(bass);
+      if (q.degree > 7 && !(q.key.minor && q.degree === 17)) { outside++; seen.add(degreeName(q.degree)); }
+      if (h.dominant && ![4, 6].includes(h.root) && q.also) { both++; expect([5, 7, 2, 4, 17]).toContain(q.also.degree); expect(q.also.target).not.toBe(q.target); }
+    }
+    expect(outside / round.length).toBeGreaterThan(0.05);
+    expect(outside / round.length).toBeLessThan(0.5);
+    expect(both).toBeGreaterThan(10);
+    expect(seen).toContain('♯4');
   }, 20000);
   it('a tutti never leaves its key', () => {
     for (let i = 0; i < 100; i++) expect(stops(makePhrase(all, 'tutti', i % 2 === 0)!).every((x) => !x.away)).toBe(true);

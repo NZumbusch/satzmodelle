@@ -72,7 +72,7 @@ export function itemName(kind: HearingKind, id: string): string {
   if (kind === 'bass' || kind === 'progression') return degreeName(Number(id));
   if (kind === 'where') {
     const goal = id.match(/^(major|minor)-([1-7])$/);
-    return goal ? t(`where.to.${goal[1] as 'major' | 'minor'}`, { d: ROMAN[Number(goal[2])] }) : id === 'home' || id === 'away' ? t(`where.${id}`) : id;
+    return goal ? t(`where.to.${goal[1] as 'major' | 'minor'}`, { d: ROMAN[Number(goal[2])] }) : id === 'home' || id === 'away' ? t(`where.${id}`) : degreeName(Number(id));
   }
   if (kind === 'model' || kind === 'speed') return t(`mod.${id}` as I18nKey);
   if (kind === 'phrase') return t(`seq.${id}` as I18nKey);

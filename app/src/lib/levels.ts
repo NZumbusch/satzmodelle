@@ -54,7 +54,7 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
     phrases: byLevel<HearingSetup['phrases']>(
       { ...DEFAULT_PHRASES, ordinary: false, tempo: 'slow' },
       { form: 'both', models: SEQUENCES.filter((x) => WEIGHT[x]), decoration: 'upper', ordinary: true, tempo: 'medium' },
-      { form: 'both', models: [...SEQUENCES], decoration: 'both', ordinary: true, whole: true, tempo: 'fast' },
+      { form: 'both', models: [...SEQUENCES], decoration: 'both', ordinary: true, whole: true, foreign: true, tempo: 'fast' },
     ),
     // held chords are balanced as they always were; figures sound like a recording
     mix: level === 'expert' ? { ...DEFAULT_MIX, bass: 'recording', dynamics: true, continuo: 'mixed' } : kind === 'progression' ? DEFAULT_MIX : byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),

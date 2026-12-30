@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { degreeName } from '../lib/degrees';
   // The questions of an earlier listening round: how each was answered, and its score.
   import { onDestroy } from 'svelte';
   import PhraseScore from './PhraseScore.svelte';
@@ -21,11 +22,11 @@
   onDestroy(stopCadence);
 
   const when = $derived(r ? new Date(r.startedAt).toLocaleString(settings.lang, { dateStyle: 'medium', timeStyle: 'short' }) : '');
-  const step = (d: number | null) => (d === null ? '·' : d === 4.5 ? '♯4' : String(d));
+  const step = (d: number | null) => (d === null ? '·' : d === 4.5 ? '♯4' : degreeName(d));
   const keyOf = (x: Example) => (x.kind === 'model' ? spelled(x.question.key) : x.phrase.key);
   function title(x: Example): string {
     if (x.kind === 'model') return t(`mod.${x.question.model}`);
-    if (x.kind === 'where') return [x, ...(x.also ? [x.also] : [])].map((r) => t('where.solution', { d: r.degree, key: spelledKeyName(r.key) })).join(` ${t('where.or')} `);
+    if (x.kind === 'where') return [x, ...(x.also ? [x.also] : [])].map((r) => t('where.solution', { d: degreeName(r.degree), key: spelledKeyName(r.key) })).join(` ${t('where.or')} `);
     return t(`phr.form.${x.phrase.form}`);
   }
   /** the wrong key; earlier rounds only asked whether it is a new one */

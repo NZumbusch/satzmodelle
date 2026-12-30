@@ -1,15 +1,17 @@
 // "Where am I?": a passage stops on some chord. Asked are the degree in the bass and whether the home key was left. Pure.
+import { RAISED, noteDegree } from './degrees';
 import { slice, type LineNote } from './models';
 import { NEIGHBOURS, phraseRound, relatedKey, type Harmony, type Phrase, type PhraseSettings } from './phrases';
 import { mod, pitch, type SpelledKey } from './sequences';
 import { needOf, pickBy, type Need } from './need';
 
 /** One way to hear the chord on which a passage stops. */
-export interface Reading { /** 1–7 in the key that is reached */ degree: number; away: boolean; key: SpelledKey; /** the key reached as a step of the home key, 0 = still at home */ target: number }
+export interface Reading { /** in the key that is reached, 1–7 or with an accidental as in degrees.ts */ degree: number; away: boolean; key: SpelledKey; /** the key reached as a step of the home key, 0 = still at home */ target: number }
 export interface WhereQuestion extends Reading { phrase: Phrase; /** harmony on which it stops */ stop: number; /** a second reading that is just as right */ also?: Reading }
 export const ROUND = 10;
 /** The last chord is held this long, in half notes. */
 const HOLD = 2;
+const RARE = 5;
 /** Chords that are always heard before the stop. */
 const FIRST = 3;
 
@@ -24,13 +26,13 @@ export function bassDegree(h: Harmony): number | null {
 /** A dominant of another step than the tonic: the key would be doubtful. */
 const applied = (h: Harmony) => !!h.dominant && ![4, 6].includes(h.root);
 
-/** Where a passage may stop: never while it is still open which key it is. */
-export function stops(p: Phrase): { stop: number; degree: number; away: boolean }[] {
+/** Where a passage may stop: never while it is still open which key it is. `foreign`: also on notes outside the key and on applied dominants. */
+export function stops(p: Phrase, foreign = false): { stop: number; degree: number; away: boolean }[] {
   const changed = p.harmonies.findIndex((h) => !same(h.key, p.key));
   const settled = changed < 0 ? Infinity : p.harmonies.findIndex((h, i) => i >= changed && h.root === 4 && h.dominant);
   return p.harmonies.slice(0, -1).flatMap((h, stop) => {
-    const degree = bassDegree(h), away = stop > settled;
-    return stop < FIRST || degree === null || applied(h) || (changed >= 0 && stop >= changed && !away) ? [] : [{ stop, degree, away }];
+    const degree = foreign ? noteDegree(h.key, h.voices[0]) : bassDegree(h), away = stop > settled;
+    return stop < FIRST || degree === null || (!foreign && applied(h)) || (changed >= 0 && stop >= changed && !away) ? [] : [{ stop, degree, away }];
   });
 }
 
@@ -52,19 +54,32 @@ export function alsoRight(p: Phrase, stop: number): Reading | undefined {
   return degree !== null && (foreign || then.has(5)) ? { degree, away: target !== 0, key, target } : undefined;
 }
 
+/** On an applied dominant the key it belongs to is just as right. */
+export function dominantOf(p: Phrase, stop: number): Reading | undefined {
+  const h = p.harmonies[stop], key = relatedKey(h.key, h.root + 3), target = targetOf(p.key, key);
+  if (!applied(h) || target === undefined || same(key, h.key) || !h.voices.some((v) => mod(v.m - key.pc, 12) === 11)) return;
+  return { degree: noteDegree(key, h.voices[0]), away: target !== 0, key, target };
+}
+
 /** The reading an answer is measured by: the one whose key was named. */
 export const readingOf = (q: WhereQuestion, target: number | null): Reading => (q.also && q.also.target === target ? q.also : q);
+
+/** With accidentals the leading note of a minor key is a raised seventh, also in the second reading. */
+function second(p: Phrase, stop: number, foreign: boolean): Reading | undefined {
+  const x = (foreign ? dominantOf(p, stop) : undefined) ?? (p.form === 'tutti' ? undefined : alsoRight(p, stop));
+  return x && foreign ? { ...x, degree: noteDegree(x.key, p.harmonies[stop].voices[0]) } : x;
+}
 
 export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND, need?: Need): WhereQuestion[] {
   const pick = <T>(l: T[]) => l[Math.floor(r() * l.length)];
   const [home, away] = [0.3 * needOf(need, 'home'), 0.7 * needOf(need, 'away')];
   return phraseRound({ ...s, whole: false, ...(need ? { need } : {}) }, mode, r, n).map((phrase) => {
-    const all = stops(phrase), far = all.filter((x) => x.away), near = all.filter((x) => !x.away);
+    const all = stops(phrase, s.foreign), far = all.filter((x) => x.away), near = all.filter((x) => !x.away);
     const list = far.length && (!near.length || r() < away / (home + away)) ? far : near;
-    // every degree has the same chance, however often it occurs; with `need` the weak ones a better one
-    const degree = pickBy([...new Set(list.map((x) => x.degree))], (d) => needOf(need, d), r), at = pick(list.filter((x) => x.degree === degree));
+    // every degree has the same chance, however often it occurs; with `need` the weak ones a better one, and notes outside the key too: few passages have one
+    const degree = pickBy([...new Set(list.map((x) => x.degree))], (d) => needOf(need, d) * (d > 7 && d !== RAISED + 7 ? RARE : 1), r), at = pick(list.filter((x) => x.degree === degree));
     const key = phrase.harmonies[at.stop].key;
-    return { ...at, phrase, key, target: at.away ? targetOf(phrase.key, key)! : 0, also: phrase.form === 'tutti' ? undefined : alsoRight(phrase, at.stop) };
+    return { ...at, phrase, key, target: at.away ? targetOf(phrase.key, key)! : 0, also: second(phrase, at.stop, !!s.foreign) };
   });
 }
 

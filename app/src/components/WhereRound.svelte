@@ -1,11 +1,13 @@
 <script lang="ts">
   // A passage stops: which degree is in the bass, and is it still the home key?
   import { onDestroy, onMount } from 'svelte';
+  import DegreeKeys from './DegreeKeys.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import Score from './Score.svelte';
   import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
   import { itemName, mixedText } from '../lib/labels';
   import { slim } from '../lib/examples';
+  import { LOWERED, RAISED, degreeName } from '../lib/degrees';
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
   import { arrange } from '../lib/mix';
   import type { LineNote } from '../lib/models';
@@ -57,7 +59,7 @@
   /** the tonic, then a degree */
   function compare(d: number) {
     const tonic = pitch(sol.key, 0).m;
-    const own = d === sol.degree ? q.phrase.harmonies[q.stop].voices[0].m : pitch(sol.key, d - 1, sol.key.minor && d === 7 ? 1 : 0).m;
+    const own = d === sol.degree ? q.phrase.harmonies[q.stop].voices[0].m : pitch(sol.key, (d % 10) - 1, d > LOWERED ? -1 : d > RAISED || (!s.foreign && sol.key.minor && d === 7) ? 1 : 0).m;
     sound([{ notes: [tonic], seconds: 1 }, { notes: [own], seconds: 1.6 }]);
   }
   function start() {
@@ -130,14 +132,9 @@
 
     <div>
       <h2>{t('where.ask')}</h2>
-      {#if modulating}<p class="muted small">{t('where.count')}</p>{/if}
+      {#if modulating}<p class="muted small">{t('where.count')}{#if s.foreign}{' '}{t('where.foreign.note')}{/if}</p>{/if}
     </div>
-    <div class="keys" role="group" aria-label={t('deg.degrees')}>
-      {#each DEGREES as d}
-        <button class="key" class:on={!checked && a.degree === d} class:good={checked && d === sol.degree} class:bad={checked && d === a.degree && d !== sol.degree}
-          aria-pressed={a.degree === d} aria-label={t('deg.degree', { d })} onclick={() => choose(d)}>{d}</button>
-      {/each}
-    </div>
+    {#key at}<DegreeKeys degrees={DEGREES} signs={!!s.foreign} given={a.degree} good={checked ? sol.degree : undefined} onchoose={choose} />{/key}
     {#if modulating}
       <div role="group" aria-label={t('where.askKey')}>
         <h2>{t('where.askKey')}</h2>
@@ -153,7 +150,7 @@
     {#if checked}
       <div class="feedback" role="status">
         <strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong>
-        <span>{[sol, ...(other ? [other] : [])].map((r) => t('where.solution', { d: r.degree, key: spelledKeyName(r.key) })).join(` ${t('where.or')} `)}</span>
+        <span>{[sol, ...(other ? [other] : [])].map((r) => t('where.solution', { d: degreeName(r.degree), key: spelledKeyName(r.key) })).join(` ${t('where.or')} `)}</span>
         {#if other}<span>{t('where.both')}</span>{/if}
         <span class="muted small">{t(modulating ? 'where.compare.key' : 'where.compare')}</span>
       </div>
@@ -195,7 +192,6 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .row { margin-top: 0; }
   .btn svg { width: 24px; height: 24px; fill: currentColor; }
-  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
   .key { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0; }
   .circle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
   .tonality { font-size: 17px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
