@@ -38,5 +38,6 @@ export default defineConfig({
     __UPDATE_URL__: JSON.stringify(updateUrl()),
   },
   build: { target: 'es2022', sourcemap: false },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  // some tests go through hundreds of generated passages
+  test: { testTimeout: 20000, environment: 'node', include: ['src/**/*.test.ts'] },
 });

@@ -83,7 +83,7 @@ const EXCHANGE: Record<Form, number> = { tutti: 0.16, solo: 0.05 };
 const CLOSES = motifs('4 6t2x|4t6t2x', '1 4t2t1tx', '2 4tk');
 const TRIES = 24;
 /** Of so many motifs that fit, the one that flows best is taken. */
-const GOOD = 4;
+const GOOD = 3;
 /** How low and how high the figures of the voices go. */
 const LIMITS: [number, number][] = [[36, 64], [50, 84], [55, 89]];
 
@@ -321,9 +321,17 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       const fresh = tops.filter((x) => x.figures[0] !== above?.figures[0]);
       const go = beneath && r() < 0.5, top = upper ? run ? pick(CALM) : varied(fresh) : hold;
       const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : varied(BASS[closing && form === 'tutti' ? 'cadence' : form]) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 ? pick(CLOSES).figures[0] : null };
-      const all = cells.map((c) => figures(c, ...wanted(c, m))), miss = all.filter((x) => !x).length;
-      if (miss <= cells.length / 6) good++;
-      const cost = Math.max(0, miss - cells.length / 6) * 4 + joins(all.map((x) => x?.[2]), form) * (form === 'solo' ? 1 : 0.5) + (upper && above && !closing && !contrast(m.top, above) ? 0.5 : 0);
+      const all: (Figure[] | null)[] = [], much = cells.length / 6;
+      let miss = 0;
+      for (const c of cells) {
+        const x = figures(c, ...wanted(c, m));
+        all.push(x);
+        // already worse than the best one
+        if (!x && (++miss - much) * 4 >= least) break;
+      }
+      if (all.length < cells.length) continue;
+      if (miss <= much) good++;
+      const cost = Math.max(0, miss - much) * 4 + joins(all.map((x) => x?.[2]), form) * (form === 'solo' ? 1 : 0.5) + (upper && above && !closing && !contrast(m.top, above) ? 0.5 : 0);
       if (cost < least) [best, motif, least] = [all, m, cost];
     }
     [above, beneath] = [motif!.top, run ? null : motif!.bass];
