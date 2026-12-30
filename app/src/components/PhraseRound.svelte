@@ -2,7 +2,7 @@
   // Passages like in a Vivaldi concerto: listen, write the bass on paper, then compare it with the solution.
   import { onDestroy, onMount } from 'svelte';
   import PhraseScore from './PhraseScore.svelte';
-  import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
+  import { keySounds, playSounds, prepareSounds, stopCadence } from '../lib/cadence';
   import type { LineNote } from '../lib/models';
   import { PACE, phraseRound, spelledKeyName, type Phrase } from '../lib/phrases';
   import { arrange, bassInFront } from '../lib/mix';
@@ -38,7 +38,7 @@
   function play(lines: LineNote[], cadence?: Phrase) {
     pauseActive();
     if (open && front) lines = bassInFront(lines);
-    playSounds(cadence ? [...cadenceSounds(cadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: PACE[s.tempo] });
+    playSounds(cadence ? keySounds(cadence.key) : [], settings.synthVoice, 1, { lines, beat: PACE[s.tempo] });
   }
   function hear(cadence: boolean) {
     if (!p) return;
@@ -59,6 +59,7 @@
     open = plain = front = false;
     stopCadence();
     scrollTo(0, 0);
+    if (round[i]) prepareSounds(keySounds(round[i].key), settings.synthVoice, { lines: round[i].lines, beat: PACE[s.tempo] });
   }
   function solve() {
     stopCadence();

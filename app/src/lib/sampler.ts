@@ -171,7 +171,10 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples }: Part,
 /** Where notes go: a soft limiter, so that full chords do not clip. */
 const HALL = 1.3;
 /** A small hall: fading noise, darker towards the end. The same one every time. */
+const halls = new Map<number, AudioBuffer>();
 function hall(ctx: BaseAudioContext): AudioBuffer {
+  const have = halls.get(ctx.sampleRate);
+  if (have) return have;
   const b = ctx.createBuffer(2, Math.round(HALL * ctx.sampleRate), ctx.sampleRate);
   let seed = 1;
   for (let c = 0; c < 2; c++) {
@@ -184,10 +187,25 @@ function hall(ctx: BaseAudioContext): AudioBuffer {
       x[i] = i < 0.012 * ctx.sampleRate ? 0 : soft * 10 ** (-3 * t);
     }
   }
+  halls.set(ctx.sampleRate, b);
   return b;
 }
 
-/** Everything goes through here; the strings and the ensemble play in a small hall. */
+/** The strings and the ensemble play in a small hall. */
+export function inHall(ctx: BaseAudioContext, out: AudioNode, voice?: Voice): AudioNode {
+  if (voice !== 'strings' && voice !== 'ensemble') return out;
+  const input = ctx.createGain(), room = ctx.createConvolver(), clear = ctx.createBiquadFilter(), wet = ctx.createGain();
+  room.buffer = hall(ctx);
+  // the hall leaves the bass alone
+  clear.type = 'highpass';
+  clear.frequency.value = 220;
+  wet.gain.value = 0.3;
+  input.connect(out);
+  input.connect(clear).connect(room).connect(wet).connect(out);
+  return input;
+}
+
+/** Everything goes through here. */
 export function output(ctx: BaseAudioContext, volume = 0.9, voice?: Voice): { input: AudioNode; gain: GainNode } {
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14;
@@ -195,14 +213,5 @@ export function output(ctx: BaseAudioContext, volume = 0.9, voice?: Voice): { in
   const gain = ctx.createGain();
   gain.gain.value = volume;
   comp.connect(gain).connect(ctx.destination);
-  if (voice === 'strings' || voice === 'ensemble') {
-    const room = ctx.createConvolver(), clear = ctx.createBiquadFilter(), wet = ctx.createGain();
-    room.buffer = hall(ctx);
-    // the hall leaves the bass alone
-    clear.type = 'highpass';
-    clear.frequency.value = 220;
-    wet.gain.value = 0.3;
-    comp.connect(clear).connect(room).connect(wet).connect(gain);
-  }
-  return { input: comp, gain };
+  return { input: inHall(ctx, comp, voice), gain };
 }

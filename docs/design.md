@@ -140,6 +140,8 @@ follow from that and from feedback while using it on a tablet.
   offered are the neighbours in the circle of fifths, minor under its relative major. Noticing a modulation and naming its
   key are counted apart. It never stops on an applied dominant or while the key is still open, that is before the first dominant of the new key.
   Where a chord follows its own dominant (G7 to C in G major), both readings count as right, IV of the old key and I of the new one.
+- **Exercises are calculated before they sound** (`clips.ts`), in parts of three seconds, and the next question while the present one
+  is answered. Mixing many instruments live made phones crackle, above all in the background.
 - **"Wohin geht es?"** plays a progression and asks only for the key in which it closes, out of the same six. About four in five
   modulate; every one ends with V–I. The solution names what tells the goal: whether the old 1 or the old 7 fits the last chord,
   and whether that is major or minor (after Stevens, *Journal of Music Theory Pedagogy* 30).

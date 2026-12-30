@@ -4,7 +4,7 @@
   import { onDestroy } from 'svelte';
   import PhraseScore from './PhraseScore.svelte';
   import Score from './Score.svelte';
-  import { cadenceSounds, playSounds, stopCadence } from '../lib/cadence';
+  import { keySounds, playSounds, stopCadence } from '../lib/cadence';
   import { examplesOf } from '../lib/db';
   import type { Example } from '../lib/examples';
   import { SAME } from '../lib/hidden';
@@ -47,7 +47,7 @@
   }
   function play(x: Example, lines: LineNote[], cadence?: Key) {
     pauseActive();
-    playSounds(cadence ? [...cadenceSounds(cadence), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat: x.beat });
+    playSounds(cadence ? keySounds(cadence) : [], settings.synthVoice, 1, { lines, beat: x.beat });
   }
   function show(i: number) {
     stopCadence();

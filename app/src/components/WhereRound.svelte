@@ -5,7 +5,7 @@
   import KeyCircle from './KeyCircle.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import Score from './Score.svelte';
-  import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
+  import { cadenceSounds, keySounds, playSounds, prepareSounds, stopCadence, type Sound } from '../lib/cadence';
   import { itemName, mixedText } from '../lib/labels';
   import { slim } from '../lib/examples';
   import { LOWERED, RAISED, degreeName } from '../lib/degrees';
@@ -55,7 +55,7 @@
     pauseActive();
     playSounds(sounds, settings.synthVoice, 1, { lines, beat: PACE[s.tempo] });
   }
-  const hear = (cadence: boolean) => q && sound(cadence ? [...cadenceSounds(q.phrase.key), { notes: [], seconds: 0.6 }] : [], q.lines);
+  const hear = (cadence: boolean) => q && sound(cadence ? keySounds(q.phrase.key) : [], q.lines);
   /** the tonic, then a degree */
   function compare(d: number) {
     const tonic = pitch(sol.key, 0).m;
@@ -75,6 +75,8 @@
     scrollTo(0, 0);
     if (round[i]) hear(true);
     else stopCadence();
+    const x = round[i + 1];
+    if (x) prepareSounds(keySounds(x.phrase.key), settings.synthVoice, { lines: x.lines, beat: PACE[s.tempo] });
   }
   function choose(d: number) {
     if (checked) return compare(d);

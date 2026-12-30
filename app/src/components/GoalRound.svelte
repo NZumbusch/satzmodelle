@@ -3,7 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
   import KeyCircle from './KeyCircle.svelte';
   import PhraseScore from './PhraseScore.svelte';
-  import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
+  import { cadenceSounds, keySounds, playSounds, prepareSounds, stopCadence, type Sound } from '../lib/cadence';
   import { goalOf, lastChord, makeRound, paceOf, type Question } from '../lib/degrees';
   import { itemName, mixedText } from '../lib/labels';
   import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
@@ -41,7 +41,7 @@
     pauseActive();
     playSounds(sounds, settings.synthVoice, 1, { lines, beat: paceOf(s) });
   }
-  const hear = (cadence: boolean) => q && sound(cadence ? [...cadenceSounds(q.phrase.key), { notes: [], seconds: 0.6 }] : [], checked && plain ? q.phrase.plain : q.phrase.lines);
+  const hear = (cadence: boolean) => q && sound(cadence ? keySounds(q.phrase.key) : [], checked && plain ? q.phrase.plain : q.phrase.lines);
   /** the old tonic, then the last chord */
   const compare = () => sound([{ notes: [pitch(q.phrase.key, 7).m], seconds: 1.4 }], excerpt(q.phrase, q.phrase.harmonies.length - 1, q.phrase.harmonies.length, false));
 
@@ -59,6 +59,8 @@
     scrollTo(0, 0);
     if (round[i]) hear(true);
     else stopCadence();
+    const x = round[i + 1];
+    if (x) prepareSounds(keySounds(x.phrase.key), settings.synthVoice, { lines: x.phrase.lines, beat: paceOf(s) });
   }
 
   const done = $derived(Math.min(round.length, at + (checked ? 1 : 0)));

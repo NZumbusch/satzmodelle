@@ -2,7 +2,7 @@
   // A round of Satzmodelle by ear: name the model and its bass, then see what was mixed up.
   import { onDestroy, onMount } from 'svelte';
   import Score from './Score.svelte';
-  import { cadenceSounds, heardSeconds, playSounds, stopCadence } from '../lib/cadence';
+  import { heardSeconds, keySounds, playSounds, prepareSounds, stopCadence } from '../lib/cadence';
   import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, withLead, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
   import { arrange, bassInFront, continuo, joined, mix } from '../lib/mix';
   import PhraseScore from './PhraseScore.svelte';
@@ -59,7 +59,7 @@
   function play(lines: LineNote[], withCadence?: ModelQuestion, beat = beatOf(q)) {
     pauseActive();
     if (checked && front) lines = bassInFront(lines);
-    playSounds(withCadence ? [...cadenceSounds(withCadence.key), { notes: [], seconds: 0.6 }] : [], settings.synthVoice, 1, { lines, beat });
+    playSounds(withCadence ? keySounds(withCadence.key) : [], settings.synthVoice, 1, { lines, beat });
   }
   function players(lines: LineNote[]) {
     if (settings.synthVoice !== 'ensemble') return lines;
@@ -94,6 +94,8 @@
     scrollTo(0, 0);
     if (round[i]) play(round[i].lines, round[i]);
     else stopCadence();
+    const x = round[i + 1];
+    if (x) prepareSounds(keySounds(x.key), settings.synthVoice, { lines: x.lines, beat: beatOf(x) });
   }
   function chooseModel(m: ModelId) {
     if (!q || !a) return;

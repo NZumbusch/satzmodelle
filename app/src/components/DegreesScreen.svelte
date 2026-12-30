@@ -7,7 +7,7 @@
   import PhraseRound from './PhraseRound.svelte';
   import WhereRound from './WhereRound.svelte';
   import VoicePicker from './VoicePicker.svelte';
-  import { cadenceSounds, playSounds, stopCadence, type Sound } from '../lib/cadence';
+  import { keySounds, playSounds, prepareSounds, stopCadence, type Sound } from '../lib/cadence';
   import { MIN_MODULATING, ROUND, again, bassDegrees, check, degreeName, degreePc, measured, emptyAnswer, example, makeRound, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
   import { keyName } from '../lib/keys';
   import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
@@ -74,7 +74,7 @@
   }
   const itself = (x: Question): Sound[] => x.phrase ? [] :
     x.chords.map((notes, i) => ({ notes, front: checked && front, seconds: i === x.chords.length - 1 ? 2.2 : 1.3 }));
-  const hear = (withCadence = true) => q && play([...(withCadence ? [...cadenceSounds(q.key), { notes: [], seconds: 0.6 }] : []), ...itself(q)], q.phrase && (checked && plain ? q.phrase.plain : q.phrase.lines));
+  const hear = (withCadence = true) => q && play([...(withCadence ? keySounds(q.key) : []), ...itself(q)], q.phrase && (checked && plain ? q.phrase.plain : q.phrase.lines));
   const hearChord = (x: Question, i: number) => play([], x.phrase && excerpt(x.phrase, i, i + 1, false));
   const hearOne = (notes: number[]) => play([{ notes, front: checked && front, seconds: 1.8 }]);
 
@@ -107,6 +107,8 @@
     scrollTo(0, 0);
     if (round[i]) hear();
     else stopCadence();
+    const x = round[i + 1];
+    if (x) prepareSounds([...keySounds(x.key), ...itself(x)], settings.synthVoice, { lines: x.phrase?.lines ?? [], beat: paceOf(u) });
   }
   function leave() {
     stopCadence();
