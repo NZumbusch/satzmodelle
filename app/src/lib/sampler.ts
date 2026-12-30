@@ -27,8 +27,10 @@ const HARMONICS: Record<SampleSet, number[]> = {
   flute: [0, 1, 0.3, 0.1, 0.04],
   bassoon: [0, 0.6, 1, 0.8, 0.5, 0.3, 0.15],
 };
-/** evens out how loud the instruments are; seconds a note takes to end */
-const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.3, lute: 1.6, flute: 0.8, bassoon: 1.1, violin1: 1.4, violin2: 1.4, viola: 1.4, cello: 1.4, solo: 1.4, solocello: 1.4, recorder: 0.8, italian: 1.3, positive: 0.8 };
+/** Makes all instruments about as loud to the ear (measured with the weighting of ITU-R BS.1770), the keyboards a little softer; seconds a note takes to end. */
+const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.2, lute: 1.2, flute: 2, bassoon: 1.5, violin1: 1.4, violin2: 1.35, viola: 1.4, cello: 1.4, solo: 1.45, solocello: 1.7, recorder: 3.3, italian: 1.2, positive: 1.6 };
+/** The short notes, compared with the long ones. */
+const STRUCK: Partial<Record<SampleSet, number>> = { solo: 1, solocello: 1, recorder: 0.95, flute: 1.5, bassoon: 1.5 };
 const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, bassoon: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18, solo: 0.1, solocello: 0.1, recorder: 0.06, italian: 0.05, positive: 0.07 };
 
 const loading = new Map<SampleSet, Promise<Part>>();
@@ -183,7 +185,7 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples, short }
   if (struck) {
     const most = STROKE[set] ?? 0.3, brief = seconds <= most;
     // a little earlier, because the strokes take a moment to sound
-    stroke(ctx, out, set, short!, midi, by(4) * FREE.cents, Math.max(0, at - 0.02), brief ? seconds : most / 3, level * GAIN[set] * 0.85, brief ? Math.max(0.04, seconds * 0.35) : 0.07);
+    stroke(ctx, out, set, short!, midi, by(4) * FREE.cents, Math.max(0, at - 0.02), brief ? seconds : most / 3, level * GAIN[set] * (STRUCK[set] ?? 0.85), brief ? Math.max(0.04, seconds * 0.35) : 0.07);
     if (brief) return;
   }
   const g = ctx.createGain();

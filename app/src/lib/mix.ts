@@ -14,8 +14,8 @@ export const DEFAULT_MIX: MixSettings = { bass: 'clear', dynamics: false, contin
 
 /** Change of the voices in dB: bass, middle voices, top. */
 const VOICES: Record<'recording' | 'hard', Record<'tutti' | 'solo', [number, number, number]>> = {
-  recording: { tutti: [-0.5, 0, 0], solo: [-2.5, -3, 0.5] },
-  hard: { tutti: [-7, 0, 1], solo: [-13, -7, 2] },
+  recording: { tutti: [-0.5, 0, 0], solo: [-1, -2, 0.5] },
+  hard: { tutti: [-5, 0, 1], solo: [-9, -5, 1] },
 };
 const factor = (db: number) => 10 ** (db / 20);
 
@@ -38,7 +38,7 @@ export function mix(lines: LineNote[], s: Pick<MixSettings, 'bass' | 'dynamics'>
     const way = (n.start - p.from) / (p.to - p.from);
     const loud = p.base + (p.swell > 0 ? p.swell * (way - 1) : p.swell * way);
     const voice = n.role === 'bass' ? bass + p.bass : n.role === 'top' ? top : middle;
-    return { ...n, level: (n.level ?? 1) * factor(loud + voice), ...(n.hand ? { hand: { ...n.hand, level: factor(loud + middle) } } : {}) };
+    return { ...n, level: (n.level ?? 1) * factor(loud + voice), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(loud + middle) } } : {}) };
   });
 }
 
@@ -194,6 +194,19 @@ function realised(lines: LineNote[], p: Phrase): LineNote[] {
   });
 }
 
+/**
+ * dB for bass with its keyboard and for the top voice in the ensemble. Cello, keyboard and bassoon together are louder
+ * than one melody instrument; measured by ear weighting, the melody is then a little in front in a tutti and clearly in a solo.
+ */
+const MELODY: Record<Phrase['form'], { bass: number; top: number }> = { tutti: { bass: -3.5, top: 2.5 }, solo: { bass: -4.5, top: 2 } };
+function melodic(lines: LineNote[], form: Phrase['form']): LineNote[] {
+  const { bass, top } = MELODY[form];
+  return lines.map((n) => ({
+    ...n, level: (n.level ?? 1) * factor(n.role === 'bass' ? bass : n.role === 'top' ? top : 1),
+    ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(bass) } } : {}),
+  }));
+}
+
 /** Not heard, but a chord of the keyboard that begins with the note still is. */
 const SILENT = 1e-4;
 const ECHO = 0.5;
@@ -223,6 +236,7 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
     if (r() < 0.5) lines = lines.map((n) => ((n.by ?? 'harpsichord') === 'harpsichord' ? { ...n, by: 'italian' } : n));
   }
   if (ensemble && s.bassoon && !solo) lines = joined(lines, parts.map((y) => y.from), r);
+  if (ensemble) lines = melodic(lines, p.form);
   // what comes a second time is an echo
   if (s.dynamics) for (const y of p.parts.filter((x) => x.again)) {
     const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];
