@@ -8,7 +8,8 @@ let sharedCtx: AudioContext | null = null;
 export function audioContext(): AudioContext {
   if (!sharedCtx) {
     const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    sharedCtx = new C();
+    // larger buffers: the default is meant for playing live, and slower phones fall behind and crackle
+    sharedCtx = new C({ latencyHint: 'playback' });
   }
   return sharedCtx;
 }
