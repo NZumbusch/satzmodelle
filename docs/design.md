@@ -43,7 +43,8 @@ follow from that and from feedback while using it on a tablet.
 - **A history of every opened exercise** and of every listening round and dictation (*Verlauf*). With a minimum time, a piece that was not
   submitted stays hidden there until the time is over. The library itself stays open: with enough
   pieces it does not give the answer away.
-- **Spaced repetition** brings all due pieces with up to five new ones mixed in. After that, "Weiter"
+- **Spaced repetition** brings all due pieces with up to five new ones mixed in. New pieces come from all
+  categories in turn, the least practised category first, because the exam asks for all of them. After that, "Weiter"
   brings the remaining new pieces, and once everything has been practised, the pieces practised
   longest ago. The schedule (SM-2 style: 1 day, 3 days, then × ease; "Noch nicht" resets, "Teilweise"
   barely grows, hints shrink the step) is computed from the attempts, so nothing extra is stored.

@@ -52,6 +52,13 @@ describe('sessions', () => {
     expect(p.fresh).toEqual(['N2', 'N3', 'N4', 'N5', 'N6', 'N1']);
     expect(p.practised).toEqual(['C']);
   });
+  it('takes new pieces from all categories in turn, the least practised first', () => {
+    const list = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'Q1', 'Q2', 'T1', 'T2'].map((id, i) => ({ id, difficulty: id[0] === 'F' ? 1 : 3, order: i, category: id[0] }));
+    expect(plan(list, new Map(), now).fresh).toEqual(['F1', 'Q1', 'T1', 'F2', 'Q2', 'T2', 'F3', 'F4', 'F5', 'F6']);
+    // two of the first category are practised, and one of the second was opened and left
+    const had = new Map<string, Attempt[]>([['F1', [att(0, 'yes')]], ['F2', [att(1, 'no')]], ['Q1', [{ ...attempt('q', D(2)), state: 'abandoned', rating: undefined }]]]);
+    expect(plan(list, had, now).fresh).toEqual(['T1', 'Q2', 'T2', 'F3', 'Q1', 'F4', 'F5', 'F6']);
+  });
   it("today's session mixes due with up to 5 new pieces", () => {
     const s = todaysSession(p);
     expect(s).toHaveLength(7);

@@ -9,7 +9,7 @@ export function srsPlan(
 ): SrsPlan {
   const f: Filter = { ...filter, practice: 'all', tempo: 'any' };
   const pool = models.filter((m) => matchesFilter(m, f, cats, attempts.get(m.id))).sort(compareModels);
-  return plan(pool.map((m, i) => ({ id: m.id, difficulty: effectiveDifficulty(m, cats), order: i })), attempts, now);
+  return plan(pool.map((m, i) => ({ id: m.id, difficulty: effectiveDifficulty(m, cats), order: i, category: m.category })), attempts, now);
 }
 
 /** Own selection: filtered, ordered, cut to `size` (0 = all). */
