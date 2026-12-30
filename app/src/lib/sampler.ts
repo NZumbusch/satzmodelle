@@ -202,6 +202,8 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples, short }
     // short notes of the strings and the bassoon start inside the sample, with an attack of their own
     const skip = slow ? onset(s.buffer) * (struck ? 1 : Math.min(1, Math.max(0, (1.2 - seconds) / 0.6))) : 0;
     if (struck) {
+      // silent from its very beginning: a gain is 1 until its first change
+      g.gain.setValueAtTime(0, at);
       g.gain.setValueAtTime(0, at + 0.03);
       g.gain.linearRampToValueAtTime(loud, at + 0.03 + (STROKE[set] ?? 0.3) * 0.43);
     } else if (skip) {

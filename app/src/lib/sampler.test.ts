@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { another, chance, closest, playChord, type Instrument } from './sampler';
+import { another, chance, closest, playChord, playEnsemble, type Instrument } from './sampler';
 import { SAMPLES, SHORT } from './sampledata';
 
 const DIR = 'public/samples';
@@ -83,6 +83,29 @@ describe('the bass in front', () => {
       const even = loud(voice, false), front = loud(voice, true);
       expect(even.size).toBeGreaterThan(3);
       for (const [m, x] of front) expect(x / even.get(m)!, `${voice} ${m}`).toBeCloseTo(m === 48 ? 1.4 : 0.35);
+    }
+  });
+});
+
+describe('no clicks', () => {
+  it('every sound has a set level from its very beginning, because a gain is 1 until its first change', () => {
+    for (const seconds of [0.1, 0.4, 1.5]) for (const free of [true, false]) {
+      const gains: { first: number }[] = [], starts: number[] = [];
+      const ctx = {
+        createGain: () => {
+          const g = { first: Infinity }, set = (_: number, t: number) => { g.first = Math.min(g.first, t); };
+          gains.push(g);
+          return { gain: { setValueAtTime: set, linearRampToValueAtTime() {}, setTargetAtTime() {} }, connect: (x: unknown) => x, g };
+        },
+        createBufferSource: () => {
+          let to: { g: { first: number } };
+          return { playbackRate: { value: 1 }, connect: (x: typeof to) => (to = x), start: (t: number) => { starts.push(t); expect(to.g.first).toBeLessThanOrEqual(t); }, stop() {} };
+        },
+      } as unknown as BaseAudioContext;
+      const sample = { midi: 60, buffer: { sampleRate: 1000, getChannelData: () => new Float32Array(4000).fill(0.1) } };
+      const inst = { voice: 'ensemble', parts: { solo: { set: 'solo', samples: [sample], short: [sample] } } } as unknown as Instrument;
+      playEnsemble(ctx, {} as AudioNode, inst, [{ set: 'solo', midi: 60, delay: 0, level: 1 }], 1, seconds, 1, free);
+      expect(starts.length).toBe(free && seconds > 0.2 ? 2 : 1);
     }
   });
 });
