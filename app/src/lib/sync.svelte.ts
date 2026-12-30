@@ -50,10 +50,12 @@ async function explain(e: unknown): Promise<string> {
   if (e instanceof NewerFormat) return t('sync.err.newer');
   const code = (e as { code?: string })?.code ?? '';
   const msg = e instanceof Error ? e.message : String(e);
-  if (code === 'status_10' || code === 'cancelled' || /DEVELOPER_ERROR|access_denied|403/.test(msg)) {
+  // Google Play services report an unknown package + signature as 10 or, newer ones, as 8 with this text
+  const unknownApp = code === 'status_10' || /UNREGISTERED_ON_API_CONSOLE/i.test(msg);
+  if (unknownApp || code === 'cancelled' || /DEVELOPER_ERROR|access_denied|403/.test(msg)) {
     syncUi.configHint = (await DriveAuth?.info().catch(() => null)) ?? null;
   }
-  if (code === 'status_10') return t('sync.err.config');
+  if (unknownApp) return t('sync.err.config');
   if (code === 'status_7') return t('sync.err.network');
   if (code === 'cancelled') return t('sync.err.cancelled', { msg });
   if (/accessNotConfigured|SERVICE_DISABLED|has not been used in project/.test(msg)) return t('sync.err.api');
