@@ -196,9 +196,9 @@ function realised(lines: LineNote[], p: Phrase): LineNote[] {
 
 /**
  * dB for bass with its keyboard and for the top voice in the ensemble. Cello, keyboard and bassoon together are louder
- * than one melody instrument; measured by ear weighting, the melody is then a little in front in a tutti and clearly in a solo.
+ * than one melody instrument; measured by ear weighting, the melody is then in front in a tutti and far in front in a solo.
  */
-const MELODY: Record<Phrase['form'], { bass: number; top: number }> = { tutti: { bass: -3.5, top: 2.5 }, solo: { bass: -4.5, top: 2 } };
+const MELODY: Record<Phrase['form'], { bass: number; top: number }> = { tutti: { bass: -5, top: 3.5 }, solo: { bass: -6.5, top: 3 } };
 function melodic(lines: LineNote[], form: Phrase['form']): LineNote[] {
   const { bass, top } = MELODY[form];
   return lines.map((n) => ({

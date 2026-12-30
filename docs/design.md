@@ -121,7 +121,7 @@ follow from that and from feedback while using it on a tablet.
   close with the rule of the octave or a dominant pedal, a major key may borrow the chords before its last dominant
   from the minor. The name of the model stays the same, the score shows the difference.
 - **The balance can be made harder.** As in recordings the bass can be weaker, more so in solos, and parts loud or soft.
-  By default the melody of the ensemble is a little in front of the bass, clearly so in solos; with the solution the bass can be brought to the front.
+  By default the melody of the ensemble is in front of the bass, far more so in solos; with the solution the bass can be brought to the front.
 - **The continuo can change** (baroque ensemble): harpsichord, lute, or in solos only a viola as a high bass. The score
   keeps the written register, as the dictation asks for the bass and not for its octave.
 - **Three voices, or four with a viola**, as an option. The viola completes the chords and holds what stays. It also takes
