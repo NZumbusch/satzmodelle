@@ -436,6 +436,8 @@ const tests = {
   },
 
   async 'degrees: progressions with large leaps and accidentals'(p) {
+    // always the same questions: by chance a round can be without a raised fourth
+    await p.evaluate(() => { let seed = 7; Math.random = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; });
     await area(p, 'hearing');
     await button(p, 'Folgen').click();
     await button(p, 'mittel').click();
