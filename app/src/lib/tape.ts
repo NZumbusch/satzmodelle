@@ -29,9 +29,8 @@ export class Tape {
   constructor(channels: Float32Array[], rate: number) {
     this.left = channels[0];
     this.right = channels[1] ?? channels[0];
-    // longer joints and a full search for the best place: smoother on sustained strings
+    // longer joints than usual: smoother on sustained strings. The quick search for the best place keeps every call short
     this.st.stretch.setParameters(rate, 0, 0, 12);
-    this.st.stretch.quickSeek = false;
   }
 
   get length() { return this.left.length; }

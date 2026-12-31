@@ -9,7 +9,7 @@ declare module 'soundtouchjs' {
     pitchSemitones: number;
     readonly inputBuffer: Samples;
     readonly outputBuffer: Samples;
-    readonly stretch: { quickSeek: boolean; /** milliseconds; 0 = by the tempo */ setParameters(sampleRate: number, sequence: number, seekWindow: number, overlap: number): void };
+    readonly stretch: { /** milliseconds; 0 = by the tempo */ setParameters(sampleRate: number, sequence: number, seekWindow: number, overlap: number): void };
     process(): void;
     clear(): void;
   }
