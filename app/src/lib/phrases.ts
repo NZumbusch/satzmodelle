@@ -507,7 +507,7 @@ function hemiola<T extends { list: Draft[]; parts: Part[] }>(d: T): T {
   };
 }
 
-/** So many versions are compared; the tests of the rules take fewer. */
+/** So many versions are compared; tests that do not look at the figures take fewer. */
 export const craft = { versions: 6 };
 /** Voices, figures and viola for a row of chords; null where the rules allow no way. `bent`: better a broken rule than nothing. */
 function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'> & { leaps?: boolean }, r: Random, bent = false): Phrase | null {

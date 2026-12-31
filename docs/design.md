@@ -99,7 +99,8 @@ follow from that and from feedback while using it on a tablet.
   reach over the half bar.
 - **A passage has a theme.** The opening states it, sequences often take up its beginning or its end, other parts contrast.
 - **Of six versions the most Vivaldi-like is played** (`critic.ts`). A classifier that tells passages of the app from
-  movements of Vivaldi scored 0.89 (tutti) and 0.86 (solo) before, and about 0.69 for both now; 0.5 would mean that it cannot tell.
+  movements of Vivaldi scored 0.89 (tutti) and 0.86 (solo) before, and about 0.50 and 0.60 now; 0.5 would mean that it cannot tell.
+  It only knows the 20 things it looks at, and the passages are chosen by the same things: a check, not a proof.
   The rules of voice leading always come first.
 - **Cadences in 3/4 may be hemiolas**: three harmonies of two crotchets, with the fourth and sixth on the dominant.
 - **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
@@ -115,6 +116,13 @@ follow from that and from feedback while using it on a tablet.
 - **Figures lead into each other**: of several motifs that fit, the one that reaches the next harmony mostly by step is taken. In the solos
   of opp. 6 and 8 about 45 % of the figures do so and 12 % leap a fourth or fifth. Within a part the pace stays, and neighbouring
   parts contrast in pace or in kind (steps, broken chords, repeated notes). Some figures begin after a rest, like an upbeat.
+- **Motifs belong together.** For each bar of opp. 6 and 8 in common time it was counted how it relates to the one before:
+  a motif goes on (same rhythm, mostly also the same shape on other notes), or a new one keeps the end, the beginning or
+  both halves in turn of the old one, or it contrasts in pace and kind. New motifs of the app do so about as often. A motif keeps its
+  shape when it returns, a new one is joined by step more than a repeated one, and parts of solos often end with a breath.
+- **Players show the motifs** (`gestures` in `mix.ts`): a sequence grows upwards and eases downwards, a bar played again is
+  softer, a new motif begins firmly after a tiny breath; chords with a tritone get more bow, the ones they go to less. Sizes
+  follow the rules of Friberg and Sundberg (KTH), without their changes of tempo.
 - **The balance follows the texture**: what moves most leads, the same rhythm goes along, repeated and held notes stay behind.
   The bass never steps back. Repeated quick notes differ slightly in recording, loudness and pitch; the tempo stays strict.
 - **Lines are shaped, the beat is not.** Parts swell by about 2.6 dB and come back, bar lines and
@@ -168,7 +176,8 @@ follow from that and from feedback while using it on a tablet.
 - **The sound is set by measuring, not by taste.** The whole is compared with eleven recorded concertos in some 80 respects (tone,
   width, how partials, attacks and loudness move). On average it now differs from them about as much as one of them from the
   others. For that a group has two or three desks that are never quite together, held notes wander by a few cents, a soloist's long
-  notes get a light vibrato, and the tone has more body and less edge than the closely recorded samples.
+  notes get a light vibrato, the groups float up to 18 ms around the strict beat as people do, keyboards, strings and winds share the
+  tuning of Vallotti (piano and organ alone stay even), and the tone has more body and less edge than the closely recorded samples.
 - **Quality follows the device, never the exercise.** The computing time of each passage decides about the next one: every
   player with an own place in the hall and groups of several desks, one shared place, or a shorter hall. Notes, balance and tempo are always the same.
 - **"Wohin geht es?"** plays a progression and asks only for the key in which it closes, out of the same six. About four in five

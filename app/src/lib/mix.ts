@@ -145,11 +145,11 @@ export function phrased(lines: LineNote[], triple = false): LineNote[] {
   });
 }
 
-/** A line grows a little towards its high notes. */
+/** A line grows towards its high notes, about 2.5 dB in an octave (Friberg 1991 has 3). */
 function shaped(lines: LineNote[]): LineNote[] {
   const mean = (role: string) => { const own = lines.filter((n) => n.role === role); return own.reduce((a, n) => a + n.midi, 0) / Math.max(1, own.length); };
   const middle = Object.fromEntries([...new Set(lines.map((n) => n.role))].map((x) => [x, mean(x)]));
-  return lines.map((n) => ({ ...n, level: (n.level ?? 1) * (1 + Math.max(-0.12, Math.min(0.12, (n.midi - middle[n.role]) * 0.012))) }));
+  return lines.map((n) => ({ ...n, level: (n.level ?? 1) * (1 + Math.max(-0.25, Math.min(0.25, (n.midi - middle[n.role]) * 0.024))) }));
 }
 
 /** dB: what leads, what goes along with it, what accompanies on repeated or held notes. */
@@ -180,9 +180,56 @@ export function textured(lines: LineNote[], parts: number[]): LineNote[] {
 }
 
 /** dB: how far a part swells and comes back, how far the last one grows to its close, how a suspension weighs and how it resolves. */
-const LINE = 2.6, CLOSE = 2.6, LEAN = 1.8, RELAX = -1.8;
+const LINE = 2, CLOSE = 2.6, LEAN = 1.8, RELAX = -1.8;
 /** dB: keeps the average, and leaves room so that the limiter only meets the rare highest peaks. */
 const CALM = -0.9, ROOM = -1.8;
+/** dB: a motif played again on the same notes is softer, in a sequence it grows for each step up and eases for each step down, at most so far. */
+const ECHOED = -2.5, STEP = 0.6, FARTHEST = 3.5;
+/** dB: a new motif is set off by a firm first beat, after a breath: the note before keeps this much of its length. */
+const FRESH = 1.4, BREATHE = 0.78;
+/**
+ * Players show how motifs belong together. For each bar the motif of the top voice is compared with the one before: all
+ * grow or ease with a sequence, soften where it is repeated, and begin anew where another one enters.
+ */
+export function gestures(lines: LineNote[], parts: number[], triple = false): LineNote[] {
+  const size = triple ? 1.5 : 2, top = lines.filter((n) => n.role === 'top' && !n.quick).sort((a, b) => a.start - b.start), bars = new Map<number, LineNote[]>();
+  for (const n of top) { const i = Math.floor(n.start / size + 1e-6); bars.set(i, [...(bars.get(i) ?? []), n]); }
+  const add = new Map<number, number>(), fresh = new Set<number>(), short = new Set<LineNote>();
+  let before: { rhythm: string; way: string; high: number; first: number } | null = null, db = 0;
+  for (const [i, own] of bars) {
+    const now = {
+      rhythm: own.map((n) => Math.round((n.start - i * size) * 48)).join(), way: own.slice(1).map((n, j) => Math.sign(n.l - own[j].l)).join(),
+      high: own.reduce((a, n) => a + n.l, 0) / own.length, first: own[0].midi,
+    };
+    if (!before) db = 0;
+    else if (now.rhythm !== before.rhythm) {
+      db = 0;
+      fresh.add(i);
+      const last = top[top.indexOf(own[0]) - 1];
+      if (last && last.dur < 0.6) short.add(last);
+    } else if (now.way !== before.way) db /= 2;
+    else if (now.first === before.first && now.high === before.high) db = parts.some((t) => Math.abs(t - i * size) < 1e-6) ? 0 : db + ECHOED;
+    else db += Math.max(-2, Math.min(2, now.high - before.high)) * STEP;
+    add.set(i, (db = Math.max(-FARTHEST, Math.min(FARTHEST, db))));
+    before = now;
+  }
+  return lines.map((n) => {
+    const i = Math.floor(n.start / size + 1e-6), begins = fresh.has(i) && Math.abs(n.start - i * size) < 1e-6;
+    return { ...louder(n, (add.get(i) ?? 0) + (begins ? FRESH : 0)), ...(short.has(n) ? { gate: (n.gate ?? 1) * BREATHE } : {}) };
+  });
+}
+/** So many dB more, for the keyboard too. */
+const louder = (n: LineNote, db: number): LineNote => (db ? { ...n, force: Math.round(((n.force ?? 0) + db) * 10) / 10, level: (n.level ?? 1) * factor(db), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(db) } } : {}) } : n);
+/** dB: a chord with a tritone wants to go on and gets more bow, the one it goes to is lighter. */
+const TENSE = 1.1, EASED = -0.9;
+function leaning(lines: LineNote[], p: Phrase): LineNote[] {
+  const tense = p.harmonies.map((h) => h.voices.some((a) => h.voices.some((b) => mod(a.m - b.m, 12) === 6)));
+  return lines.map((n) => {
+    const i = p.harmonies.findLastIndex((h) => h.at <= n.start + 1e-6);
+    return louder(n, tense[i] ? TENSE : tense[i - 1] ? EASED : 0);
+  });
+}
+
 /** How the quick notes of a solo are bowed or tongued: all apart, in pairs, or two bound and two apart. */
 const BOWINGS = [[], [1, 3], [1]];
 /**
@@ -284,7 +331,7 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
   }
   if (ensemble && s.bassoon && !solo) lines = joined(lines, parts.map((y) => y.from), r);
   if (ensemble) lines = melodic(lines, p.form);
-  if (decoration !== 'none') lines = expressive(lines, parts.map((y) => y.from), p.form, r);
+  if (decoration !== 'none') lines = leaning(gestures(expressive(lines, parts.map((y) => y.from), p.form, r), parts.map((y) => y.from), p.triple), p);
   // what comes a second time is an echo
   if (s.dynamics) for (const y of p.parts.filter((x) => x.again)) {
     const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];

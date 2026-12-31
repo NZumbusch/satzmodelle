@@ -1,5 +1,6 @@
+import type { LineNote } from './models';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MIX, arrange, bassInFront, continuo, expressive, joined, mix, phrased, raised, textured, type Balance } from './mix';
+import { DEFAULT_MIX, arrange, gestures, bassInFront, continuo, expressive, joined, mix, phrased, raised, textured, type Balance } from './mix';
 import { MODELS, modelQuestion } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
@@ -32,7 +33,7 @@ describe('mix', () => {
       expect(hands.length).toBeGreaterThan(p.harmonies.length * 0.9 - p.parts[0].to);
       for (const n of hands) { const h = p.harmonies.find((x) => Math.abs(x.at - n.start) < 1e-6)!; for (const m of n.hand!.notes) expect(h.voices.map((v) => v.m % 12)).toContain(m % 12); }
       expect(l.reduce((s, n) => s + n.dur, 0)).toBeCloseTo(p.lines.reduce((s, n) => s + n.dur, 0));
-      for (const n of l) expect(n.gate).toBeGreaterThan(0.5);
+      for (const n of l) expect(n.gate).toBeGreaterThan(0.45);
     }
   });
   it('in a solo the middle voice is sometimes silent, in a tutti never', () => {
@@ -93,6 +94,16 @@ describe('mix', () => {
       expect(l.map(({ level: _, force: __, ...n }) => n)).toEqual(lines);
       for (const n of l) { expect(n.level).toBeGreaterThan(0.02); expect(n.level).toBeLessThan(1.5); }
     }
+  });
+  it('shapes motifs: a sequence grows, a repetition is softer, a new motif begins firmly after a breath', () => {
+    const bar = (i: number, by: number, long = false) => (long ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5, 6, 7]).map((j): LineNote => ({ midi: 60 + 2 * (by + (j % 4)), l: 35 + by + (j % 4), start: 2 * i + j * (long ? 0.5 : 0.25), dur: long ? 0.5 : 0.25, role: 'top' }));
+    const l = gestures([...bar(0, 0), ...bar(1, 0), ...bar(2, 1), ...bar(3, 3, true)], [0]), force = (t: number) => l.find((n) => n.start === t)!.force ?? 0;
+    expect(force(2.25)).toBeLessThan(-2);
+    expect(force(4.25)).toBeGreaterThan(force(2.25));
+    expect(force(6)).toBeGreaterThan(1);
+    expect(force(6.5)).toBe(0);
+    expect(l.find((n) => n.start === 5.75)!.gate).toBeLessThan(0.8);
+    expect(l.map(({ midi, start, dur }) => [midi, start, dur])).toEqual([...bar(0, 0), ...bar(1, 0), ...bar(2, 1), ...bar(3, 3, true)].map(({ midi, start, dur }) => [midi, start, dur]));
   });
   it('makes lines without touching notes or time: bound steps in solos, weight on dissonances', () => {
     let slurs = 0, leans = 0;

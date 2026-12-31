@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PHRASES, NEIGHBOURS, goalId, makePhrase, phraseRound, relatedKey } from './phrases';
+import { craft, DEFAULT_PHRASES, NEIGHBOURS, goalId, makePhrase, phraseRound, relatedKey } from './phrases';
 import { LOWERED, RAISED, degreeName } from './degrees';
 import { SEQUENCES } from './sequences';
 import { alsoRight, bassDegree, readingOf, stops, targetOf, untilStop, whereRound } from './where';
 
 const all = { ...DEFAULT_PHRASES, form: 'both' as const, models: [...SEQUENCES], decoration: 'both' as const };
+// keys and stops do not depend on which version of the figures is taken
+craft.versions = 1;
 describe('where am I', () => {
   it('stops on a degree of the key that is reached, in a settled key, with the last chord held', () => {
     let away = 0;

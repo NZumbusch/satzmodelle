@@ -166,6 +166,10 @@ export function chance(set: SampleSet, midi: number, at: number): (i: number) =>
   const seed = midi * 7919 + set.length * 104729 + set.charCodeAt(set.length - 1) * 1299709 + Math.round(at * 1000) * 15485863;
   return (i) => { const x = Math.sin((seed % 1e6) + i * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
 }
+/** Cents for each note from C on, with a at its usual height: the tuning of Vallotti, in which the thirds of the common keys are purer than on a modern piano. */
+const VALLOTTI = [5.9, 0, 2, 3.9, -2, 7.8, -2, 3.9, 2, 0, 5.9, -3.9];
+/** The modern keyboards alone are tuned evenly. */
+const tuned = (set: SampleSet, midi: number) => (set === 'piano' || set === 'organ' ? 0 : VALLOTTI[((midi % 12) + 12) % 12]);
 /** Seconds that an instrument is early or late, share of the level, cents. */
 const FREE = { at: 0.008, level: 0.07, cents: 6 };
 /** A group is several players who are never quite together: so many desks, each up to so many seconds late. */
@@ -235,7 +239,7 @@ function playPart(ctx: BaseAudioContext, out: Stage, part: Part, midi: number, a
 }
 
 function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, force = 0, ring }: How, desk: number) {
-  const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = keys ? 0 : by(4) * FREE.cents, seat = keys ? place : coloured(ctx, place, force);
+  const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi) + (keys ? 0 : by(4) * FREE.cents), seat = keys ? place : coloured(ctx, place, force);
   at = Math.max(0, at + by(1) * FREE.at + (desk ? Math.abs(by(9)) * LATE : 0));
   level *= 1 + by(2) * FREE.level;
   const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = !slur && !!short?.some((s) => Math.abs(s.midi - midi) <= 3);

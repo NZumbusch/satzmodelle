@@ -27,6 +27,13 @@ export function playersOf(voice: Voice, { sounds, lines }: Pick<Music, 'sounds' 
 /** Something to play: when it begins and ends, in seconds from the beginning. */
 interface Event { at: number; end: number; play: (ctx: BaseAudioContext, out: Stage, at: number) => void }
 
+/**
+ * Seconds each voice is ahead or behind at a moment: groups float around the common beat and find each other again,
+ * the melody a little ahead. Quartets are 24 to 28 ms apart even in quick music (Wing et al. 2014); the tempo itself is strict.
+ */
+const FLOAT = 0.009, AHEAD = 0.005, PHASE: Record<LineNote['role'], number> = { top: 0.4, alto: 2.1, tenor: 3.6, bass: 5.2 };
+export const float = (role: LineNote['role'], t: number) => FLOAT * (Math.sin(t * 1.9 + PHASE[role]) + Math.sin(t * 0.73 + 2.7 * PHASE[role])) - (role === 'top' ? AHEAD : 0);
+
 /** Chords one after the other, then the lines; `from` is where the lines begin. */
 export function events(inst: Instrument, { sounds, lines, beat }: Music): { list: Event[]; from: number; end: number } {
   const list: Event[] = [];
@@ -35,12 +42,12 @@ export function events(inst: Instrument, { sounds, lines, beat }: Music): { list
     if (notes.length) list.push({ at: t, end: t + seconds, play: (ctx, out, at) => (hand = playChord(ctx, out, inst, notes, at, seconds, hand, front)) });
     t += seconds;
   }
-  const from = t;
+  const from = t, together = inst.voice !== 'ensemble' && inst.voice !== 'strings';
   for (const n of [...lines].filter((x) => x.level !== 0).sort((a, b) => a.start - b.start)) {
     const seconds = n.dur * (n.gate ?? 1) * beat, held = n.hand ? n.hand.dur * beat : 0;
     list.push({
       at: from + n.start * beat, end: from + n.start * beat + Math.max(n.dur * beat, seconds, held),
-      play: (ctx, out, at) => playInRole(ctx, out, inst, n.midi + (n.shift ?? 0), n.role, at, seconds, 0.65 * (n.level ?? 1), n.by, n.hand && { notes: n.hand.notes, seconds: held, level: 0.65 * (n.hand.level ?? 1), broken: n.hand.broken }, n.player, n),
+      play: (ctx, out, at) => playInRole(ctx, out, inst, n.midi + (n.shift ?? 0), n.role, at + (together ? 0 : float(n.role, n.start * beat)), seconds, 0.65 * (n.level ?? 1), n.by, n.hand && { notes: n.hand.notes, seconds: held, level: 0.65 * (n.hand.level ?? 1), broken: n.hand.broken }, n.player, n),
     });
   }
   return { list, from, end: Math.max(from, ...list.map((e) => e.end)) };
