@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A round of Satzmodelle by ear: say what the bass does, which model it is and its degrees, then see what was mixed up.
+  // A round of Satzmodelle by ear: say what the bass does, the name of the model, its variant and its degrees, then see what was mixed up.
   import { onDestroy, onMount } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
   import PhraseScore from './PhraseScore.svelte';
@@ -11,11 +11,12 @@
   import { hiddenModel, partOf, sameAs } from '../lib/hidden';
   import { degreeName } from '../lib/degrees';
   import { modelName, timeText } from '../lib/labels';
+  import type { I18nKey } from '../lib/i18n';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, now, silence, sound, type Playable } from '../lib/listening.svelte';
   import { beatIn } from '../lib/metre';
   import { arrange, bassInFront, continuo, joined, mix } from '../lib/mix';
-  import { FAMILIES, FAMILY_IDS, TEMPI, checkModel, familyGiven, familyOf, keyFor, mayBeChromatic, modelQuestion, modelRound, nextModel, withLead, overBass, slice, spelled, type FamilyId, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
+  import { FAMILIES, FAMILY_IDS, TEMPI, checkModel, familyGiven, familyOf, groupOf, groupsOf, keyFor, mayBeChromatic, modelQuestion, modelRound, nextModel, withLead, overBass, slice, spelled, type FamilyId, type GroupId, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
   import { comeBack } from '../lib/need';
   import { noteOf, withBass } from '../lib/ownbass';
   import { PACE, excerpt } from '../lib/phrases';
@@ -32,7 +33,10 @@
   const FOLLOWING = 5;
 
   const families = $derived(FAMILY_IDS.filter((f) => FAMILIES[f].some((m) => s.models.includes(m))));
-  const variants = (f: FamilyId) => (FAMILIES[f] as readonly ModelId[]).filter((m) => s.models.includes(m));
+  /** one variant of a name, also with applied dominants */
+  interface Option { model: ModelId; chromatic: boolean }
+  const options = (models: readonly ModelId[]): Option[] => models.filter((m) => s.models.includes(m)).flatMap((model) => [{ model, chromatic: false }, ...(s.chromatic && mayBeChromatic(model) ? [{ model, chromatic: true }] : [])]);
+  const names = (f: FamilyId) => groupsOf(f).map(([id, models]) => ({ id, options: options(models) })).filter((g) => g.options.length);
   /** only what the bass does is asked */
   const familyOnly = $derived(!!s.family && families.length > 1);
 
@@ -40,8 +44,8 @@
   let front = $state(false), plain = $state(false);
   /** the model in the score: the right one, or one tapped to compare */
   let compared = $state.raw<ModelQuestion | null>(null);
-  /** once the solution is open: the family whose variants are shown, and whether they are compared with applied dominants */
-  let browsed = $state<FamilyId | null>(null), chromatic = $state(false);
+  /** once the solution is open: the family and the name that are looked at */
+  let browsed = $state<{ family: FamilyId; group: GroupId | null } | null>(null);
 
   /** seconds of a bass note */
   const beatOf = (x: ModelQuestion) => beatIn(x.phrase, (x.phrase ? PACE : TEMPI)[s.tempo]);
@@ -55,10 +59,12 @@
   const shown = $derived(compared ?? q);
   const times = $derived([...new Set(shown?.lines.map((n) => n.start))].sort((x, y) => x - y));
   /** a tap before the model began is a guess */
-  const judge = (i: number) => { const x = round.answers[i], r = checkModel(round.list[i], x, { bass: s.bass, family: familyOnly }); return x.early ? { ...r, family: false, model: false, all: false } : r; };
+  const judge = (i: number) => { const x = round.answers[i], r = checkModel(round.list[i], x, { bass: s.bass, family: familyOnly }); return x.early ? { ...r, family: false, group: false, model: false, all: false } : r; };
   const result = $derived(q && a ? judge(round.at) : null);
-  /** the family whose variants are shown */
-  const open = $derived(!a || !q ? null : checked ? browsed ?? familyOf(q.model) : families.length === 1 ? families[0] : familyGiven(a));
+  /** the family whose names are shown, and the name whose variants are shown */
+  const open = $derived(!a || !q ? null : checked ? browsed?.family ?? familyOf(q.model) : families.length === 1 ? families[0] : familyGiven(a));
+  const groupGiven = $derived(a?.model ? groupOf(a.model) : a?.group ?? null);
+  const openGroup = $derived(!q || !open ? undefined : names(open).find((g) => g.id === (checked ? (browsed ? browsed.group : groupOf(q.model)) : groupGiven)));
   const complete = $derived(!!a && (familyOnly ? !!familyGiven(a) : a.model !== null) && (!s.bass || a.bass.every((d) => d !== null)));
   const ALL = [1, 2, 3, 4, 5, 6, 7];
   /** some of the chosen models leave the scale in the bass */
@@ -109,47 +115,57 @@
     play(withBass(q.lines, q.bass.map((d, i) => ({ from: bass[i].start, to: bass[i].start + bass[i].dur, given: a.bass[i] === d ? null : noteOf(k, a.bass[i]!, q.key.minor && a.bass[i] === 7 && q.model !== 'lament') }))), q);
   }
 
+  const same = (x: Option, y: Pick<ModelQuestion, 'model' | 'chromatic'>) => x.model === y.model && x.chromatic === (mayBeChromatic(y.model) && !!y.chromatic);
   /** plays another model in the key of the question, and shows its score */
-  function compare(m: ModelId) {
+  function compare(x: Option) {
     if (!q) return;
-    const c = chromatic && mayBeChromatic(m);
-    compared = m === q.model && c === !!q.chromatic ? null : modelQuestion(m, keyFor(m, q.key, c), [], c);
+    compared = same(x, q) ? null : modelQuestion(x.model, keyFor(x.model, q.key, x.chromatic), [], x.chromatic);
     if (compared) play(compared.lines, compared);
     else if (q.phrase) playItself(q);
     else play(q.lines, q);
   }
-  /** Against the clock: nothing counts while the cadence is still sounding. */
-  const tooSoon = () => { const heard = heardSeconds(); return speed && heard !== null && heard < 0; };
-  function chooseFamily(f: FamilyId) {
-    if (!q || !a) return;
-    if (checked) {
-      browsed = f;
-      if (familyOnly) compare(f === familyOf(q.model) ? q.model : variants(f)[0]);
-      return;
-    }
-    if (tooSoon()) return;
-    const own = variants(f);
-    if (familyGiven(a) !== f) Object.assign(a, { family: f, model: null, chromatic: false });
-    if (familyOnly) { if (speed) finish(); }
-    // nothing left to ask
-    else if (own.length === 1 && !(s.chromatic && mayBeChromatic(own[0]))) chooseModel(own[0]);
-  }
-  function chooseModel(m: ModelId) {
-    if (!q || !a) return;
-    if (checked) return compare(m);
-    if (tooSoon()) return;
-    Object.assign(a, { model: m, family: familyOf(m) });
-    if (speed) finish();
-  }
-  /** The last tap against the clock. */
-  function finish() {
-    if (!q || !a) return;
-    // the time runs from the first chord of the model
-    const heard = heardSeconds(), own = heard === null ? null : heard - (q.lead ?? 0) * beatOf(q);
+  /** Against the clock the first tap stops the music and the time, which runs from the first chord of the model. False: the cadence is still sounding, nothing counts. */
+  function begin(): boolean {
+    if (!q || !a) return false;
+    if (!speed || a.family || a.group || a.model) return true;
+    const heard = heardSeconds();
+    if (heard !== null && heard < 0) return false;
+    const own = heard === null ? null : heard - (q.lead ?? 0) * beatOf(q);
     a.early = own !== null && own < 0;
     a.seconds = a.early ? null : own;
     silence();
-    solve();
+    return true;
+  }
+  function chooseFamily(f: FamilyId) {
+    if (!q || !a) return;
+    if (checked) {
+      browsed = { family: f, group: f === familyOf(q.model) ? groupOf(q.model) : null };
+      if (familyOnly) compare(f === familyOf(q.model) ? { model: q.model, chromatic: !!q.chromatic } : names(f)[0].options[0]);
+      return;
+    }
+    if (!begin()) return;
+    if (familyGiven(a) !== f) Object.assign(a, { family: f, group: null, model: null, chromatic: false });
+    if (familyOnly) { if (speed) solve(); }
+    // nothing left to ask
+    else if (names(f).length === 1) chooseGroup(names(f)[0].id);
+  }
+  function chooseGroup(id: GroupId) {
+    if (!q || !a || !open) return;
+    const own = names(open).find((g) => g.id === id)!.options;
+    if (checked) {
+      browsed = { family: open, group: id };
+      if (own.length === 1) compare(own[0]);
+      return;
+    }
+    if (!begin()) return;
+    if (groupGiven !== id) Object.assign(a, { family: open, group: id, model: null, chromatic: false });
+    if (own.length === 1) choose(own[0]);
+  }
+  function choose(x: Option) {
+    if (!q || !a) return;
+    if (checked) return compare(x);
+    Object.assign(a, { ...x, family: familyOf(x.model), group: groupOf(x.model) });
+    if (speed) solve();
   }
   function chooseDegree(d: number) {
     if (!a) return;
@@ -162,11 +178,11 @@
   const right = $derived(results.filter((r) => r.all).length);
   const basses = $derived(results.filter((r) => r.bass.every(Boolean)).length);
   const movements = $derived(results.filter((r) => r.family).length);
+  const named = $derived(results.filter((r) => r.group).length);
   const items = $derived(tally(results.map((r, i) => ({ id: idOf(round.list[i].model), ok: familyOnly ? r.family : r.model, given: given(round.answers[i]), time: round.answers[i].seconds }))));
   function solve() {
     if (!q || !a) return;
     round.checked = true;
-    chromatic = !!q.chromatic;
     const ok = judge(round.at);
     round.save({ ok: right, ...(s.bass ? { bass: basses } : {}), ...(familyOnly ? {} : { family: movements }), items: $state.snapshot(items) as HearingRound['items'], by: tally(results.map((r, i) => ({ id: round.list[i].key.minor ? 'minor' : 'major', ok: r.all }))) },
       { kind: 'model', question: q.phrase ? { ...q, lines: [], phrase: slim(q.phrase) } : q, beat: beatOf(q), right: ok.all, model: a.model, family: familyGiven(a), chromatic: !!a.model && !!a.chromatic && mayBeChromatic(a.model), bass: s.bass ? $state.snapshot(a.bass) : [] });
@@ -212,14 +228,21 @@
       </div>
     {/if}
     {#if open && !familyOnly}
+      <h2>{t('mod.ask.name')}</h2>
+      <div class="choices" role="group" aria-label={t('mod.ask.name')}>
+        {#each names(open) as g (g.id)}
+          <button class="choice" class:on={!checked && groupGiven === g.id} class:good={checked && open === familyOf(q.model) && g.id === groupOf(q.model)} class:bad={checked && open === familyGiven(a) && groupGiven === g.id && !result?.group}
+            class:open={checked && openGroup?.id === g.id} aria-label={t(`mod.g.${g.id}`)} aria-pressed={checked ? openGroup?.id === g.id : groupGiven === g.id} onclick={() => chooseGroup(g.id)}><strong class="name">{t(`mod.g.${g.id}`)}</strong><span>{t(`mod.g.${g.id}.does`)}</span></button>
+        {/each}
+      </div>
+    {/if}
+    {#if openGroup && openGroup.options.length > 1 && !familyOnly}
       <h2>{t('mod.ask.variant')}</h2>
-      {#if s.chromatic && variants(open).some(mayBeChromatic)}
-        <label class="check"><input type="checkbox" checked={checked ? chromatic : !!a.chromatic} onchange={(e) => { if (checked) chromatic = e.currentTarget.checked; else a.chromatic = e.currentTarget.checked; }} />{t('mod.chromatic')}</label>
-      {/if}
       <div class="choices" role="group" aria-label={t('mod.ask.variant')}>
-        {#each variants(open) as m (m)}
-          <button class="choice" class:on={!checked && a.model === m} class:good={checked && m === q.model} class:bad={checked && a.model === m && m !== q.model}
-            aria-label={`${t(`mod.${m}`)}: ${t(`mod.${m}.does`)}`} aria-pressed={a.model === m} onclick={() => chooseModel(m)}><strong>{t(`mod.${m}.does`)}</strong><span>{t(`mod.${m}`)}</span></button>
+        {#each openGroup.options as x (`${x.model} ${x.chromatic}`)}
+          {@const mine = !!a.model && same(x, { model: a.model, chromatic: a.chromatic })}
+          <button class="choice" class:on={!checked && mine} class:good={checked && same(x, q)} class:bad={checked && mine && !same(x, q)}
+            aria-label={modelName(x)} aria-pressed={mine} onclick={() => choose(x)}><strong>{x.chromatic ? t('mod.short.chromatic') : t(`mod.${x.model}.short` as I18nKey)}</strong><span>{modelName(x)}</span></button>
         {/each}
       </div>
     {/if}
@@ -241,7 +264,7 @@
         <strong class:goodText={result.all} class:badText={!result.all}>{result.all ? t('deg.right') : t('deg.wrong.progression')}</strong>
         {#if !result.all && !a.early}
           {#if !result.family}<span>{t('mod.family.wrong', { family: t(`mod.${familyOf(q.model)}`) })}</span>
-          {:else if !familyOnly && !result.model}<span>{t(a.model === q.model ? 'mod.chromatic.right' : 'mod.family.right')}</span>{/if}
+          {:else if !familyOnly && !result.model}<span>{t(result.group ? 'mod.name.right' : 'mod.family.right')}</span>{/if}
         {/if}
         <span>{t('mod.solution', { model: familyOnly ? t('mod.family.of', { family: t(`mod.${familyOf(q.model)}`), model: modelName(q) }) : modelName(q), list: q.bass.map(degreeName).join(' – ') })}</span>
         {#if q.lead && !q.phrase}<span>{t('mod.lead.solution', { n: q.lead })}</span>{/if}
@@ -276,7 +299,7 @@
   <RoundEnd title={t('deg.result', { ok: right, n: round.list.length })} {kind} {level} {secure} {items} onstart={start} {onleave}
     more={more && { suggest: t('mod.suggest', { model: t(`mod.${more}`) }), add: t('mod.add', { model: t(`mod.${more}`) }), onadd: () => add(more) }}>
     {#if timeText(items)}<p>{t('speed.mean', { s: timeText(items) })}</p>{/if}
-    {#if !familyOnly}<p>{t('mod.result.family', { ok: movements, n: round.list.length })}</p>{/if}
+    {#if !familyOnly}<p>{t('mod.result.family', { ok: movements, name: named, n: round.list.length })}</p>{/if}
     {#if s.bass}<p>{t('phr.result.bass', { ok: basses, n: round.list.length })}</p>{/if}
   </RoundEnd>
 {/if}
@@ -286,6 +309,7 @@
   .choice { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 12px; border: 2px solid transparent; border-radius: 12px;
     background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
   .choice strong { font-size: 15px; font-weight: 600; line-height: 1.25; }
+  .choice .name { font-size: 17px; }
   .choice span { font-size: 13px; color: var(--muted); }
   .choice svg { width: 40px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .open { background: var(--surface); border-color: var(--line); }

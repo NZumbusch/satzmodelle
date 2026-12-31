@@ -85,10 +85,10 @@ follow from that and from feedback while using it on a tablet.
 - **Very hard Satzmodelle are hidden in passages** (`hidden.ts`): between other chords, often from other degrees, of different length and
   position, with diminutions, at a medium tempo. Otherwise one learns the shape of the voices by heart instead of the harmony. The degrees of the bass are not asked.
 - **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
-- **Satzmodelle are asked in two steps**: what the bass does (by step or in leaps, down or up), then the variant within that family
-  (`FAMILIES` in `models.ts`). A button says what is heard, the usual name stands below it; one model has one name in the whole app.
-  Chromatic versions are a mark, not models of their own. Easy asks only the first question, against the clock medium does too; hard
-  asks both everywhere. Both are counted separately.
+- **Satzmodelle are asked in up to three short steps**: what the bass does (by step or in leaps, down or up), then the name, then the
+  variant, which mostly differs in the upper voices (`GROUPS` in `models.ts`). A step with only one answer is left out. One model has one
+  name in the whole app; chromatic versions are variants. Easy asks only the first question, against the clock medium does too; hard asks
+  all everywhere. Movement, name and whole are counted apart. Against the clock the first tap stops the music and the time.
 - **Satzmodelle lead towards the dictations.** The model is named and its bass written as degrees; held notes stay
   held, so that suspensions can be heard. Models with the same bass are meant to be told apart by the upper voices.
 - **Passages like in a concerto** put sequences between ordinary chords. A tutti has Vordersatz, Fortspinnung and

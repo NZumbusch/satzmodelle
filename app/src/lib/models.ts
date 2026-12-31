@@ -18,16 +18,24 @@ export type ModelId = (typeof MODELS)[number];
 /** Those of the first weeks of the course. */
 export const COURSE = MODELS.slice(0, 9);
 
-/** What the bass does as a whole: by step or in leaps, down or up. In this order they are shown. */
-export const FAMILIES = {
-  down: ['fauxbourdon', 'down76', 'fifths2', 'lament', 'octaveDown'],
-  up: ['up56', 'monte', 'octaveUp', 'scale'],
-  falling: ['fifths7', 'fifths65', 'thirds6', 'thirds9', 'parallel', 'parallelSus', 'fourths6', 'carousel'],
-  rising: ['fifthsUp', 'risingFifths'],
-} as const satisfies Record<string, readonly ModelId[]>;
-export type FamilyId = keyof typeof FAMILIES;
-export const FAMILY_IDS = Object.keys(FAMILIES) as FamilyId[];
-export const familyOf = (m: ModelId) => FAMILY_IDS.find((f) => (FAMILIES[f] as readonly ModelId[]).includes(m))!;
+/**
+ * What the bass does as a whole: by step or in leaps, down or up. Then the names within it, each with its variants, which mostly
+ * differ in the upper voices. In this order they are shown.
+ */
+export const GROUPS = {
+  down: { sixths: ['fauxbourdon', 'down76'], seconds: ['fifths2'], lament: ['lament'], octave: ['octaveDown'] },
+  up: { chain56: ['up56', 'monte'], octave: ['octaveUp'], scale: ['scale'] },
+  falling: { fifths: ['fifths7'], thirds: ['fifths65', 'thirds6', 'thirds9'], fourths: ['parallel', 'parallelSus', 'fourths6'], carousel: ['carousel'] },
+  rising: { fifthsUp: ['fifthsUp'], risingFifths: ['risingFifths'] },
+} as const satisfies Record<string, Record<string, readonly ModelId[]>>;
+export type FamilyId = keyof typeof GROUPS;
+type Names<T> = T extends unknown ? keyof T : never;
+export type GroupId = Names<(typeof GROUPS)[FamilyId]>;
+export const FAMILY_IDS = Object.keys(GROUPS) as FamilyId[];
+export const groupsOf = (f: FamilyId) => Object.entries(GROUPS[f]) as [GroupId, readonly ModelId[]][];
+export const FAMILIES = Object.fromEntries(FAMILY_IDS.map((f) => [f, groupsOf(f).flatMap(([, m]) => m)])) as Record<FamilyId, ModelId[]>;
+export const familyOf = (m: ModelId) => FAMILY_IDS.find((f) => FAMILIES[f].includes(m))!;
+export const groupOf = (m: ModelId) => groupsOf(familyOf(m)).find(([, own]) => own.includes(m))![0];
 export const TEMPI = { slow: 1.3, medium: 0.85, fast: 0.55 } as const;
 export type Tempo = keyof typeof TEMPI;
 
@@ -194,13 +202,14 @@ export function modelRound(s: ModelSettings, mode: 'major' | 'minor' | 'both', n
 }
 
 /** `family` is what the bass does; where the model was named it follows from it. */
-export interface ModelAnswer { model: ModelId | null; family?: FamilyId | null; chromatic?: boolean; bass: (number | null)[] }
+export interface ModelAnswer { model: ModelId | null; family?: FamilyId | null; /** the name, while the variant is still open */ group?: GroupId | null; chromatic?: boolean; bass: (number | null)[] }
 export const familyGiven = (a: Pick<ModelAnswer, 'model' | 'family'>) => (a.model ? familyOf(a.model) : a.family ?? null);
 export function checkModel(q: ModelQuestion, a: ModelAnswer, s: Pick<ModelSettings, 'bass' | 'family'>) {
   const family = familyGiven(a) === familyOf(q.model);
+  const group = family && (a.model ? groupOf(a.model) : a.group) === groupOf(q.model);
   // the mark counts only for models that come both ways
   const model = a.model === q.model && (!mayBeChromatic(q.model) || !!a.chromatic === !!q.chromatic);
   const same = (d: number | null) => (d === 4.5 ? RAISED + 4 : d);
   const bass = q.bass.map((d, i) => same(a.bass[i]) === same(d));
-  return { family, model, bass, all: (s.family ? family : model) && (!s.bass || bass.every(Boolean)) };
+  return { family, group, model, bass, all: (s.family ? family : model) && (!s.bass || bass.every(Boolean)) };
 }

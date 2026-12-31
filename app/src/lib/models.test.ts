@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Key } from './keys';
-import { FAMILY_IDS, MODELS, checkModel, familyOf, keyFor, mayBeChromatic, modelQuestion, modelRound, nextModel, overBass, type ModelQuestion } from './models';
+import { FAMILY_IDS, MODELS, checkModel, familyOf, groupsOf, keyFor, mayBeChromatic, modelQuestion, modelRound, nextModel, overBass, type ModelId, type ModelQuestion } from './models';
 
 const KEYS = Array.from({ length: 24 }, (_, i): Key => ({ pc: i % 12, minor: i > 11 }));
 const C = KEYS[0];
@@ -104,5 +104,13 @@ describe('a round of models', () => {
   it('suggests the next model', () => {
     expect(nextModel(['fifths7', 'parallel', 'fauxbourdon'])).toBe('up56');
     expect(nextModel([...MODELS])).toBeUndefined();
+  });
+  it('every model has one family and one name, and both are judged apart from the variant', () => {
+    expect(FAMILY_IDS.flatMap((f) => groupsOf(f).flatMap(([, m]) => m)).sort()).toEqual([...MODELS].sort());
+    const q = modelQuestion('parallel', { pc: 0, minor: false }), given = (model: ModelId) => checkModel(q, { model, bass: [] }, { bass: false });
+    expect(given('parallelSus')).toMatchObject({ family: true, group: true, model: false, all: false });
+    expect(given('thirds6')).toMatchObject({ family: true, group: false });
+    expect(given('fauxbourdon')).toMatchObject({ family: false, group: false });
+    expect(given('parallel').all).toBe(true);
   });
 });
