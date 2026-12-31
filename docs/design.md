@@ -117,7 +117,8 @@ follow from that and from feedback while using it on a tablet.
   parts contrast in pace or in kind (steps, broken chords, repeated notes). Some figures begin after a rest, like an upbeat.
 - **The balance follows the texture**: what moves most leads, the same rhythm goes along, repeated and held notes stay behind.
   The bass never steps back. Repeated quick notes differ slightly in recording, loudness and pitch; the tempo stays strict.
-- **Lines are shaped, the beat is not.** Parts swell by about 1.6 dB and come back, the last one grows to its close; a
+- **Lines are shaped, the beat is not.** Parts swell by about 2.6 dB and come back, bar lines and
+  half bars weigh, repeated and leaping notes are detached, the last one grows to its close; a
   dissonance on the beat weighs and its resolution is light; some stepwise semiquavers of a solo are bound; long notes swell
   and the last ones ring. Louder notes of strings and winds are also brighter, by the amount measured between pp and ff in
   recordings of the University of Iowa (0.55 dB above 2 kHz for each dB). In tuttis the soloists play along with their groups,
