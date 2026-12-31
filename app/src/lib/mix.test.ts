@@ -141,7 +141,7 @@ describe('mix', () => {
   it('is never softer than can be heard on a phone', () => {
     for (let i = 0; i < 60; i++) {
       const p = makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, i % 2 ? 'solo' : 'tutti', false)!;
-      for (const n of arrange(p, { ...DEFAULT_MIX, dynamics: true }, 'both', true)) expect(n.force ?? 0).toBeGreaterThanOrEqual(-13);
+      for (const n of arrange(p, { ...DEFAULT_MIX, dynamics: true }, 'both', true)) expect(n.force ?? 0).toBeGreaterThanOrEqual(-9);
     }
   });
 });

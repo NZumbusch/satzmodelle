@@ -256,7 +256,7 @@ const HIGH_HAND = 77;
 const SILENT = 1e-4;
 const ECHO = 0.5;
 /** dB: an echo in a soft part that fades would be lost on a phone. */
-const SOFTEST = -13;
+const SOFTEST = -9;
 /** A passage as it is played: articulation, continuo, balance and dynamics. */
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
