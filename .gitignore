@@ -10,6 +10,7 @@
 *.aiff
 *.wav
 *.flac
+!/app/public/samples/hall/*.flac
 *.ogg
 *.mp4
 *.mov
