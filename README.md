@@ -79,7 +79,7 @@ backups. The app has no analytics. It goes online only for what you turn on: the
 (GitHub Pages) and Google Drive sync into your own Drive. This repository never contains teaching
 material; CI enforces that ([privacy check](tools/privacy_check.py)). The only audio in it are free
 [instrument samples](app/public/samples/README.md) (Salamander Grand Piano, CC BY 3.0; Sonatina Symphonic Orchestra,
-CC Sampling Plus 1.0, non-commercial only; VSCO 2 CE and VCSL, CC0).
+CC Sampling Plus 1.0, non-commercial only; VSCO 2 CE and VCSL, CC0) and a measured concert hall (Detmold, CC BY 4.0).
 
 ## Documentation
 

@@ -1,9 +1,10 @@
-// A short cadence (I–IV–V–I, minor: i–iv–V–i) to hear the key, and other chords, played live.
-import { clip, events, FEW, headStart, PART, TAIL, type Music, type Sound } from './clips';
+// A short cadence (I–IV–V–I, minor: i–iv–V–i) to hear the key, and other chords, rendered ahead by clips.ts.
+import { clip, events, FEW, headStart, PART, playersOf, TAIL, type Music, type Sound } from './clips';
 import { audioContext, audioStarted } from './player';
 import { parseKey, type Key } from './keys';
 import type { LineNote } from './models';
-import { inHall, loadInstrument, output, readyInstrument, type Instrument, type Voice } from './sampler';
+import { loadInstrument, readyInstrument, type Instrument, type Voice } from './sampler';
+import { output, stage } from './stage';
 
 // upper voices relative to the tonic, close position with smooth voice leading; bass steps
 const UPPER = {
@@ -35,10 +36,6 @@ export function stopCadence() {
 export function heardSeconds(): number | null {
   const ctx = audioContext();
   return current ? ctx.currentTime - (ctx.outputLatency || 0) - current.from : null;
-}
-
-export function cadencePlaying() {
-  return !!current && audioContext().currentTime < current.end;
 }
 
 const CADENCE_LENGTHS = [0.75, 0.75, 0.75, 1.6];
@@ -79,7 +76,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     };
     const { list, from, end } = events(inst, music);
     if (list.length <= FEW) {
-      const begin = begins(ctx.currentTime + 0.05, from, end), out = inHall(ctx, input, voice);
+      const begin = begins(ctx.currentTime + 0.05, from, end), out = stage(ctx, input, voice);
       for (const e of list) e.play(ctx, out, begin + e.at);
       return;
     }
@@ -100,14 +97,14 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     console.warn('not playable', e);
     if (current === mine) stopCadence();
   };
-  const inst = readyInstrument(voice);
-  (inst ? start(inst) : loadInstrument(voice, ctx).then(start)).catch(failed);
+  const players = playersOf(voice, music), inst = readyInstrument(voice, ctx, players);
+  (inst ? start(inst) : loadInstrument(voice, ctx, players).then(start)).catch(failed);
   return sounds.reduce((n, x) => n + x.seconds, 0) + Math.max(0, ...then.lines.map((n) => (n.start + n.dur) * then.beat));
 }
 
 /** Calculates what will probably be played next; same arguments as `playSounds`. */
 export function prepareSounds(sounds: Sound[], voice: Voice, then: { lines: LineNote[]; beat: number }) {
   if (!audioStarted()) return;
-  const ctx = audioContext();
-  void loadInstrument(voice, ctx).then((inst) => clip(inst, { sounds, ...then }, ctx.sampleRate, false));
+  const ctx = audioContext(), music = { sounds, ...then };
+  void loadInstrument(voice, ctx, playersOf(voice, music)).then((inst) => clip(inst, music, ctx.sampleRate, false));
 }

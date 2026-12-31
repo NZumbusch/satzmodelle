@@ -65,18 +65,20 @@ backup imported twice give the same attempts.
 | `where.ts` | where a passage may stop, and which degree and key that is (pure, tested) |
 | `rounds.ts`, `rounds.svelte.ts` | results of rounds, merging rounds and dictations for sync and backup (pure, tested); rounds in memory and database |
 | `activity.ts` | one history of all exercises, plays per concert (pure, tested) |
-| `degrees.ts`, `cadence.ts` | questions, voicing, modulations and answers for hearing degrees (pure, tested); cadence and chords played live |
+| `degrees.ts`, `cadence.ts` | questions, voicing, modulations and answers for hearing degrees (pure, tested); cadence, and playing what `clips.ts` has calculated |
 | `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
-| `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed notes of written lines are short strokes, or begin with one (`SHORT`, never the same recording twice in a row); in chords, short bowed notes start inside the sound; small hall; synthesised fallback |
+| `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed and blown notes are short strokes, or begin with one (`SHORT`, never the same recording twice in a row); instruments are loaded when some music needs them and let go when memory is short; synthesised fallback |
+| `stage.ts` | seats of the players, the measured hall (one impulse response for each place on the stage), limiter |
+| `quality.ts` | how much the device can calculate: three levels chosen from the measured computing time (pure rules tested) |
 | `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
 | `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
 | `phrases.ts` | passages: opening, sequence (or a whole ritornello with one or two sequences, now and then a half close, and repeats) or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
 | `diminution.ts` | motifs of figures (short strings, notation explained in the file) for all three voices; of several the one that fits most chords, with checks for parallels and clashes (pure, tested) |
 | `mix.ts` | balance of bass, middle and top, dynamics and articulation, and the chords of the keyboard, as marks on the notes (pure, tested) |
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
-| `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cellos (one in a solo) with harpsichord, lute or small organ, figured-bass realisation, strings, flute, recorder, bassoon, violins or a solo violin on top |
+| `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cellos with violone (one cello in a solo) and harpsichord, lute or small organ, figured-bass realisation, strings, flute, recorder, bassoon, violins or a solo violin on top |
 | `viola.ts` | the optional fourth voice of a passage, found after the other three |
 | `web.ts`, `scripts/web-app.mjs`, `scripts/sw-template.js` | browser version: sound on Apple devices, lasting storage; the service worker for offline use, written by the build |
 | `leadin.ts` | chords before a Satzmodell with their voice leading (pure, tested) |

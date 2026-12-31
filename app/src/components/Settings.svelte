@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { QUALITIES } from '../lib/quality';
   import VoicePicker from './VoicePicker.svelte';
   import { ask } from '../lib/dialog.svelte';
   import type { HintId } from '../lib/types';
@@ -96,6 +97,13 @@
     </div>
     <h2 class="sub">{t('set.voice')}</h2>
     <VoicePicker label={t('set.voice')} />
+    <h2 class="sub">{t('set.quality')}</h2>
+    <div class="row" role="group" aria-label={t('set.quality')}>
+      {#each QUALITIES as q}
+        <button class="chip" class:on={settings.quality === q} aria-pressed={settings.quality === q} onclick={() => { settings.quality = q; saveSettings(); }}>{t(`set.quality.${q}`)}</button>
+      {/each}
+    </div>
+    <p class="muted small">{t('set.quality.desc')}</p>
   </section>
 
   <section class="card">

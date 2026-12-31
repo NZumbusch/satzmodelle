@@ -1,6 +1,6 @@
-// Who plays what in the string orchestra (cellos, violas, second and first violins) and in the baroque ensemble:
-// there the bass is cello and harpsichord, the harpsichord also realises the chord like a figured bass,
-// strings play the middle voices and a flute the top voice.
+// Who plays what in the string orchestra (violone, cellos, violas, second and first violins) and in the baroque
+// ensemble: there a harpsichord, lute or organ plays the bass too and realises the chords like a figured bass, strings
+// play the middle voices, and violins, one violin, a flute, a recorder or a bassoon lead.
 import type { SampleSet } from './sampledata';
 
 /** One instrument's note; delay in seconds, level 1 = a leading voice. */
@@ -20,6 +20,12 @@ export function section(wanted: Section, midi: number): Section {
   return wanted;
 }
 
+const VIOLONE_FROM = 28;
+/** The violone plays the bass an octave lower, as far down as it goes. */
+const violone = (midi: number, level: number): Played => ({ set: 'violone', midi: midi - 12 >= VIOLONE_FROM ? midi - 12 : midi, delay: 0, level });
+/** Its level next to the cellos: it carries them, but the written octave stays clear. */
+const DEEP = 1.3;
+
 /** The sections for the voices above the bass, from the lowest up. */
 function upperSections(count: number): Section[] {
   return Array.from({ length: count }, (_, i) => (i === count - 1 ? 'violin1' : i === count - 2 ? 'violin2' : 'viola'));
@@ -32,6 +38,7 @@ export function strings(chord: number[]): Played[] {
   const s = upperSections(upper.length);
   return [
     { set: section('cello', bass), midi: bass, delay: 0, level: 1 },
+    ...(upper.length ? [violone(bass, DEEP)] : []),
     ...upper.map((midi, i): Played => ({ set: section(s[i], midi), midi, delay: 0, level: 0.85 })),
   ];
 }
@@ -74,6 +81,7 @@ export function orchestrate(chord: number[], previous: number[] = []): { played:
   const sections = middle.map((_, i): Section => (i === 0 && flute ? 'viola' : i === middle.length - 1 ? 'violin1' : 'violin2'));
   const played: Played[] = [
     { set: section('cello', bass), midi: bass, delay: 0, level: 1 },
+    ...(upper.length ? [violone(bass, DEEP)] : []),
     { set: 'harpsichord', midi: bass, delay: 0, level: 0.8 },
     // slightly broken, from the bottom up
     ...hand.map((midi, i): Played => ({ set: 'harpsichord', midi, delay: 0.022 * (i + 1), level: 0.6 })),
@@ -96,7 +104,9 @@ const roleAt = (place: number, voices: number): Role =>
 /** One note of a written part. Nothing is added; `doubled`: in the ensemble the harpsichord or the lute plays along with every voice, otherwise only with the bass; `player`: who leads instead of the flute, or a bassoon that joins the bass. */
 export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensemble', by: Continuo = 'harpsichord', doubled = true, player?: Player): Played[] {
   const set = section(SECTION_OF[role], midi);
-  if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }];
+  // one cello alone accompanies a solo; in a tutti the violone joins
+  const deep = role === 'bass' && !player?.startsWith('cello') ? [violone(midi, DEEP)] : [];
+  if (voice === 'strings') return [{ set, midi, delay: 0, level: role === 'bass' ? 1 : 0.85 }, ...deep];
   if (role === 'top' && player === 'bassoon') return [{ set: 'bassoon', midi, delay: 0, level: 0.95 }];
   const single = role === 'top' && player === 'violin' && midi >= RANGE.violin1[0] ? 'solo'
     : role === 'top' && player === 'recorder' && midi >= RECORDER[0] && midi <= RECORDER[1] ? 'recorder'
@@ -107,7 +117,7 @@ export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensem
   if (by === 'viola') return [role === 'bass' ? { ...lead, set: section('viola', midi) } : lead];
   if (!doubled && role !== 'bass') return [lead];
   const joined: Played[] = role === 'bass' && player?.endsWith('bassoon') ? [{ set: 'bassoon', midi, delay: 0, level: 0.75 }] : [];
-  return [lead, ...joined, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
+  return [lead, ...deep, ...joined, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
 }
 
 /** The voices of a score, from bass to top: by part, or by what sounds together if there is only one part. */

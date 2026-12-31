@@ -2,9 +2,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { another, chance, closest, playChord, playEnsemble, type Instrument } from './sampler';
 import { SAMPLES, SHORT } from './sampledata';
+import { PLACES } from './stage';
 
 const DIR = 'public/samples';
-const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], viola: [48, 77], violin2: [55, 84], violin1: [55, 88], solo: [55, 91], solocello: [36, 74], recorder: [60, 89], italian: [30, 82], positive: [36, 86] };
+const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], violone: [28, 59], viola: [48, 77], violin2: [55, 84], violin1: [55, 88], solo: [55, 91], solocello: [36, 74], recorder: [60, 89], italian: [30, 82], positive: [36, 86] };
 
 describe('small differences', () => {
   it('are the same every time, but not for every note', () => {
@@ -47,6 +48,10 @@ describe('instrument samples', () => {
     expect(existsSync(`${DIR}/README.md`)).toBe(true);
     expect(readFileSync(`${DIR}/README.md`, 'utf8')).toMatch(/Alexander Holm.*CC BY 3\.0/s);
     expect(readFileSync(`${DIR}/README.md`, 'utf8')).toMatch(/Sonatina Symphonic Orchestra.*Sampling Plus/s);
+    expect(readFileSync(`${DIR}/README.md`, 'utf8')).toMatch(/Detmold.*CC BY 4\.0/s);
+  });
+  it('the hall is there for every place, and for no other', () => {
+    expect(readdirSync(`${DIR}/hall`).sort()).toEqual(PLACES.map((p) => `${p}.flac`).sort());
   });
   it('cover the range of the exercises with little pitch shift', () => {
     for (const [set, list] of Object.entries(SAMPLES)) for (let [m, to] = RANGE[set] ?? [36, 86]; m <= to; m++)
@@ -75,7 +80,7 @@ describe('the bass in front', () => {
       const peaks: number[] = [], notes: number[] = [];
       const sets = ['piano', 'cello', 'viola', 'violin1', 'violin2', 'harpsichord', 'flute'] as const;
       const inst = { voice, parts: Object.fromEntries(sets.map((set) => [set, { set, samples: null }])) } as unknown as Instrument;
-      playChord(ctx as unknown as BaseAudioContext, {} as AudioNode, inst, [48, 60, 64, 67], 0, 1, [], front);
+      playChord(ctx as unknown as BaseAudioContext, () => ({}) as AudioNode, inst, [48, 60, 64, 67], 0, 1, [], front);
       notes.forEach((m, i) => got.set(m, (got.get(m) ?? 0) + peaks[i]));
       return got;
     };
@@ -89,7 +94,7 @@ describe('the bass in front', () => {
 
 describe('no clicks', () => {
   it('every sound has a set level from its very beginning, because a gain is 1 until its first change', () => {
-    for (const seconds of [0.1, 0.4, 1.5]) for (const free of [true, false]) {
+    for (const seconds of [0.1, 0.4, 1.5]) for (const struck of [true, false]) {
       const gains: { first: number }[] = [], starts: number[] = [];
       const ctx = {
         createGain: () => {
@@ -103,9 +108,9 @@ describe('no clicks', () => {
         },
       } as unknown as BaseAudioContext;
       const sample = { midi: 60, buffer: { sampleRate: 1000, getChannelData: () => new Float32Array(4000).fill(0.1) } };
-      const inst = { voice: 'ensemble', parts: { solo: { set: 'solo', samples: [sample], short: [sample] } } } as unknown as Instrument;
-      playEnsemble(ctx, {} as AudioNode, inst, [{ set: 'solo', midi: 60, delay: 0, level: 1 }], 1, seconds, 1, free);
-      expect(starts.length).toBe(free && seconds > 0.2 ? 2 : 1);
+      const inst = { voice: 'ensemble', parts: { solo: { set: 'solo', samples: [sample], short: struck ? [sample] : [] } } } as unknown as Instrument;
+      playEnsemble(ctx, () => ({}) as AudioNode, inst, [{ set: 'solo', midi: 60, delay: 0, level: 1 }], 1, seconds, 1);
+      expect(starts.length).toBe(struck && seconds > 0.2 ? 2 : 1);
     }
   });
 });

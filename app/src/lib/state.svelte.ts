@@ -11,6 +11,7 @@ import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_LEVELS, type Difficulty, type HearingKind } from './levels';
 import type { HearingRound } from './rounds';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
+import { chooseQuality, type QualityChoice } from './quality';
 import type { Voice } from './sampler';
 import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
 
@@ -24,6 +25,8 @@ export interface Settings {
   rememberSpeed: boolean;
   audioSource: 'recordings' | 'generated';
   synthVoice: Voice;
+  /** how much the device calculates for it, see quality.ts */
+  quality: QualityChoice;
   /** the start screen: last way to start, selection, size of a session (0 = all), exam conditions */
   start: SessionKind;
   filter: Filter;
@@ -59,6 +62,7 @@ const DEFAULTS: Settings = {
   rememberSpeed: true,
   audioSource: 'recordings',
   synthVoice: 'piano',
+  quality: 'auto',
   start: 'today',
   filter: DEFAULT_FILTER,
   sessionSize: 10,
@@ -109,8 +113,10 @@ function load(): Settings {
 }
 
 export const settings = $state<Settings>(load());
+chooseQuality(settings.quality);
 
 export function saveSettings() {
+  chooseQuality(settings.quality);
   try {
     localStorage.setItem(KEY, JSON.stringify($state.snapshot(settings)));
   } catch {
@@ -118,10 +124,11 @@ export function saveSettings() {
   }
 }
 
-/** Settings from a backup. The Drive connection belongs to the device; its own speeds win. */
+/** Settings from a backup. The Drive connection and the sound quality belong to the device; its own speeds win. */
 export function applySettings(s: Record<string, unknown>) {
-  const { drive: _drive, speeds, ...rest } = s as Partial<Settings>;
+  const { drive: _drive, quality: _quality, speeds, ...rest } = s as Partial<Settings>;
   void _drive;
+  void _quality;
   Object.assign(settings, complete(rest, $state.snapshot(settings) as Settings));
   settings.speeds = { ...speeds, ...settings.speeds };
   saveSettings();

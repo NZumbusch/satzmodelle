@@ -14,7 +14,7 @@ describe('baroque ensemble', () => {
       for (const chord of cadence(key)) {
         const r = orchestrate(chord, hand);
         hand = r.hand;
-        const all = r.played.map((p) => p.midi);
+        const all = r.played.filter((p) => p.set !== 'violone').map((p) => p.midi);
         expect(Math.min(...all)).toBe(chord[0]);
         expect(Math.max(...all)).toBe(Math.max(...chord));
         expect(new Set(hand.map((m) => m % 12))).toEqual(new Set(chord.slice(1).map((m) => m % 12)));
@@ -29,8 +29,14 @@ describe('baroque ensemble', () => {
   it('plays a single note with cello and harpsichord', () => {
     expect(orchestrate([48]).played.map((p) => [p.set, p.midi])).toEqual([['cello', 48], ['harpsichord', 48]]);
   });
+  it('adds a violone an octave below in a tutti, as far down as it goes, but not below one cello', () => {
+    const deep = (midi: number, player?: 'cello') => playedInRole(midi, 'bass', 'ensemble', 'harpsichord', false, player).filter((p) => p.set === 'violone').map((p) => p.midi);
+    expect(deep(48)).toEqual([36]);
+    expect(deep(38)).toEqual([38]);
+    expect(deep(48, 'cello')).toEqual([]);
+  });
   it('gives each voice of a chord its own string section, within its range', () => {
-    expect(strings([48, 60, 64, 67]).map((p) => p.set)).toEqual(['cello', 'viola', 'violin2', 'violin1']);
+    expect(strings([48, 60, 64, 67]).map((p) => p.set)).toEqual(['cello', 'violone', 'viola', 'violin2', 'violin1']);
     expect(section('violin2', 50)).toBe('viola');
     expect(section('viola', 45)).toBe('cello');
     expect(section('cello', 74)).toBe('viola');
@@ -41,7 +47,7 @@ describe('baroque ensemble', () => {
     expect(roles([n(0, 48), n(0, 64), n(0, 72), n(0, 50, 1)])).toEqual(['bass', 'alto', 'top', 'bass']);
     expect(playedInRole(72, 'top', 'ensemble')[0].set).toBe('flute');
     expect(playedInRole(60, 'top', 'ensemble', 'harpsichord', false, 'bassoon').map((p) => p.set)).toEqual(['bassoon']);
-    expect(playedInRole(45, 'bass', 'ensemble', 'lute', false, 'bassoon').map((p) => p.set)).toEqual(['cello', 'bassoon', 'lute']);
+    expect(playedInRole(45, 'bass', 'ensemble', 'lute', false, 'bassoon').map((p) => p.set)).toEqual(['cello', 'violone', 'bassoon', 'lute']);
     expect(playedInRole(72, 'top', 'strings').map((p) => p.set)).toEqual(['violin1']);
   });
 });

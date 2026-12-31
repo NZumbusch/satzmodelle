@@ -1,7 +1,7 @@
 // Which samples exist in public/samples/<voice>/<midi>.mp3: [midi] or [midi, loop start, loop end] in seconds.
 // See public/samples/README.md for sources and licences.
 export type SampleEntry = [midi: number, loopStart?: number, loopEnd?: number];
-export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'bassoon' | 'violin1' | 'violin2' | 'viola' | 'cello' | 'solo' | 'solocello' | 'recorder' | 'italian' | 'positive';
+export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'bassoon' | 'violin1' | 'violin2' | 'viola' | 'cello' | 'violone' | 'solo' | 'solocello' | 'recorder' | 'italian' | 'positive';
 export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
   piano: [
     [27], [30], [33], [36], [39],
@@ -58,6 +58,11 @@ export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
   solo: [
     [55], [58], [61], [64], [67], [70], [73], [76], [79], [82], [85], [88], [91],
   ],
+  violone: [
+    [28, 1.6, 4.1486], [30, 1.6, 4.1963], [31, 1.6, 4.1726], [34, 1.6, 4.1931], [36, 1.6, 4.1519],
+    [38, 1.6, 4.1839], [40, 1.6, 4.1973], [42, 1.6, 4.1836], [44, 1.6, 4.0839], [45, 1.6, 4.0896],
+    [49, 1.6, 4.192], [52, 1.6, 4.1956], [56, 1.6, 4.197], [59, 1.6, 4.085],
+  ],
   solocello: [
     [36], [39], [42], [45], [48], [51], [54], [57], [60], [63], [66], [69],
     [72], [75],
@@ -101,6 +106,11 @@ export const SHORT: Partial<Record<SampleSet, [midi: number, takes: number][]>> 
     [67, 1], [68, 1], [69, 1], [70, 1], [71, 1], [72, 1], [73, 1], [74, 1], [75, 1], [76, 1], [77, 1], [78, 1],
     [79, 1], [80, 1], [81, 1], [82, 1], [83, 1], [84, 1], [85, 1], [86, 1], [87, 1], [88, 1], [89, 1], [90, 1],
     [91, 1],
+  ],
+  violone: [
+    [28, 2], [30, 2], [31, 2], [34, 2], [36, 2],
+    [38, 2], [40, 2], [42, 2], [44, 2], [45, 2],
+    [49, 2], [52, 2], [56, 2], [59, 2],
   ],
   solocello: [
     [36, 3], [39, 4], [42, 4], [45, 4], [48, 4], [51, 4], [54, 4], [57, 4], [60, 4], [63, 4], [66, 4], [69, 4],

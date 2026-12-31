@@ -1,15 +1,16 @@
-// Plays notes with recorded instruments (public/samples), live or into an offline render.
-// If samples cannot be loaded, a simple synthesiser plays.
+// Plays notes with recorded instruments (public/samples), live or into an offline render, always with real short
+// strokes and with the small differences of people playing together. If samples cannot be loaded, a synthesiser plays.
 import { chordal, orchestrate, playedInRole, strings, type Continuo, type Played, type Player, type Role } from './ensemble';
 import { SAMPLES, SHORT, type SampleSet } from './sampledata';
+import { roomForSamples } from './quality';
+import { hallReady, hasHall, loadHall, type Stage } from './stage';
 
 /** what the user chooses; strings and the ensemble combine several sample sets */
 export type Voice = 'piano' | 'organ' | 'strings' | 'harpsichord' | 'ensemble';
 export const VOICES: Voice[] = ['piano', 'organ', 'strings', 'harpsichord', 'ensemble'];
-const SECTIONS: SampleSet[] = ['cello', 'viola', 'violin2', 'violin1'];
-const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'lute', 'flute', 'bassoon'] : [v]);
-/** More colours for the ensemble. They load afterwards; until then the other instrument plays. */
-const STAND_IN: Partial<Record<SampleSet, SampleSet>> = { solo: 'violin1', solocello: 'cello', recorder: 'flute', italian: 'harpsichord', positive: 'harpsichord' };
+const SECTIONS: SampleSet[] = ['cello', 'viola', 'violin2', 'violin1', 'violone'];
+/** What a cadence needs, before anything is known about the music. */
+const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'ensemble' ? [...SECTIONS, 'harpsichord', 'flute'] : [v]);
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
@@ -22,37 +23,52 @@ const HARMONICS: Record<SampleSet, number[]> = {
   harpsichord: [0, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1],
   lute: [0, 1, 0.5, 0.3, 0.15, 0.08],
   organ: [0, 1, 0.6, 0.15, 0.3, 0.05, 0.12],
-  violin1: BOWED, violin2: BOWED, viola: BOWED, cello: BOWED, solo: BOWED, solocello: BOWED,
+  violin1: BOWED, violin2: BOWED, viola: BOWED, cello: BOWED, violone: BOWED, solo: BOWED, solocello: BOWED,
   recorder: [0, 1, 0.15, 0.1, 0.02], italian: [0, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1], positive: [0, 1, 0.5, 0.15, 0.25],
   flute: [0, 1, 0.3, 0.1, 0.04],
   bassoon: [0, 0.6, 1, 0.8, 0.5, 0.3, 0.15],
 };
 /** Makes all instruments about as loud to the ear (measured with the weighting of ITU-R BS.1770), the keyboards a little softer; seconds a note takes to end. */
-const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.2, lute: 1.2, flute: 2, bassoon: 1.5, violin1: 1.4, violin2: 1.35, viola: 1.4, cello: 1.4, solo: 1.45, solocello: 1.7, recorder: 3.3, italian: 1.2, positive: 1.6 };
+const GAIN: Record<SampleSet, number> = { piano: 1.7, organ: 0.8, harpsichord: 1.2, lute: 1.2, flute: 2, bassoon: 1.5, violin1: 1.4, violin2: 1.35, viola: 1.4, cello: 1.4, violone: 1.4, solo: 1.45, solocello: 1.7, recorder: 3.3, italian: 1.2, positive: 1.6 };
 /** The short notes, compared with the long ones. */
 const STRUCK: Partial<Record<SampleSet, number>> = { solo: 1, solocello: 1, recorder: 0.95, flute: 1.5, bassoon: 1.5 };
-const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, bassoon: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18, solo: 0.1, solocello: 0.1, recorder: 0.06, italian: 0.05, positive: 0.07 };
+const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsichord: 0.05, lute: 0.12, flute: 0.08, bassoon: 0.08, violin1: 0.18, violin2: 0.18, viola: 0.18, cello: 0.18, violone: 0.2, solo: 0.1, solocello: 0.1, recorder: 0.06, italian: 0.05, positive: 0.07 };
 
-const loading = new Map<SampleSet, Promise<Part>>();
-const loaded = new Map<Voice, Instrument>();
+/** What is loaded; the instruments played last are at the end. */
+const loading = new Map<SampleSet, Promise<Part>>(), loaded = new Map<SampleSet, Part>();
+const bytes = (p: Part) => [...(p.samples ?? []), ...(p.short ?? [])].reduce((n, x) => n + x.buffer.length * x.buffer.numberOfChannels * 4, 0);
+/** Lets go of instruments that have not played for a while. */
+function tidy(needed: SampleSet[]) {
+  let sum = 0;
+  for (const [set, part] of [...loaded].reverse()) {
+    sum += bytes(part);
+    if (sum > roomForSamples() && !needed.includes(set)) {
+      loaded.delete(set);
+      loading.delete(set);
+    }
+  }
+}
+
+function assembled(voice: Voice, sets: SampleSet[]): Instrument | null {
+  const parts = sets.map((set) => loaded.get(set));
+  if (!parts.every((p) => !!p)) return null;
+  for (const p of parts) { loaded.delete(p.set); loaded.set(p.set, p); }
+  return { voice, parts: Object.fromEntries(parts.map((p) => [p.set, p])) };
+}
 
 /** The instrument if it is ready. */
-export const readyInstrument = (voice: Voice) => loaded.get(voice);
+export const readyInstrument = (voice: Voice, ctx: BaseAudioContext, sets = setsOf(voice)) => (hasHall(voice) && !hallReady(ctx) ? null : assembled(voice, sets));
 
-export async function loadInstrument(voice: Voice, ctx: BaseAudioContext): Promise<Instrument> {
-  const have = loaded.get(voice);
-  if (have) return have;
-  const get = (set: SampleSet) => {
+/** Loads what an instrument needs; `sets`: only the players of some music, see `playersOf` in clips.ts. */
+export async function loadInstrument(voice: Voice, ctx: BaseAudioContext, sets = setsOf(voice)): Promise<Instrument> {
+  const parts = await Promise.all([...sets.map((set) => {
     let p = loading.get(set);
     if (!p) loading.set(set, (p = load(set, ctx)));
     return p;
-  };
-  const parts = await Promise.all(setsOf(voice).map(get));
-  const inst: Instrument = { voice, parts: Object.fromEntries(parts.map((p) => [p.set, p])) };
-  loaded.set(voice, inst);
-  if (voice === 'ensemble') void (async () => {
-    for (const set of Object.keys(STAND_IN) as SampleSet[]) { const p = await get(set); if (p.samples) inst.parts[set] = p; }
-  })();
+  }), ...(hasHall(voice) ? [loadHall(ctx)] : [])]);
+  for (const p of parts.slice(0, sets.length) as Part[]) { loaded.set(p.set, p); loading.set(p.set, Promise.resolve(p)); }
+  const inst = assembled(voice, sets)!;
+  tidy(sets);
   return inst;
 }
 
@@ -70,6 +86,8 @@ async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
     return { set, samples, short };
   } catch (e) {
     console.warn('samples missing, using the synthesiser', set, e);
+    // the next passage tries again
+    setTimeout(() => { loading.delete(set); loaded.delete(set); }, 0);
     return { set, samples: null };
   }
 }
@@ -89,31 +107,31 @@ function wave(ctx: BaseAudioContext, set: SampleSet) {
 }
 
 /** One note of an instrument with a single sample set; level 1 = a single melody note. */
-export function playNote(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, at: number, seconds: number, level = 1, free = false) {
+export function playNote(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, at: number, seconds: number, level = 1) {
   const part = inst.parts[inst.voice as SampleSet];
-  if (part) playPart(ctx, out, part, midi, at, seconds, level, free);
+  if (part) playPart(ctx, out, part, midi, at, seconds, level);
 }
 
 /** Notes given to several instruments. */
-export function playEnsemble(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, played: Played[], at: number, seconds: number, level = 1, free = false) {
+export function playEnsemble(ctx: BaseAudioContext, out: Stage, inst: Instrument, played: Played[], at: number, seconds: number, level = 1) {
   for (const p of played) {
-    const part = inst.parts[p.set] ?? inst.parts[STAND_IN[p.set]!];
-    if (part) playPart(ctx, out, part, p.midi, at + p.delay, seconds - p.delay, level * p.level, free);
+    const part = inst.parts[p.set];
+    if (part) playPart(ctx, out, part, p.midi, at + p.delay, seconds - p.delay, level * p.level);
   }
 }
 
-/** One note of a written voice; `free`: with the small differences of people playing together. */
-export function playInRole(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: Player, free = false) {
-  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level, free);
-  else playNote(ctx, out, inst, midi, at, seconds, level, free);
-  if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level, free);
+/** One note of a written voice. */
+export function playInRole(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: Player) {
+  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level);
+  else playNote(ctx, out, inst, midi, at, seconds, level);
+  if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level);
 }
 
 /** How loud a note is when the bass is to stand out. */
 export const inFront = (midi: number, notes: number[]) => (midi === Math.min(...notes) ? 1.4 : 0.35);
 
 /** A chord; `front`: the bass stands out; `hand` is what this returned for the chord before (the ensemble's harpsichord moves little). */
-export function playChord(ctx: BaseAudioContext, out: AudioNode, inst: Instrument, notes: number[], at: number, seconds: number, hand: number[] = [], front = false): number[] {
+export function playChord(ctx: BaseAudioContext, out: Stage, inst: Instrument, notes: number[], at: number, seconds: number, hand: number[] = [], front = false): number[] {
   const weighed = (list: Played[]) => (front ? list.map((p) => ({ ...p, level: p.level * inFront(p.midi, notes) })) : list);
   if (inst.voice === 'strings') {
     playEnsemble(ctx, out, inst, weighed(strings(notes)), at, seconds, notes.length > 1 ? 0.65 : 1);
@@ -148,6 +166,8 @@ export function chance(set: SampleSet, midi: number, at: number): (i: number) =>
 }
 /** Seconds that an instrument is early or late, share of the level, cents. */
 const FREE = { at: 0.006, level: 0.07, cents: 4 };
+/** Fixed pitch: only strings and winds are never quite in tune. */
+const KEYS: SampleSet[] = ['piano', 'organ', 'harpsichord', 'italian', 'positive', 'lute'];
 
 const before = new WeakMap<BaseAudioContext, Map<SampleSet, Sample>>();
 /** One of the short takes for a note, never the same one twice in a row: the nearest, if there are several, otherwise neighbours. */
@@ -174,29 +194,30 @@ function stroke(ctx: BaseAudioContext, out: AudioNode, set: SampleSet, short: Sa
   n.stop(at + seconds + 8 * release);
 }
 /** Notes up to this length are a single short one; longer ones only begin with it. */
-const STROKE: Partial<Record<SampleSet, number>> = { solo: 0.17, solocello: 0.24, recorder: 0.17, flute: 0.14, bassoon: 0.27 };
+const STROKE: Partial<Record<SampleSet, number>> = { solo: 0.17, solocello: 0.24, recorder: 0.17, flute: 0.14, bassoon: 0.27, violone: 0.35 };
+/** Seconds a stroke begins before the beat, because it takes a moment to sound. */
+const EARLY: Partial<Record<SampleSet, number>> = { violone: 0.045 };
 
-function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, free = false) {
+function playPart(ctx: BaseAudioContext, out: Stage, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number) {
   if (level < 5e-4) return;
-  const by = free ? chance(set, midi, at) : () => 0;
+  const by = chance(set, midi, at), cents = KEYS.includes(set) ? 0 : by(4) * FREE.cents, seat = out(set);
   at = Math.max(0, at + by(1) * FREE.at);
   level *= 1 + by(2) * FREE.level;
-  const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = free && !!short?.some((s) => Math.abs(s.midi - midi) <= 3);
+  const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = !!short?.some((s) => Math.abs(s.midi - midi) <= 3);
   if (struck) {
     const most = STROKE[set] ?? 0.3, brief = seconds <= most;
-    // a little earlier, because the strokes take a moment to sound
-    stroke(ctx, out, set, short!, midi, by(4) * FREE.cents, Math.max(0, at - 0.02), brief ? seconds : most / 3, level * GAIN[set] * (STRUCK[set] ?? 0.85), brief ? Math.max(0.04, seconds * 0.35) : 0.07);
+    stroke(ctx, seat, set, short!, midi, cents, Math.max(0, at - (EARLY[set] ?? 0.02)), brief ? seconds : most / 3, level * GAIN[set] * (STRUCK[set] ?? 0.85), brief ? Math.max(0.04, seconds * 0.35) : 0.07);
     if (brief) return;
   }
   const g = ctx.createGain();
-  g.connect(out);
+  g.connect(seat);
   if (samples) {
     // quick notes also borrow the recording next to theirs, so that repeated ones differ
-    const own = closest(samples, midi), other = free && seconds < 0.4 && by(3) > 0 && samples.length > 2 ? closest(samples.filter((x) => x !== own), midi) : own;
+    const own = closest(samples, midi), other = seconds < 0.4 && by(3) > 0 && samples.length > 2 ? closest(samples.filter((x) => x !== own), midi) : own;
     const s = Math.abs(other.midi - midi) <= 3 ? other : own;
     const n = ctx.createBufferSource();
     n.buffer = s.buffer;
-    n.playbackRate.value = 2 ** ((midi - s.midi + (by(4) * FREE.cents) / 100) / 12);
+    n.playbackRate.value = 2 ** ((midi - s.midi + cents / 100) / 12);
     if (s.loop) { n.loop = true; [n.loopStart, n.loopEnd] = s.loop; }
     const loud = level * GAIN[set], slow = bowed;
     // short notes of the strings and the bassoon start inside the sample, with an attack of their own
@@ -230,52 +251,4 @@ function playPart(ctx: BaseAudioContext, out: AudioNode, { set, samples, short }
   o.connect(g);
   o.start(at);
   o.stop(end + 0.6);
-}
-
-/** Where notes go: a soft limiter, so that full chords do not clip. */
-const HALL = 1.3;
-/** A small hall: fading noise, darker towards the end. The same one every time. */
-const halls = new Map<number, AudioBuffer>();
-function hall(ctx: BaseAudioContext): AudioBuffer {
-  const have = halls.get(ctx.sampleRate);
-  if (have) return have;
-  const b = ctx.createBuffer(2, Math.round(HALL * ctx.sampleRate), ctx.sampleRate);
-  let seed = 1;
-  for (let c = 0; c < 2; c++) {
-    const x = b.getChannelData(c);
-    let soft = 0;
-    for (let i = 0; i < x.length; i++) {
-      seed = (seed * 16807) % 2147483647;
-      const t = i / x.length;
-      soft += (seed / 1073741823.5 - 1 - soft) * (0.5 - 0.35 * t);
-      x[i] = i < 0.012 * ctx.sampleRate ? 0 : soft * 10 ** (-3 * t);
-    }
-  }
-  halls.set(ctx.sampleRate, b);
-  return b;
-}
-
-/** The strings and the ensemble play in a small hall. */
-export function inHall(ctx: BaseAudioContext, out: AudioNode, voice?: Voice): AudioNode {
-  if (voice !== 'strings' && voice !== 'ensemble') return out;
-  const input = ctx.createGain(), room = ctx.createConvolver(), clear = ctx.createBiquadFilter(), wet = ctx.createGain();
-  room.buffer = hall(ctx);
-  // the hall leaves the bass alone
-  clear.type = 'highpass';
-  clear.frequency.value = 220;
-  wet.gain.value = 0.3;
-  input.connect(out);
-  input.connect(clear).connect(room).connect(wet).connect(out);
-  return input;
-}
-
-/** Everything goes through here. */
-export function output(ctx: BaseAudioContext, volume = 0.9, voice?: Voice): { input: AudioNode; gain: GainNode } {
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -14;
-  comp.ratio.value = 4;
-  const gain = ctx.createGain();
-  gain.gain.value = volume;
-  comp.connect(gain).connect(ctx.destination);
-  return { input: inHall(ctx, comp, voice), gain };
 }
