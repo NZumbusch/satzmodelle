@@ -4,6 +4,7 @@ import { audioContext, audioStarted } from './player';
 import { parseKey, type Key } from './keys';
 import type { LineNote } from './models';
 import { loadInstrument, readyInstrument, type Instrument, type Voice } from './sampler';
+import { quality } from './quality';
 import { output, stage } from './stage';
 
 // upper voices relative to the tonic, close position with smooth voice leading; bass steps
@@ -85,7 +86,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     };
     const { list, from, end } = events(inst, music);
     if (list.length <= FEW) {
-      const begin = begins(ctx.currentTime + 0.05, from, end), out = stage(ctx, input, voice);
+      const begin = begins(ctx.currentTime + 0.05, from, end), out = stage(ctx, input, voice, quality() === 'light' ? 'light' : 'medium'); // live: one hall for all, as phones crackle otherwise
       for (const e of list) e.play(ctx, out, begin + e.at);
       return;
     }

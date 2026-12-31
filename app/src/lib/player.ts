@@ -17,18 +17,26 @@ export function audioContext(): AudioContext {
 /** Whether there is a context yet; making one before the first touch would only bring a warning. */
 export const audioStarted = () => !!sharedCtx;
 
-const decodeCache = new Map<Blob, Promise<AudioBuffer>>();
+/** Decoded recordings by path (the database gives a new blob each time) or, for a new take, by its blob. */
+const decoded = new Map<Blob | string, { sound: Promise<AudioBuffer>; seconds: number }>();
+/** A minute takes about 20 MB. */
+const KEEP = 480;
 
-export function decode(blob: Blob): Promise<AudioBuffer> {
-  let p = decodeCache.get(blob);
-  if (!p) {
-    p = blob.arrayBuffer().then((ab) => audioContext().decodeAudioData(ab));
-    decodeCache.set(blob, p);
-    if (decodeCache.size > 12) decodeCache.delete(decodeCache.keys().next().value!);
-    p.catch(() => decodeCache.delete(blob));
-  }
-  return p;
+export function decode(blob: Blob, key: Blob | string = blob): Promise<AudioBuffer> {
+  const have = decoded.get(key);
+  decoded.delete(key);
+  if (have) { decoded.set(key, have); return have.sound; }
+  const entry = { sound: blob.arrayBuffer().then((ab) => audioContext().decodeAudioData(ab)), seconds: 0 };
+  decoded.set(key, entry);
+  entry.sound.then((b) => {
+    entry.seconds = b.duration;
+    // the ones not used for longest go first
+    let sum = 0;
+    for (const [k, x] of [...decoded].reverse()) if ((sum += x.seconds) > KEEP && x !== entry) decoded.delete(k);
+  }, () => { if (decoded.get(key) === entry) decoded.delete(key); });
+  return entry.sound;
 }
+export const forgetRecordings = () => decoded.clear();
 
 type PlayState = 'stopped' | 'counting' | 'playing';
 
@@ -69,15 +77,16 @@ export class Engine {
     this.duration = buffer.duration;
     this.gain = this.ctx.createGain();
     this.gain.connect(this.ctx.destination);
-    // a copy goes to the audio thread, the original stays in the cache
+    this.node = new AudioWorkletNode(this.ctx, 'tape', { numberOfInputs: 0, outputChannelCount: [2] });
+    // one copy is handed over to the audio thread, the original stays in the cache; a movement has about 100 MB
     const channels = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => buffer.getChannelData(i).slice());
-    this.node = new AudioWorkletNode(this.ctx, 'tape', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { channels } });
+    this.order({ channels }, channels.map((c) => c.buffer));
     this.node.port.onmessage = (ev: MessageEvent<TapeReport>) => this.report(ev.data);
     this.node.connect(this.gain);
   }
 
-  private order(o: Omit<TapeOrder, 'id'>) {
-    this.node.port.postMessage({ ...o, id: ++this.id } satisfies TapeOrder);
+  private order(o: Omit<TapeOrder, 'id'>, handed: Transferable[] = []) {
+    this.node.port.postMessage({ ...o, id: ++this.id } satisfies TapeOrder, handed);
   }
 
   private report(r: TapeReport) {

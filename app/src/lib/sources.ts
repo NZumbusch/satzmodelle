@@ -1,5 +1,5 @@
 // Turn a track source into an AudioBuffer. Scores are synthesised (and cached per transposition).
-import { decode } from './player';
+import { decode, forgetRecordings } from './player';
 import { getFile } from './db';
 import { musicXmlText, parseMusicXml, type Score } from './musicxml';
 import type { Voice } from './sampler';
@@ -34,7 +34,7 @@ export async function bufferFor(src: TrackSource, semitones: number, voice: Voic
   if (src.kind === 'file') {
     const b = await getFile(src.path);
     if (!b) throw new MissingFile(src.path);
-    return decode(b);
+    return decode(b, src.path);
   }
   const key = `${src.path}|${semitones}|${voice}`;
   let p = renderCache.get(key);
@@ -50,4 +50,5 @@ export async function bufferFor(src: TrackSource, semitones: number, voice: Voic
 export function forgetScores() {
   scoreCache.clear();
   renderCache.clear();
+  forgetRecordings();
 }

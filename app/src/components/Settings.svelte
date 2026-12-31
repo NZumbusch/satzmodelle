@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { dropRun } from '../lib/running';
+  import { forgetScores } from '../lib/sources';
   import { QUALITIES } from '../lib/quality';
   import VoicePicker from './VoicePicker.svelte';
   import { ask } from '../lib/dialog.svelte';
@@ -60,7 +62,9 @@
     if (!(await ask({ text: t('set.deleteAll.confirm'), ok: 'set.deleteAll', danger: true }))) return;
     await deleteAllData();
     await clearSession();
+    dropRun();
     forgetUrls();
+    forgetScores();
     await reloadLibrary();
   }
 
@@ -71,6 +75,7 @@
     await (await db()).clear('rounds');
     await (await db()).clear('examples');
     await clearSession();
+    dropRun();
     // so the synced copy drops the old attempts too
     settings.drive.resetAt = settings.drive.listeningResetAt = new Date().toISOString();
     saveSettings();
