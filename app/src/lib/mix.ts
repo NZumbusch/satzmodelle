@@ -5,7 +5,8 @@ import { rightHand, type Continuo } from './ensemble';
 import type { LineNote } from './models';
 import type { Decoration } from './diminution';
 import type { Phrase } from './phrases';
-import { SEQUENCES } from './sequences';
+import { dissonances } from './score';
+import { pitch, SEQUENCES } from './sequences';
 
 export const BALANCES = ['clear', 'recording', 'hard', 'mixed'] as const;
 export type Balance = (typeof BALANCES)[number];
@@ -38,7 +39,7 @@ export function mix(lines: LineNote[], s: Pick<MixSettings, 'bass' | 'dynamics'>
     const way = (n.start - p.from) / (p.to - p.from);
     const loud = p.base + (p.swell > 0 ? p.swell * (way - 1) : p.swell * way);
     const voice = n.role === 'bass' ? bass + p.bass : n.role === 'top' ? top : middle;
-    return { ...n, level: (n.level ?? 1) * factor(loud + voice), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(loud + middle) } } : {}) };
+    return { ...n, level: (n.level ?? 1) * factor(loud + voice), ...(loud ? { force: (n.force ?? 0) + loud } : {}), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(loud + middle) } } : {}) };
   });
 }
 
@@ -178,19 +179,60 @@ export function textured(lines: LineNote[], parts: number[]): LineNote[] {
   return lines.map((n) => ({ ...n, level: (n.level ?? 1) * factor(db[part(n)]?.[n.role] ?? 0) }));
 }
 
+/** dB: how far a part swells and comes back, how far the last one grows to its close, how a suspension weighs and how it resolves. */
+const LINE = 1.6, CLOSE = 1.8, LEAN = 1.8, RELAX = -1.8;
+/** dB: keeps the average, and leaves room so that the limiter only meets the rare highest peaks. */
+const CALM = -0.9, ROOM = -1.8;
+/** How the quick notes of a solo are bowed or tongued: all apart, in pairs, or two bound and two apart. */
+const BOWINGS = [[], [1, 3], [1]];
+/**
+ * What players add to the notes: lines grow and come back, a dissonance on the beat weighs and its resolution is
+ * light, some semiquavers of a solo that move by step are bound, the last notes ring. The tempo stays strict.
+ */
+export function expressive(lines: LineNote[], parts: number[], form: Phrase['form'], r: () => number = Math.random): LineNote[] {
+  const end = Math.max(...lines.map((n) => n.start + n.dur)), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6, on = (t: number, unit: number) => near(t / unit, Math.round(t / unit));
+  const bowing = parts.map(() => BOWINGS[Math.floor(r() * BOWINGS.length)]);
+  const weight = new Map<LineNote, number>(), voices = [...new Set(lines.map((n) => n.role))].map((role) => lines.filter((n) => n.role === role).sort((a, b) => a.start - b.start));
+  const next = new Map(voices.flatMap((v) => v.slice(1).map((n, i) => [v[i], n] as const))), last = new Map([...next].map(([a, b]) => [b, a]));
+  for (const t of new Set(lines.filter((n) => on(n.start, 0.5)).map((n) => n.start))) {
+    const now = lines.filter((n) => n.start < t + 1e-6 && n.start + n.dur > t + 1e-6), bass = now.find((n) => n.role === 'bass');
+    if (!bass) continue;
+    for (const n of dissonances(bass, now.filter((x) => x !== bass))) {
+      const to = next.get(n);
+      if (!near(n.start, t) || n.dur < 0.25 - 1e-6 || !to || n.l - to.l !== 1) continue;
+      weight.set(n, LEAN);
+      weight.set(to, RELAX);
+    }
+  }
+  return lines.map((n) => {
+    const i = part(n), from = parts[i], to = parts[i + 1] ?? end, way = (n.start - from) / (to - from), before = last.get(n);
+    const force = (i === parts.length - 1 ? CLOSE * way : LINE * Math.sin(Math.PI * way)) + (weight.get(n) ?? 0) + CALM, shown = Math.round(force * 10) / 10;
+    const place = Math.round((n.start % 0.5) / 0.125);
+    const slur = form === 'solo' && n.role === 'top' && !n.quick && near(n.dur, 0.125) && on(n.start, 0.125) && bowing[i].includes(place)
+      && !!before && near(before.start + before.dur, n.start) && Math.abs(before.l - n.l) === 1;
+    return { ...n, force: shown, level: (n.level ?? 1) * factor(force + ROOM), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(ROOM) } } : {}), ...(slur ? { slur } : {}), ...(near(n.start + n.dur, end) ? { ring: true } : {}) };
+  });
+}
+
 /** The keyboard realises the bass, one chord for each harmony, while the other voices have their figures. */
-function realised(lines: LineNote[], p: Phrase): LineNote[] {
+function realised(lines: LineNote[], p: Phrase, r: () => number): LineNote[] {
   let hand: number[] = [];
+  // fuller in a tutti: the root once more, below the top voice; in a solo softer, and long chords are sometimes broken
+  const full = (h: Phrase['harmonies'][number], notes: number[]) => {
+    const root = mod(pitch(h.key, h.root).m, 12), more = notes.filter((m) => m % 12 === root).map((m) => m + 12).filter((m) => m <= HIGH_HAND && m < h.voices[2].m && !notes.includes(m));
+    return p.form === 'tutti' ? [...notes, ...more].sort((a, b) => a - b) : notes;
+  };
   // where all play the same note the keyboard adds no chord
   const together = (at: number) => { const l = lines.filter((n) => Math.abs(n.start - at) < 1e-6); return l.length > 2 && l.every((n) => (n.midi - l[0].midi) % 12 === 0); };
-  const chords = p.harmonies.map((h) => ({ at: h.at, dur: h.dur, notes: together(h.at) ? [] : (hand = rightHand([...h.voices, ...(h.viola ? [h.viola] : [])].map((v) => v.m), hand)) }));
+  const chords = p.harmonies.map((h) => ({ at: h.at, dur: h.dur, notes: together(h.at) ? [] : full(h, (hand = rightHand([...h.voices, ...(h.viola ? [h.viola] : [])].map((v) => v.m), hand))), broken: p.form === 'solo' && h.dur >= 1 && r() < 0.35 }));
   const struck = new Set<number>();
   // the bass strikes it, or where it is held over any other voice
   return [...lines].sort((a, b) => a.start - b.start || Number(b.role === 'bass') - Number(a.role === 'bass')).map((n) => {
     const i = chords.findIndex((c) => Math.abs(c.at - n.start) < 1e-6);
     if (i < 0 || struck.has(i)) return { ...n, hand: { notes: [], dur: 0 } };
     struck.add(i);
-    return { ...n, hand: { notes: chords[i].notes, dur: Math.min(2, chords[i].dur) } };
+    return { ...n, hand: { notes: chords[i].notes, dur: Math.min(2, chords[i].dur), ...(p.form === 'solo' ? { level: factor(-1.5) } : {}), ...(chords[i].broken ? { broken: true } : {}) } };
   });
 }
 
@@ -207,6 +249,9 @@ function melodic(lines: LineNote[], form: Phrase['form']): LineNote[] {
   }));
 }
 
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+/** highest note of the keyboard's chords */
+const HIGH_HAND = 77;
 /** Not heard, but a chord of the keyboard that begins with the note still is. */
 const SILENT = 1e-4;
 const ECHO = 0.5;
@@ -217,12 +262,12 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
   let lines = decoration === 'none' ? p.lines : textured(shaped(phrased(p.lines, p.triple)), parts.map((y) => y.from));
   // now and then a bassoon solo; in about half of its sequences only high strings accompany
   const solo = ensemble && upper && s.bassoon && p.form === 'solo' && r() < 0.4
-    ? soloBassoon(realised(continuo(lines, s.continuo === 'viola' ? 'harpsichord' : s.continuo, parts.map((y) => ({ ...y, inner: false })), true, r), p), parts.map((y) => y.from), parts.map((y) => y.inner && (s.continuo === 'viola' || r() < 0.5)))
+    ? soloBassoon(realised(continuo(lines, s.continuo === 'viola' ? 'harpsichord' : s.continuo, parts.map((y) => ({ ...y, inner: false })), true, r), p, r), parts.map((y) => y.from), parts.map((y) => y.inner && (s.continuo === 'viola' || r() < 0.5)))
     : null;
   if (solo) lines = solo;
   else if (ensemble) lines = continuo(lines, s.continuo, parts, upper, r);
   if (ensemble && upper && !solo) {
-    lines = realised(lines, p);
+    lines = realised(lines, p, r);
     // violins lead a tutti; a solo belongs to one of them, to a recorder or to the flute
     const x = r(), player = p.form === 'tutti' ? 'violins' : x < 0.5 ? 'violin' : x < 0.8 ? 'recorder' : undefined;
     lines = lines.map((n) => (n.role === 'top' ? { ...n, player } : n));
@@ -237,10 +282,11 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
   }
   if (ensemble && s.bassoon && !solo) lines = joined(lines, parts.map((y) => y.from), r);
   if (ensemble) lines = melodic(lines, p.form);
+  if (decoration !== 'none') lines = expressive(lines, parts.map((y) => y.from), p.form, r);
   // what comes a second time is an echo
   if (s.dynamics) for (const y of p.parts.filter((x) => x.again)) {
     const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];
-    lines = lines.map((n) => (n.start >= from && n.start < last.at + last.dur - 1e-6 ? { ...n, level: (n.level ?? 1) * ECHO } : n));
+    lines = lines.map((n) => (n.start >= from && n.start < last.at + last.dur - 1e-6 ? { ...n, level: (n.level ?? 1) * ECHO, force: (n.force ?? 0) - 6 } : n));
   }
   return mix(lines, s, p.form, parts.map((y) => y.from), r);
 }

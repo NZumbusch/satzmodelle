@@ -47,7 +47,7 @@ describe('baroque ensemble', () => {
     expect(roles([n(0, 48), n(0, 64), n(0, 72), n(0, 50, 1)])).toEqual(['bass', 'alto', 'top', 'bass']);
     expect(playedInRole(72, 'top', 'ensemble')[0].set).toBe('flute');
     expect(playedInRole(60, 'top', 'ensemble', 'harpsichord', false, 'bassoon').map((p) => p.set)).toEqual(['bassoon']);
-    expect(playedInRole(45, 'bass', 'ensemble', 'lute', false, 'bassoon').map((p) => p.set)).toEqual(['cello', 'violone', 'bassoon', 'lute']);
+    expect(playedInRole(45, 'bass', 'ensemble', 'lute', false, 'bassoon').map((p) => p.set)).toEqual(['cello', 'solocello', 'violone', 'bassoon', 'lute']);
     expect(playedInRole(72, 'top', 'strings').map((p) => p.set)).toEqual(['violin1']);
   });
 });

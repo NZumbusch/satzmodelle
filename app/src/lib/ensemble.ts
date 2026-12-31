@@ -4,7 +4,7 @@
 import type { SampleSet } from './sampledata';
 
 /** One instrument's note; delay in seconds, level 1 = a leading voice. */
-export interface Played { set: SampleSet; midi: number; delay: number; level: number }
+export interface Played { set: SampleSet; midi: number; delay: number; level: number; /** sits with these players */ seat?: SampleSet; /** only makes a group fuller; slower devices leave it out */ extra?: boolean }
 
 const RIGHT_HAND = { low: 55, high: 76, middle: 65 };
 /** lowest note the flute takes; below it a violin or viola plays */
@@ -114,10 +114,14 @@ export function playedInRole(midi: number, role: Role, voice: 'strings' | 'ensem
   const lead: Played = single ? { set: single, midi, delay: 0, level: single === 'solocello' ? 1 : single === 'solo' ? 0.95 : 0.8 } : role === 'top' && (!player || player === 'recorder') && midi >= FLUTE_FROM
     ? { set: 'flute', midi, delay: 0, level: 0.75 }
     : { set, midi, delay: 0, level: role === 'bass' ? 1 : role === 'top' ? 0.85 : 0.65 };
+  /** In a tutti the soloists play along with their groups, as was usual; that gives the groups an edge. */
+  const beside = (one: SampleSet, level: number): Played[] => [{ set: one, midi, delay: 0.004, level, seat: set, extra: true }];
+  const along = player?.startsWith('cello') || player === 'violin' ? [] : role === 'bass' && midi >= SOLO_CELLO[0] && midi <= SOLO_CELLO[1] ? beside('solocello', 0.4)
+    : role === 'top' && player === 'violins' && midi >= RANGE.violin1[0] ? beside('solo', 0.4) : [];
   if (by === 'viola') return [role === 'bass' ? { ...lead, set: section('viola', midi) } : lead];
-  if (!doubled && role !== 'bass') return [lead];
+  if (!doubled && role !== 'bass') return [lead, ...along];
   const joined: Played[] = role === 'bass' && player?.endsWith('bassoon') ? [{ set: 'bassoon', midi, delay: 0, level: 0.75 }] : [];
-  return [lead, ...deep, ...joined, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
+  return [lead, ...along, ...deep, ...joined, { set: by, midi, delay: 0, level: role === 'bass' ? 0.8 : 0.5 }];
 }
 
 /** The voices of a score, from bass to top: by part, or by what sounds together if there is only one part. */
@@ -134,6 +138,6 @@ export function roles(notes: { part: number; midi: number; start: number; dur: n
   });
 }
 
-/** The right hand of a figured bass, slightly broken from the bottom up. */
-export const chordal = (notes: number[], by: Continuo): Played[] =>
-  by === 'viola' ? [] : notes.map((midi, i) => ({ set: by, midi, delay: ({ lute: 0.03, positive: 0 }[by as string] ?? 0.018) * i, level: by === 'positive' ? 0.3 : 0.42 }));
+/** The right hand of a figured bass, slightly broken from the bottom up; `slow`: clearly broken. */
+export const chordal = (notes: number[], by: Continuo, slow = false): Played[] =>
+  by === 'viola' ? [] : notes.map((midi, i) => ({ set: by, midi, delay: ({ lute: 0.03, positive: 0 }[by as string] ?? 0.018) * (slow ? 2.6 : 1) * i, level: by === 'positive' ? 0.3 : 0.42 }));

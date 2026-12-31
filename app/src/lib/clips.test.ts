@@ -25,7 +25,7 @@ describe('clips', () => {
   it('names the instruments that are needed, and no others', () => {
     expect(playersOf('piano', music)).toEqual(['piano']);
     const bass = { ...line(0, 1, 48), role: 'bass' as const }, solo = { ...line(0, 1, 76), player: 'recorder' as const };
-    expect(playersOf('ensemble', { sounds: [], lines: [bass, { ...solo, hand: { notes: [], dur: 0 } }] })).toEqual(['cello', 'harpsichord', 'recorder', 'violone']);
+    expect(playersOf('ensemble', { sounds: [], lines: [bass, { ...solo, hand: { notes: [], dur: 0 } }] })).toEqual(['cello', 'harpsichord', 'recorder', 'solocello', 'violone']);
     expect(playersOf('ensemble', { sounds: [], lines: [{ ...bass, player: 'cello', by: 'lute' }] })).toEqual(['lute', 'solocello']);
   });
   it('waits only on devices that cannot keep up', () => {

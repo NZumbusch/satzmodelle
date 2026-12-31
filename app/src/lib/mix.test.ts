@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MIX, arrange, bassInFront, continuo, joined, mix, phrased, raised, textured, type Balance } from './mix';
+import { DEFAULT_MIX, arrange, bassInFront, continuo, expressive, joined, mix, phrased, raised, textured, type Balance } from './mix';
 import { MODELS, modelQuestion } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
@@ -90,9 +90,23 @@ describe('mix', () => {
   it('changes only levels, in audible limits', () => {
     for (let i = 0; i < 30; i++) {
       const l = mix(lines, { bass: 'mixed', dynamics: true }, i % 2 ? 'solo' : 'tutti', [0, 2, 5]);
-      expect(l.map(({ level: _, ...n }) => n)).toEqual(lines);
+      expect(l.map(({ level: _, force: __, ...n }) => n)).toEqual(lines);
       for (const n of l) { expect(n.level).toBeGreaterThan(0.02); expect(n.level).toBeLessThan(1.5); }
     }
+  });
+  it('makes lines without touching notes or time: bound steps in solos, weight on dissonances', () => {
+    let slurs = 0, leans = 0;
+    for (let i = 0; i < 40; i++) {
+      const p = makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, i % 2 ? 'solo' : 'tutti', false)!, l = expressive(p.lines, p.parts.map((x) => p.harmonies[x.from].at), p.form);
+      expect(l.map(({ midi, start, dur }) => ({ midi, start, dur }))).toEqual(p.lines.map(({ midi, start, dur }) => ({ midi, start, dur })));
+      for (const n of l) expect(Math.abs(n.force!)).toBeLessThan(4);
+      if (p.form === 'tutti') expect(l.some((n) => n.slur)).toBe(false);
+      slurs += l.filter((n) => n.slur).length;
+      leans += l.filter((n) => n.force! < -0.3).length;
+      expect(l.some((n) => n.ring)).toBe(true);
+    }
+    expect(slurs).toBeGreaterThan(20);
+    expect(leans).toBeGreaterThan(5);
   });
   it('can bring the bass to the front', () => expect(mean(bassInFront(lines), 'bass')).toBeGreaterThan(3 * mean(bassInFront(lines), 'top')));
   it('with the viola the bass stays the lowest voice, in its range, and no pitch class changes', () => {

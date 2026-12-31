@@ -20,13 +20,15 @@ describe('short strokes', () => {
   it('of a repeated note come from different recordings', () => {
     const list = [55, 56, 58, 59].map((midi) => ({ midi }));
     for (const r of [0, 0.5, 0.99]) for (const last of list) {
-      const x = another(list, 57, last, r);
+      const x = another(list, 57, [last], r);
       expect(x).not.toBe(last);
       expect(Math.abs(x.midi - 57)).toBeLessThanOrEqual(2);
     }
     const takes = [55, 55, 55, 58].map((midi) => ({ midi }));
-    expect(another(takes, 56, takes[0], 0.99)).toBe(takes[2]);
-    expect(another([list[0]], 55, list[0], 0.5)).toBe(list[0]);
+    expect(another(takes, 56, [takes[1], takes[0]], 0.99)).toBe(takes[2]);
+    // two takes and the neighbours
+    expect(another([{ midi: 55 }, { midi: 55 }, { midi: 57 }].map((x, i, a) => (i ? x : a[0])), 55, [], 0.99).midi).toBe(57);
+    expect(another([list[0]], 55, [list[0]], 0.5)).toBe(list[0]);
   });
 });
 

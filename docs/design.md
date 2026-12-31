@@ -117,6 +117,11 @@ follow from that and from feedback while using it on a tablet.
   parts contrast in pace or in kind (steps, broken chords, repeated notes). Some figures begin after a rest, like an upbeat.
 - **The balance follows the texture**: what moves most leads, the same rhythm goes along, repeated and held notes stay behind.
   The bass never steps back. Repeated quick notes differ slightly in recording, loudness and pitch; the tempo stays strict.
+- **Lines are shaped, the beat is not.** Parts swell by about 1.6 dB and come back, the last one grows to its close; a
+  dissonance on the beat weighs and its resolution is light; some stepwise semiquavers of a solo are bound; long notes swell
+  and the last ones ring. Louder notes of strings and winds are also brighter, by the amount measured between pp and ff in
+  recordings of the University of Iowa (0.55 dB above 2 kHz for each dB). In tuttis the soloists play along with their groups,
+  as was usual, and the keyboard has fuller chords; in solos it is thinner and sometimes broken.
 - **Openings and closes follow the bass steps of the scores**: to and fro between tonic and dominant or fourth degree,
   closes on 4 – 5 – 1, 3 – 4 – 5 – 1 or 4 – 1 – 5 – 1, some of them hurried, with a harmony on each quaver.
 - **A tutti can be a whole ritornello**, as an option and at the hard level: head, one or two

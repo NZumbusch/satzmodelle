@@ -106,25 +106,27 @@ function wave(ctx: BaseAudioContext, set: SampleSet) {
   return w;
 }
 
+/** What a player does with a note, see LineNote; `seat`: sits with these players. */
+export interface How { slur?: boolean; force?: number; ring?: boolean; seat?: SampleSet }
 /** One note of an instrument with a single sample set; level 1 = a single melody note. */
-export function playNote(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, at: number, seconds: number, level = 1) {
+export function playNote(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, at: number, seconds: number, level = 1, how: How = {}) {
   const part = inst.parts[inst.voice as SampleSet];
-  if (part) playPart(ctx, out, part, midi, at, seconds, level);
+  if (part) playPart(ctx, out, part, midi, at, seconds, level, how);
 }
 
 /** Notes given to several instruments. */
-export function playEnsemble(ctx: BaseAudioContext, out: Stage, inst: Instrument, played: Played[], at: number, seconds: number, level = 1) {
+export function playEnsemble(ctx: BaseAudioContext, out: Stage, inst: Instrument, played: Played[], at: number, seconds: number, level = 1, how: How = {}) {
   for (const p of played) {
     const part = inst.parts[p.set];
-    if (part) playPart(ctx, out, part, p.midi, at + p.delay, seconds - p.delay, level * p.level);
+    if (part) playPart(ctx, out, part, p.midi, at + p.delay, seconds - p.delay, level * p.level, { ...how, seat: p.seat });
   }
 }
 
 /** One note of a written voice. */
-export function playInRole(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number }, player?: Player) {
-  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level);
-  else playNote(ctx, out, inst, midi, at, seconds, level);
-  if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord'), at, hand.seconds, hand.level);
+export function playInRole(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, role: Role, at: number, seconds: number, level = 1, by?: Continuo, hand?: { notes: number[]; seconds: number; level: number; broken?: boolean }, player?: Player, how: How = {}) {
+  if (inst.voice === 'strings' || inst.voice === 'ensemble') playEnsemble(ctx, out, inst, playedInRole(midi, role, inst.voice, by, !hand, player), at, seconds, level, how);
+  else playNote(ctx, out, inst, midi, at, seconds, level, how);
+  if (inst.voice === 'ensemble' && hand) playEnsemble(ctx, out, inst, chordal(hand.notes, by ?? 'harpsichord', hand.broken), at, hand.seconds, hand.level);
 }
 
 /** How loud a note is when the bass is to stand out. */
@@ -169,12 +171,12 @@ const FREE = { at: 0.006, level: 0.07, cents: 4 };
 /** Fixed pitch: only strings and winds are never quite in tune. */
 const KEYS: SampleSet[] = ['piano', 'organ', 'harpsichord', 'italian', 'positive', 'lute'];
 
-const before = new WeakMap<BaseAudioContext, Map<SampleSet, Sample>>();
-/** One of the short takes for a note, never the same one twice in a row: the nearest, if there are several, otherwise neighbours. */
-export function another<T extends { midi: number }>(samples: T[], midi: number, last: T | undefined, r: number): T {
+const before = new WeakMap<BaseAudioContext, Map<SampleSet, Sample[]>>();
+/** One of the short takes for a note, none of the last two again: the nearest, if there are at least three, otherwise neighbours too. */
+export function another<T extends { midi: number }>(samples: T[], midi: number, last: T[], r: number): T {
   const nearest = closest(samples, midi).midi, own = samples.filter((s) => s.midi === nearest);
-  const near = own.length > 1 ? own : samples.filter((s) => Math.abs(s.midi - midi) <= 2);
-  const fresh = near.filter((s) => s !== last);
+  const near = own.length > 2 ? own : samples.filter((s) => s.midi === nearest || Math.abs(s.midi - midi) <= 2);
+  const fresh = near.filter((s) => !last.slice(near.length > 2 ? -2 : -1).includes(s));
   return fresh[Math.min(fresh.length - 1, Math.floor(r * fresh.length))] ?? own[0];
 }
 
@@ -182,8 +184,8 @@ export function another<T extends { midi: number }>(samples: T[], midi: number, 
 function stroke(ctx: BaseAudioContext, out: AudioNode, set: SampleSet, short: Sample[], midi: number, cents: number, at: number, seconds: number, loud: number, release: number) {
   let last = before.get(ctx);
   if (!last) before.set(ctx, (last = new Map()));
-  const s = another(short, midi, last.get(set), (chance(set, midi, at)(5) + 1) / 2);
-  last.set(set, s);
+  const s = another(short, midi, last.get(set) ?? [], (chance(set, midi, at)(5) + 1) / 2);
+  last.set(set, [...(last.get(set) ?? []), s].slice(-2));
   const n = ctx.createBufferSource(), g = ctx.createGain();
   n.buffer = s.buffer;
   n.playbackRate.value = 2 ** ((midi - s.midi + cents / 100) / 12);
@@ -198,12 +200,26 @@ const STROKE: Partial<Record<SampleSet, number>> = { solo: 0.17, solocello: 0.24
 /** Seconds a stroke begins before the beat, because it takes a moment to sound. */
 const EARLY: Partial<Record<SampleSet, number>> = { violone: 0.045 };
 
-function playPart(ctx: BaseAudioContext, out: Stage, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number) {
+/** Strings and winds get brighter when they are played louder: above 2 kHz about half a dB more for each dB, in recordings from pp to ff (University of Iowa: violin, cello, flute). */
+const BRIGHTER = 0.55;
+function coloured(ctx: BaseAudioContext, seat: AudioNode, force: number): AudioNode {
+  if (Math.abs(force) < 0.5) return seat;
+  const f = ctx.createBiquadFilter();
+  f.type = 'highshelf';
+  f.frequency.value = 1800;
+  f.gain.value = force * BRIGHTER;
+  f.connect(seat);
+  return f;
+}
+/** Long notes grow by so much towards their middle and give it back; the last ones take so many seconds to end. */
+const SWELL = 0.16, RING = 0.4;
+
+function playPart(ctx: BaseAudioContext, out: Stage, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, force = 0, ring, seat: beside }: How = {}) {
   if (level < 5e-4) return;
-  const by = chance(set, midi, at), cents = KEYS.includes(set) ? 0 : by(4) * FREE.cents, seat = out(set);
+  const keys = KEYS.includes(set), by = chance(set, midi, at), cents = keys ? 0 : by(4) * FREE.cents, place = out(beside ?? set), seat = keys ? place : coloured(ctx, place, force);
   at = Math.max(0, at + by(1) * FREE.at);
   level *= 1 + by(2) * FREE.level;
-  const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = !!short?.some((s) => Math.abs(s.midi - midi) <= 3);
+  const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = !slur && !!short?.some((s) => Math.abs(s.midi - midi) <= 3);
   if (struck) {
     const most = STROKE[set] ?? 0.3, brief = seconds <= most;
     stroke(ctx, seat, set, short!, midi, cents, Math.max(0, at - (EARLY[set] ?? 0.02)), brief ? seconds : most / 3, level * GAIN[set] * (STRUCK[set] ?? 0.85), brief ? Math.max(0.04, seconds * 0.35) : 0.07);
@@ -221,18 +237,27 @@ function playPart(ctx: BaseAudioContext, out: Stage, { set, samples, short }: Pa
     if (s.loop) { n.loop = true; [n.loopStart, n.loopEnd] = s.loop; }
     const loud = level * GAIN[set], slow = bowed;
     // short notes of the strings and the bassoon start inside the sample, with an attack of their own
-    const skip = slow ? onset(s.buffer) * (struck ? 1 : Math.min(1, Math.max(0, (1.2 - seconds) / 0.6))) : 0;
+    const skip = slow ? onset(s.buffer) * (struck || slur ? 1 : Math.min(1, Math.max(0, (1.2 - seconds) / 0.6))) : 0;
     if (struck) {
       // silent from its very beginning: a gain is 1 until its first change
       g.gain.setValueAtTime(0, at);
       g.gain.setValueAtTime(0, at + 0.03);
       g.gain.linearRampToValueAtTime(loud, at + 0.03 + (STROKE[set] ?? 0.3) * 0.43);
+    } else if (slur) {
+      // the bow or the breath goes on: no attack, and the note before fades below it
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(loud, at + 0.035);
     } else if (skip) {
       g.gain.setValueAtTime(0, at);
       g.gain.linearRampToValueAtTime(loud * 1.15, at + 0.02);
       g.gain.setTargetAtTime(loud, at + 0.02, 0.04);
     } else g.gain.setValueAtTime(loud, at);
-    const release = bowed ? Math.min(RELEASE[set], Math.max(0.04, seconds * 0.35)) : RELEASE[set];
+    if (bowed && seconds > 0.9) {
+      const calm = at + 0.3;
+      g.gain.setTargetAtTime(loud * (1 + SWELL), calm, seconds * 0.18);
+      g.gain.setTargetAtTime(loud * (1 - SWELL / 2), at + seconds * 0.6, seconds * 0.18);
+    }
+    const release = ring && !keys ? RING : bowed ? Math.min(RELEASE[set], Math.max(0.04, seconds * 0.35)) : RELEASE[set];
     g.gain.setTargetAtTime(0, end - 0.02, release);
     n.connect(g);
     n.start(at, skip);
