@@ -154,6 +154,13 @@ export function phrased(lines: LineNote[], metre: Metre = '4/4'): LineNote[] {
   });
 }
 
+/** Voices with the same rhythm agree on how long their notes sound, as desks do. */
+export function agreed(lines: LineNote[]): LineNote[] {
+  const same = new Map<string, LineNote[]>(), id = (n: LineNote) => `${Math.round(n.start * 48)} ${Math.round(n.dur * 48)}`;
+  for (const n of lines) if (!n.quick) same.set(id(n), [...(same.get(id(n)) ?? []), n]);
+  return lines.map((n) => { const all = n.quick ? [] : same.get(id(n))!; return all.length < 2 ? n : { ...n, gate: all.reduce((a, x) => a + (x.gate ?? 1), 0) / all.length }; });
+}
+
 /** A line grows towards its high notes, about 2.5 dB in an octave (Friberg 1991 has 3). */
 function shaped(lines: LineNote[]): LineNote[] {
   const mean = (role: string) => { const own = lines.filter((n) => n.role === role); return own.reduce((a, n) => a + n.midi, 0) / Math.max(1, own.length); };
@@ -195,7 +202,7 @@ const CALM = -0.9, ROOM = -1.8;
 /** dB: a motif played again on the same notes is softer, in a sequence it grows for each step up and eases for each step down, at most so far. */
 const ECHOED = -2.5, STEP = 0.6, FARTHEST = 3.5;
 /** dB: a new motif is set off by a firm first beat, after a breath: the note before keeps this much of its length. */
-const FRESH = 1.4, BREATHE = 0.78;
+const FRESH = 1.4, BREATHE = 0.78, SHORTEST = 0.46;
 /**
  * Players show how motifs belong together. For each bar the motif of the top voice is compared with the one before: all
  * grow or ease with a sequence, soften where it is repeated, and begin anew where another one enters.
@@ -225,7 +232,7 @@ export function gestures(lines: LineNote[], parts: number[], metre: Metre = '4/4
   }
   return lines.map((n) => {
     const i = Math.floor(n.start / size + 1e-6), begins = fresh.has(i) && Math.abs(n.start - i * size) < 1e-6;
-    return { ...louder(n, (add.get(i) ?? 0) + (begins ? FRESH : 0)), ...(short.has(n) ? { gate: (n.gate ?? 1) * BREATHE } : {}) };
+    return { ...louder(n, (add.get(i) ?? 0) + (begins ? FRESH : 0)), ...(short.has(n) ? { gate: Math.max(SHORTEST, (n.gate ?? 1) * BREATHE) } : {}) };
   });
 }
 /** So many dB more, for the keyboard too. */
@@ -250,6 +257,8 @@ export function expressive(lines: LineNote[], parts: number[], form: Phrase['for
   const end = Math.max(...lines.map((n) => n.start + n.dur)), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
   const near = (a: number, b: number) => Math.abs(a - b) < 1e-6, on = (t: number, unit: number) => near(t / unit, Math.round(t / unit));
   const bowing = parts.map(() => BOWINGS[Math.floor(r() * BOWINGS.length)].concat(beat > 0.5 ? [5] : []));
+  // and in some parts its quavers sigh in pairs
+  const sighs = parts.map(() => r() < 0.5);
   const weight = new Map<LineNote, number>(), voices = [...new Set(lines.map((n) => n.role))].map((role) => lines.filter((n) => n.role === role).sort((a, b) => a.start - b.start));
   const next = new Map(voices.flatMap((v) => v.slice(1).map((n, i) => [v[i], n] as const))), last = new Map([...next].map(([a, b]) => [b, a]));
   for (const t of new Set(lines.filter((n) => on(n.start, beat)).map((n) => n.start))) {
@@ -262,13 +271,16 @@ export function expressive(lines: LineNote[], parts: number[], form: Phrase['for
       weight.set(to, RELAX);
     }
   }
+  const slurred = (n: LineNote) => {
+    const i = part(n), before = last.get(n), place = Math.round((n.start % beat) / 0.125);
+    return form === 'solo' && n.role === 'top' && !n.quick && !!before && !before.quick && near(before.dur, n.dur) && near(before.start + before.dur, n.start) && Math.abs(before.l - n.l) === 1
+      && ((near(n.dur, 0.125) && on(n.start, 0.125) && bowing[i].includes(place)) || (near(n.dur, 0.25) && sighs[i] && place === 2));
+  };
   return lines.map((n) => {
     const i = part(n), from = parts[i], to = parts[i + 1] ?? end, way = (n.start - from) / (to - from), before = last.get(n);
     const force = (i === parts.length - 1 ? CLOSE * way : LINE * Math.sin(Math.PI * way)) + (weight.get(n) ?? 0) + CALM, shown = Math.round(force * 10) / 10;
-    const place = Math.round((n.start % beat) / 0.125);
-    const slur = form === 'solo' && n.role === 'top' && !n.quick && near(n.dur, 0.125) && on(n.start, 0.125) && bowing[i].includes(place)
-      && !!before && near(before.start + before.dur, n.start) && Math.abs(before.l - n.l) === 1;
-    return { ...n, force: shown, level: (n.level ?? 1) * factor(force + ROOM), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(ROOM) } } : {}), ...(slur ? { slur } : {}), ...(near(n.start + n.dur, end) ? { ring: true } : {}) };
+    const slur = slurred(n), after = next.get(n);
+    return { ...n, force: shown, level: (n.level ?? 1) * factor(force + ROOM), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(ROOM) } } : {}), ...(slur ? { slur, bound: before!.midi - n.midi } : {}), ...(after && slurred(after) ? { gate: 1 } : {}), ...(near(n.start + n.dur, end) ? { ring: true } : {}) };
   });
 }
 
@@ -318,7 +330,7 @@ const SOFTEST = -9;
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
-  let lines = decoration === 'none' ? p.lines : textured(shaped(phrased(p.lines, metreOf(p))), parts.map((y) => y.from));
+  let lines = decoration === 'none' ? p.lines : textured(shaped(agreed(phrased(p.lines, metreOf(p)))), parts.map((y) => y.from));
   // now and then a bassoon solo; in about half of its sequences only high strings accompany
   const solo = ensemble && upper && s.bassoon && p.form === 'solo' && r() < 0.4
     ? soloBassoon(realised(continuo(lines, s.continuo === 'viola' ? 'harpsichord' : s.continuo, parts.map((y) => ({ ...y, inner: false })), true, r), p, r), parts.map((y) => y.from), parts.map((y) => y.inner && (s.continuo === 'viola' || r() < 0.5)))

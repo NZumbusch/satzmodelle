@@ -1,6 +1,6 @@
 import type { LineNote } from './models';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MIX, arrange, gestures, bassInFront, continuo, expressive, joined, mix, phrased, raised, textured, type Balance } from './mix';
+import { DEFAULT_MIX, agreed, arrange, gestures, bassInFront, continuo, expressive, joined, mix, phrased, raised, textured, type Balance } from './mix';
 import { MODELS, modelQuestion } from './models';
 import { DEFAULT_PHRASES, makePhrase } from './phrases';
 
@@ -21,6 +21,20 @@ describe('texture', () => {
     expect(level(running, 'top')).toBeLessThan(0.75);
     const unison = textured([...run('top', 0, 16, 2), ...run('alto', 0, 16, 2), ...run('bass', 0, 16, 2)], [0]);
     expect(new Set(unison.map((n) => n.level)).size).toBe(1);
+  });
+});
+
+describe('playing together', () => {
+  it('voices with the same rhythm agree on the length, and bound notes know the one before', () => {
+    const n = (role: 'top' | 'alto', start: number, gate: number) => ({ midi: 60, l: 35, role, start, dur: 0.25, gate });
+    expect(agreed([n('top', 0, 1), n('alto', 0, 0.5), n('top', 0.25, 1)]).map((x) => x.gate)).toEqual([0.75, 0.75, 1]);
+    let bound = 0;
+    for (let i = 1; i < 30; i++) {
+      const r = ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(i * 991);
+      const top = arrange(makePhrase({ form: 'solo', models: ['fifths7', 'up56'], decoration: 'both', ordinary: true }, 'solo', false, r)!, DEFAULT_MIX, 'both', true, r).filter((x) => x.role === 'top' && !x.quick).sort((a, b) => a.start - b.start);
+      top.forEach((x, k) => { if (!x.slur) return; bound++; expect(x.bound).toBe(top[k - 1].midi - x.midi); expect(Math.abs(x.bound!)).toBeLessThan(4); });
+    }
+    expect(bound).toBeGreaterThan(20);
   });
 });
 

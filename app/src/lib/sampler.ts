@@ -108,7 +108,7 @@ function wave(ctx: BaseAudioContext, set: SampleSet) {
 }
 
 /** What a player does with a note, see LineNote; `seat`: sits with these players. */
-export interface How { slur?: boolean; force?: number; ring?: boolean; seat?: SampleSet }
+export interface How { slur?: boolean; bound?: number; force?: number; ring?: boolean; seat?: SampleSet }
 /** One note of an instrument with a single sample set; level 1 = a single melody note. */
 function playNote(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, at: number, seconds: number, level = 1, how: How = {}) {
   const part = inst.parts[inst.voice as SampleSet];
@@ -275,6 +275,8 @@ function rustle(ctx: BaseAudioContext, seat: AudioNode, at: number, seconds: num
 }
 /** Notes up to so many seconds are single strokes: by this share they become softer, the low instruments more, so that the bass stays clear in the hall. */
 const STROKES = 0.9, EASE = { low: 0.6, others: 0.45, seconds: 0.18 }, LOW: SampleSet[] = ['cello', 'solocello', 'violone', 'bassoon'];
+/** A bound note begins this much on the way back to the one before, and arrives after so many seconds. */
+const SLIDE = { share: 0.4, seconds: 0.03 };
 /** Long notes grow by so much towards their middle and give it back; the last ones take so many seconds to end. */
 const SWELL = 0.16, RING = 0.4;
 
@@ -284,7 +286,7 @@ function playPart(ctx: BaseAudioContext, out: Stage, part: Part, midi: number, a
   places.forEach((place, desk) => playDesk(ctx, place, part, midi, at, seconds, level / Math.sqrt(places.length), how, desk, places.length));
 }
 
-function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, force = 0, ring }: How, desk: number, desks: number) {
+function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, bound = 0, force = 0, ring }: How, desk: number, desks: number) {
   const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi) + (keys ? 0 : by(4) * FREE.cents);
   at = Math.max(0, at + by(1) * FREE.at + (desk ? Math.abs(by(9)) * LATE : 0));
   level *= 1 + by(2) * FREE.level;
@@ -333,7 +335,12 @@ function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short
     }
     const release = ring && !keys ? RING : bowed ? Math.min(RELEASE[set] * (seconds > STROKES ? 1 : 0.5), Math.max(0.04, seconds * 0.35)) : RELEASE[set];
     g.gain.setTargetAtTime(0, end - 0.02, release);
-    if (!keys && seconds > 0.2) n.playbackRate.setValueCurveAtTime(wander(set, seconds + 0.3, by).map((c) => n.playbackRate.value * 2 ** (c / 1200)), at, seconds + 0.3);
+    const usual = n.playbackRate.value, slide = slur && !keys && bound ? SLIDE.seconds : 0;
+    if (slide) {
+      n.playbackRate.setValueAtTime(usual * 2 ** ((bound * SLIDE.share) / 12), at);
+      n.playbackRate.linearRampToValueAtTime(usual, at + slide);
+    }
+    if (!keys && seconds > 0.2) n.playbackRate.setValueCurveAtTime(wander(set, seconds + 0.3, by).map((c) => usual * 2 ** (c / 1200)), at + slide, seconds + 0.3);
     n.connect(g);
     n.start(at, skip);
     n.stop(end + Math.min(1.2, 8 * release));
