@@ -26,12 +26,7 @@
   <div class="left" bind:clientHeight={leftHeight}>
     <section class="card">
       <h2>{t('compare.title')}</h2>
-      <p class="muted small">
-        {#if attempt.gaveUp}{t('compare.gaveUp')}
-        {:else if attempt.withoutRecording}{t('compare.withoutRecording')}
-        {:else if found?.missing}{t('compare.missing')}
-        {:else}{t('compare.desc')}{/if}
-      </p>
+      {#if attempt.gaveUp || attempt.withoutRecording || found?.missing}<p class="muted small">{t(attempt.gaveUp ? 'compare.gaveUp' : attempt.withoutRecording ? 'compare.withoutRecording' : 'compare.missing')}</p>{/if}
       {#if found}
         <Player tracks={found.tracks} bind:semitones memoryKey={m.id} baseKey={modelKey(m)} showKey {title} main remember={false} />
       {/if}

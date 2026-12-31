@@ -1,6 +1,7 @@
 <script lang="ts">
   // "Where does it go?": a progression starts in one key; only the key in which it ends is asked.
   import { onDestroy, onMount } from 'svelte';
+  import Info from './Info.svelte';
   import KeyCircle from './KeyCircle.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
@@ -81,22 +82,20 @@
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t('phr.starts', { key: spelledKeyName(q.phrase.key) })}</span>
     <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
     <div role="group" aria-label={t('goal.ask')}>
-      <h2>{t('goal.ask')}</h2>
-      {#if !checked}<p class="muted small">{t('goal.tip')}</p>{/if}
+      <Info about={t('goal.ask')} text={checked ? undefined : t('goal.tip')} first="goal"><h2>{t('goal.ask')}</h2></Info>
       <KeyCircle home={q.phrase.key} {given} good={checked ? goalOf(q) : undefined} onchoose={choose} />
     </div>
     {#if checked}
       <div class="feedback" role="status">
-        <strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'goal.wrong', { key: spelledKeyName(keyAt(goalOf(q))) })}</strong>
+        <Info about={t('mod.compare.about')} text={t('goal.compare')} first="goal.compare"><strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'goal.wrong', { key: spelledKeyName(keyAt(goalOf(q))) })}</strong></Info>
         <span>{t(`goal.${last.old}`, { mode: t(last.minor ? 'deg.mode.minor' : 'deg.mode.major') })}</span>
-        <span class="muted small">{t('goal.compare')}</span>
       </div>
       <div class="row">
         <button class="btn" onclick={compare}>{t('goal.hear')}</button>
         {#if !right && round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
       </div>
       <PhraseScore p={q.phrase} {decorated} beat={beatIn(q.phrase, beat)} onswitch={() => round.hear(false)} bind:plain bind:front />
-      <button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
+      <div class="foot"><button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>

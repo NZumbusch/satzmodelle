@@ -2,6 +2,7 @@
   // A passage stops: which degree is in the bass, and is it still the home key?
   import { onDestroy, onMount } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
+  import Info from './Info.svelte';
   import KeyCircle from './KeyCircle.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
@@ -139,10 +140,7 @@
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t('phr.starts', { key: spelledKeyName(q.phrase.key) })}</span>
     <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
 
-    <div>
-      <h2>{t('where.ask')}</h2>
-      {#if modulating}<p class="muted small">{t('where.count')}{#if s.foreign}{' '}{t('where.foreign.note')}{/if}</p>{/if}
-    </div>
+    <Info about={t('where.ask')} text={modulating ? `${t('where.count')}${s.foreign ? ` ${t('where.foreign.note')}` : ''}` : undefined} first="where"><h2>{t('where.ask')}</h2></Info>
     {#key round.at}<DegreeKeys degrees={DEGREES} signs={!!s.foreign} given={a.degree} good={checked ? sol.degree : undefined} onchoose={choose} />{/key}
     {#if modulating}
       <div role="group" aria-label={t('where.askKey')}>
@@ -153,11 +151,10 @@
 
     {#if checked}
       <div class="feedback" role="status">
-        <strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong>
+        <Info about={t('mod.compare.about')} text={t(modulating ? 'where.compare.key' : 'where.compare')} first="where.compare"><strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong></Info>
         {#if said}<WhySaid {said} home={q.phrase.key} to={sol.target} />{/if}
         <span>{[sol, ...(other ? [other] : [])].map((r) => t('where.solution', { d: degreeName(r.degree), key: spelledKeyName(r.key) })).join(` ${t('where.or')} `)}</span>
         {#if other}<span>{t('where.both')}</span>{/if}
-        <span class="muted small">{t(modulating ? 'where.compare.key' : 'where.compare')}</span>
       </div>
       {#if !right}
         <div class="row">
@@ -166,16 +163,16 @@
         </div>
       {/if}
       <div>
-        {#if from > 0}<label class="check"><input type="checkbox" bind:checked={whole} />{t('where.whole')}</label>{/if}
+        {#if from > 0}<div class="row"><label class="chip pick"><input type="checkbox" bind:checked={whole} />{t('where.whole')}</label></div>{/if}
         {#if !whole}<strong>{t('where.last')}</strong>
         <Score notes={excerpt(q.phrase, from, q.stop + 1, false)} times={q.phrase.harmonies.slice(from, q.stop + 1).map((h) => h.at - q.phrase.harmonies[from].at)} key={q.key} split
           now={now.time === null ? null : now.time - q.phrase.harmonies[from].at}
           onplay={(i) => sound({ lines: excerpt(q.phrase, from + i, from + i + 1, false), beat: beatIn(q.phrase, beat), offset: q.phrase.harmonies[from + i].at })} />{/if}
       </div>
       {#if whole}<PhraseScore p={{ ...q.phrase, lines: q.lines }} decorated={s.decoration !== 'none'} beat={beatIn(q.phrase, beat)} until={q.stop} />{/if}
-      <button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
+      <div class="foot"><button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {:else if modulating}
-      <button class="btn primary big" disabled={a.degree === null || a.target === null} onclick={solve}>{t('deg.check')}</button>
+      <div class="foot"><button class="btn primary big" disabled={a.degree === null || a.target === null} onclick={solve}>{t('deg.check')}</button></div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>

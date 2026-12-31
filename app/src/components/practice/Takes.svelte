@@ -1,5 +1,6 @@
 <script lang="ts">
   // Record, listen, discard, choose. Shows only the takes of this attempt, never earlier recordings.
+  import Info from '../Info.svelte';
   import Player from '../Player.svelte';
   import { fmtTime } from '../../lib/player';
   import { t } from '../../lib/state.svelte';
@@ -14,7 +15,7 @@
 
 <section class="card takes">
   <div class="head">
-    <h2>{t('take.title')}</h2>
+    <Info about={t('take.title')} text={recorder.unavailable ? undefined : t(tally ? 'take.intro.exam' : 'take.intro')} first={tally ? 'take.exam' : 'take'}><h2>{t('take.title')}</h2></Info>
     {#if tally && count}
       <span class="tally" title={t('take.count', { n: count })} aria-label={t('take.count', { n: count })}>
         {#each { length: Math.ceil(count / 5) } as _, g}
@@ -32,8 +33,6 @@
   {/if}
   {#if recorder.unavailable}
     <p class="small warn">{t(`take.${recorder.state as 'denied' | 'unsupported' | 'failed'}`)}</p>
-  {:else if !recorder.takes.length}
-    <p class="muted small">{tally ? t('take.intro.exam') : t('take.intro')}</p>
   {/if}
 
   {#if recorder.takes.length}

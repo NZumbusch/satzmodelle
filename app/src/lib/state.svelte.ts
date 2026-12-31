@@ -206,6 +206,7 @@ export async function reloadLibrary() {
 
 /* ---------------------------------------------------------------- navigation */
 
+export type SettingsPage = 'sound' | 'replay' | 'look' | 'material' | 'backup' | 'about' | 'erase';
 export type Route =
   | { name: 'start' }
   | { name: 'replay' }
@@ -216,7 +217,7 @@ export type Route =
   | { name: 'library' }
   | { name: 'model'; id: string }
   | { name: 'attempt'; id: string } | { name: 'round'; id: string }
-  | { name: 'settings' }
+  | { name: 'settings'; page?: SettingsPage }
   | { name: 'history'; view?: 'replay' | 'hearing' | 'concerts' }
   | { name: 'stats'; view?: 'replay' | 'hearing' | 'concerts' }
   | { name: 'editor'; id?: string };

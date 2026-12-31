@@ -112,7 +112,7 @@
     {:else if route.name === 'model'}
       <ModelDetail id={route.id} />
     {:else if route.name === 'settings'}
-      <Settings />
+      <Settings page={route.page} />
     {:else if route.name === 'history'}
       <HistoryList />
     {:else if route.name === 'stats'}

@@ -1,5 +1,6 @@
 <script lang="ts">
   // The hints of an exercise: all visible, each in its fixed place, opened in any order.
+  import Info from '../Info.svelte';
   import MaterialView from './Material.svelte';
   import { hintAllowed, isLocked } from '../../lib/attempt';
   import { hintsFor } from '../../lib/library';
@@ -18,8 +19,8 @@
 
 <section class="hints" aria-label={t('hint.title')}>
   <header>
-    <h2>{t('hint.title')}</h2>
-    <p class="muted small">{hints.length ? (isLocked(attempt, now) ? t('hint.locked', { t: remaining }) : t('hint.desc')) : t('hint.none')}</p>
+    <Info about={t('hint.title')} text={hints.length ? t('hint.desc') : undefined}><h2>{t('hint.title')}</h2></Info>
+    {#if !hints.length || isLocked(attempt, now)}<p class="muted small">{hints.length ? t('hint.locked', { t: remaining }) : t('hint.none')}</p>{/if}
   </header>
   {#each hints as h (h.id)}
     <article class="card" class:open={isOpen(h.id)} data-hint={h.id}>

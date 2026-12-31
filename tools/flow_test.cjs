@@ -69,6 +69,10 @@ async function lookBack(p, kind, n) {
   await button(p, 'Ohne Kadenz').click();
   await p.getByRole('button', { name: /^Akkord 1 hören/ }).first().click();
 }
+/** one page of the settings */
+const setting = async (p, page) => { await button(p, 'Einstellungen').click(); await p.locator(`[data-page=${page}]`).click(); };
+/** opens everything that is folded up on a screen */
+const unfold = async (p) => { const closed = p.locator('details.fold:not([open]) > summary'); while (await closed.count()) await closed.first().click(); };
 const area = async (p, id) => { await button(p, 'Start').click(); await p.locator(`[data-area=${id}]`).click(); };
 async function start(p, kind = 'Frei üben') {
   await area(p, 'replay');
@@ -397,7 +401,7 @@ const tests = {
     await area(p, 'hearing');
     await button(p, 'Folgen').click();
     await button(p, 'eigene Wahl').click();
-    await p.getByLabel('Manche Folgen modulieren').check();
+    await p.getByRole('checkbox', { name: 'Manche Folgen modulieren' }).check();
     await button(p, '10 Aufgaben starten').click();
     assert.equal(await button(p, 'Prüfen').isDisabled(), true);
     for (const d of ['1', '4', '5', '6', '1']) await button(p, `Stufe ${d}`).click();
@@ -405,12 +409,12 @@ const tests = {
     await button(p, 'nach V').click();
     await button(p, 'Prüfen').click();
     assert.match(await p.getByRole('status').innerText(), /Bass: [1-7].*Akkorde: [IV].*(keine Modulation|Modulation nach)/s);
-    await p.getByLabel('Bass hervorheben').check();
+    await p.getByRole('checkbox', { name: 'Bass hervorheben' }).check();
     await p.locator('.slot').first().click();
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
     await button(p, 'Weiter').click();
     await p.getByText('Aufgabe 2 von 10').waitFor();
-    assert.equal(await p.getByLabel('Bass hervorheben').count(), 0);
+    assert.equal(await p.getByRole('checkbox', { name: 'Bass hervorheben' }).count(), 0);
     await button(p, 'Auswahl ändern').click();
     await button(p, '10 Aufgaben starten').waitFor();
   },
@@ -430,8 +434,8 @@ const tests = {
       await button(p, 'nein').click();
       await button(p, 'Prüfen').click();
       assert.equal(await p.locator('.score').count(), 1);
-      await p.getByLabel('Ohne Verzierungen hören').check();
-      await p.getByLabel('Ohne Verzierungen hören').uncheck();
+      await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
+      await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).uncheck();
       await p.locator('.slot').first().click();
       if (process.env.SHOT && i < 4) await p.screenshot({ path: process.env.SHOT.replace('.png', `${i}.png`), fullPage: true });
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
@@ -445,7 +449,7 @@ const tests = {
     await area(p, 'hearing');
     await button(p, 'Folgen').click();
     await button(p, 'mittel').click();
-    await p.getByLabel('Grosse Sprünge im Bass').check();
+    await p.getByRole('checkbox', { name: 'Grosse Sprünge im Bass' }).check();
     await button(p, '10 Aufgaben starten').click();
     let raised = 0;
     for (let i = 1; i <= 10; i++) {
@@ -471,7 +475,7 @@ const tests = {
     assert.ok(raised > 0);
     await p.getByText(/♯4/).first().waitFor();
     await button(p, 'Auswahl ändern').click();
-    assert.equal(await p.getByLabel('Grosse Sprünge im Bass').isChecked(), true);
+    assert.equal(await p.getByRole('checkbox', { name: 'Grosse Sprünge im Bass' }).isChecked(), true);
   },
 
   async 'degrees: weak spots come back, are listed and can be practised'(p) {
@@ -479,7 +483,7 @@ const tests = {
     await button(p, 'Basstöne').click();
     await button(p, 'eigene Wahl').click();
     await p.getByRole('group', { name: 'Stufen' }).getByRole('button', { name: '4', exact: true }).click();
-    assert.equal(await p.getByLabel('Schwächen öfter üben').isChecked(), true);
+    assert.equal(await p.getByRole('checkbox', { name: 'Schwächen öfter üben' }).isChecked(), true);
     await button(p, '10 Aufgaben starten').click();
     let wrong = 0;
     for (let i = 1; i <= 10; i++) {
@@ -575,13 +579,15 @@ const tests = {
     await area(p, 'hearing');
     await button(p, 'Vivaldi-Abschnitte').click();
     await button(p, 'eigene Wahl').click();
+    await unfold(p);
     await button(p, 'abwechselnd').click();
     await button(p, 'beide').click();
     await button(p, 'schwer zu hören').click();
     await button(p, 'Barockensemble').click();
+    await unfold(p);
     await p.getByRole('group', { name: 'Continuo' }).getByRole('button', { name: 'wechselnd' }).click();
-    await p.getByLabel('Dynamik: laute').check();
-    await p.getByLabel('Tutti als ganzes Ritornell').check();
+    await p.getByRole('checkbox', { name: 'Dynamik' }).check();
+    await p.getByRole('checkbox', { name: 'Tutti als ganzes Ritornell' }).check();
     await button(p, '5 Aufgaben starten').click();
     for (let i = 1; i <= 5; i++) {
       await p.getByText(`Aufgabe ${i} von 5 · ${i % 2 ? 'Tutti' : 'Solo mit Modulation'}`).waitFor();
@@ -593,12 +599,12 @@ const tests = {
       await button(p, 'Lösung zeigen').click();
       if (!(i % 2)) assert.equal(await p.locator('.part strong', { hasText: 'Halbschluss' }).count(), 0, 'only tuttis are whole ritornellos');
       const decorated = await p.locator('.score path').count();
-      await p.getByLabel('Ohne Verzierungen hören').check();
+      await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
       assert.ok(await p.locator('.score path').count() < decorated);
-      await p.getByLabel('Bass hervorheben').check();
+      await p.getByRole('checkbox', { name: 'Bass hervorheben' }).check();
       await button(p, 'Akkord 1 hören').first().click();
       await button(p, 'Kadenz hören').first().click();
-      assert.equal(await button(p, i < 5 ? 'Weiter' : 'Zum Ergebnis').isDisabled(), true);
+      assert.equal(await button(p, i < 5 ? 'Weiter' : 'Zum Ergebnis').count(), 0);
       await p.getByRole('group', { name: 'Bass richtig?' }).getByRole('button', { name: i < 3 ? 'alles' : 'teilweise' }).click();
       await p.getByRole('group', { name: 'Modelle erkannt?' }).getByRole('button', { name: 'alles' }).click();
       await button(p, i < 5 ? 'Weiter' : 'Zum Ergebnis').click();
@@ -606,12 +612,13 @@ const tests = {
     await p.getByText('Bass ganz richtig: 2 von 5').waitFor();
     await p.getByText('Modelle erkannt: 5 von 5').waitFor();
     await lookBack(p, 'Vivaldi-Abschnitte', 5);
-    await p.getByLabel('Ohne Verzierungen hören').check();
+    await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
   },
 
   async 'degrees: a round goes on after the app was closed, with the plays that are left'(p) {
     await area(p, 'hearing');
     await button(p, 'Folgen').click();
+    await unfold(p);
     await group(p, 'Wie oft darfst du hören?').getByRole('button', { name: '2×', exact: true }).click();
     await button(p, '10 Aufgaben starten').click();
     await p.getByText('noch 1 von 2').waitFor();
@@ -646,7 +653,7 @@ const tests = {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();
     await button(p, 'eigene Wahl').click();
-    await p.getByLabel('Schwächen öfter üben').uncheck();
+    await p.getByRole('checkbox', { name: 'Schwächen öfter üben' }).uncheck();
     await button(p, '10 Aufgaben starten').click();
     for (let i = 1; ; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
@@ -683,7 +690,7 @@ const tests = {
       await button(p, 'Nur das Modell').click();
       if (i === 1) {
         if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
-        await p.getByLabel('Ohne Verzierungen hören').check();
+        await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
         await button(p, 'Schrittweise ab').click();
         await button(p, SIXTHS).click();
         await button(p, 'Fauxbourdon').click();
@@ -697,7 +704,7 @@ const tests = {
   async 'degrees: models against the clock'(p) {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();
-    await p.getByLabel('Auf Zeit').check();
+    await p.getByRole('checkbox', { name: 'Auf Zeit' }).check();
     await button(p, '10 Aufgaben starten').click();
     for (let i = 1; i <= 10; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
@@ -719,7 +726,7 @@ const tests = {
   async 'degrees: against the clock at the hard level the variant is asked too'(p) {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();
-    await p.getByLabel('Auf Zeit').check();
+    await p.getByRole('checkbox', { name: 'Auf Zeit' }).check();
     await button(p, 'schwer').click();
     await button(p, '10 Aufgaben starten').click();
     await p.getByText('Aufgabe 1 von 10').waitFor();
@@ -739,13 +746,15 @@ const tests = {
   async 'degrees: chords before a model, with the time from the model on'(p) {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();
-    await p.getByLabel('Auf Zeit').check();
+    await p.getByRole('checkbox', { name: 'Auf Zeit' }).check();
     await button(p, 'eigene Wahl').click();
-    await p.getByLabel('Akkorde vor dem Modell').check();
+    await p.getByRole('checkbox', { name: 'Akkorde vor dem Modell' }).check();
     await button(p, '10 Aufgaben starten').click();
     let lead = 0;
     for (let i = 1; i <= 4; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      // the explanation opens by itself the first time, then it waits behind the question mark
+      if (i > 1) await button(p, 'Erklärung: Satzmodelle auf Zeit').click();
       await p.getByText('Die Zeit läuft erst ab dem Modell').waitFor();
       while (!(await p.getByRole('status').count())) {
         await button(p, LEAPS).click();
@@ -765,7 +774,7 @@ const tests = {
     }
     assert.ok(lead > 0);
     await button(p, 'Auswahl ändern').click();
-    await p.getByLabel('Auf Zeit').uncheck();
+    await p.getByRole('checkbox', { name: 'Auf Zeit' }).uncheck();
     await button(p, 'schwer').click();
     await button(p, '10 Aufgaben starten').click();
     await p.getByText('Gefragt ist nur das Modell').waitFor();
@@ -790,7 +799,7 @@ const tests = {
       assert.equal(await p.locator('.tonality.good').count(), 1);
       if (process.env.SHOT && await p.locator('.tonality.bad').count()) await p.screenshot({ path: process.env.SHOT, fullPage: true });
       await p.getByRole('button', { name: /^Akkord 1 hören/ }).click();
-      const whole = p.getByLabel('Den ganzen Abschnitt bis hierher zeigen');
+      const whole = p.getByRole('checkbox', { name: 'Den ganzen Abschnitt bis hierher zeigen' });
       if (await whole.count()) { await whole.check(); await p.getByText('Bass hervorheben').waitFor(); assert.equal(await p.getByText('Die letzten Akkorde').count(), 0); }
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
@@ -853,7 +862,8 @@ const tests = {
     await button(p, 'Basston falsch: einer weniger').click(); await row.getByText('1', { exact: true }).waitFor();
     await p.reload();
     await openConcert(p); await row.getByText('1', { exact: true }).waitFor();
-    await p.locator('.train .chip').first().click();
+    await unfold(p);
+    await p.locator('.aims .chip').first().click();
     await p.getByText('Aufgabe 1 von 5').waitFor();
     await button(p, 'Zurück').click(); await row.waitFor();
     await button(p, 'Fortschritt').click();
@@ -895,15 +905,16 @@ const tests = {
       await p.getByText(/^1 von \d+ Konzerten geschrieben/).waitFor();
     };
     await check();
-    await button(p, 'Einstellungen').click();
+    await setting(p, 'backup');
     const [d] = await Promise.all([p.waitForEvent('download'), button(p, 'Sicherung als Datei speichern').click()]);
     const file = path.join(require('os').tmpdir(), `flow-l-${process.pid}.zip`);
     await d.saveAs(file);
     await button(p, 'OK').click();
+    await p.locator('[data-page=erase]').click();
     await button(p, 'Fortschritt zurücksetzen').click(); await dialog(p).getByRole('button', { name: 'Fortschritt zurücksetzen' }).click();
     await dialog(p).waitFor({ state: 'detached' });
     await button(p, 'Verlauf').click(); await p.getByText('Noch nichts geübt.').waitFor();
-    await button(p, 'Einstellungen').click();
+    await setting(p, 'backup'); await unfold(p);
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Aus Datei wiederherstellen').click()]);
     await fc.setFiles(file);
     await button(p, 'OK').click();
@@ -912,9 +923,31 @@ const tests = {
     await check();
   },
 
-  async 'settings: reverberation and bass of each hall, with a sample'(p) {
+  async 'settings: on a phone a list, then one page, and back'(p) {
+    await p.setViewportSize({ width: 412, height: 915 });
     await button(p, 'Einstellungen').click();
+    await p.locator('[data-page=look]', { hasText: 'Automatisch' }).click();
+    assert.equal(await p.locator('[data-page]').count(), 0);
+    await button(p, 'Dunkel').click();
+    await button(p, 'Zurück').click();
+    await p.locator('[data-page=look]', { hasText: 'Dunkel' }).waitFor();
+    await p.locator('[data-page=replay]').click();
+    // explanations wait behind the question mark
+    const text = p.getByText('Während der Aufgabe auch den Namen');
+    assert.equal(await text.count(), 0);
+    await button(p, 'Erklärung: Blindmodus').click();
+    await text.waitFor();
+    await p.getByRole('checkbox', { name: 'Stufen' }).uncheck();
+    await button(p, 'Zurück').click();
+    await p.locator('[data-page=replay]', { hasText: '2 Hilfen' }).waitFor();
+    await button(p, 'Zurück').click();
+    await p.locator('.area').first().waitFor();
+  },
+
+  async 'settings: reverberation and bass of each hall, with a sample'(p) {
+    await setting(p, 'sound');
     await button(p, 'Barockensemble').click();
+    await unfold(p);
     const halls = p.getByRole('group', { name: 'Hall und Bass anpassen' });
     await halls.getByRole('button', { name: 'Barockkirche' }).click();
     await button(p, 'Stopp').waitFor();
@@ -926,7 +959,7 @@ const tests = {
     await halls.getByRole('button', { name: 'Konzertsaal' }).click();
     await p.locator('output', { hasText: '100 %' }).waitFor();
     await p.reload();
-    await button(p, 'Einstellungen').click();
+    await setting(p, 'sound'); await unfold(p);
     await halls.getByRole('button', { name: 'Barockkirche' }).click();
     await p.locator('output', { hasText: '40 %' }).waitFor();
     await button(p, 'Zurücksetzen').click();
@@ -942,11 +975,12 @@ const tests = {
     await p.context().setOffline(true);
     await p.reload();
     await area(p, 'hearing');
+    await unfold(p);
     const missing = [];
     p.on('console', (m) => { if (/samples missing/.test(m.text())) missing.push(m.text()); });
     await button(p, 'Barockensemble').click();
     await button(p, 'Satzmodelle').click();
-    await p.getByLabel('Auf Zeit').check();
+    await p.getByRole('checkbox', { name: 'Auf Zeit' }).check();
     await button(p, '10 Aufgaben starten').click();
     await p.waitForTimeout(5500);
     while (!(await p.getByRole('status').count())) { await button(p, LEAPS).click(); await p.waitForTimeout(150); }
@@ -956,15 +990,17 @@ const tests = {
 
   async 'backup, reset, restore'(p) {
     await start(p); await record(p); await submit(p); await button(p, 'Geschafft').click(); await next(p); await ready(p);
-    await button(p, 'Einstellungen').click();
+    await setting(p, 'backup');
     const before = (await attempts(p)).filter((a) => a.state === 'rated');
     const [d] = await Promise.all([p.waitForEvent('download'), button(p, 'Sicherung als Datei speichern').click()]);
     const file = path.join(require('os').tmpdir(), `flow-${process.pid}-${Date.now()}.zip`);
     await d.saveAs(file);
     await button(p, 'OK').click();
+    await p.locator('[data-page=erase]').click();
     await button(p, 'Alle Daten löschen').click(); await dialog(p).getByRole('button', { name: 'Alle Daten löschen' }).click();
     await p.waitForTimeout(300);
     assert.equal((await attempts(p)).length + (await recordings(p)).length, 0);
+    await p.locator('[data-page=backup]').click(); await unfold(p);
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Aus Datei wiederherstellen').click()]);
     await fc.setFiles(file);
     await button(p, 'OK').click();

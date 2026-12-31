@@ -1,11 +1,15 @@
 <script lang="ts">
   // Listening: choose an exercise and a level, or go on with a round that was left. The rounds have their own files.
   import { setContext } from 'svelte';
+  import Choice from './Choice.svelte';
   import DegreeRound from './DegreeRound.svelte';
+  import Fold from './Fold.svelte';
   import GoalRound from './GoalRound.svelte';
+  import Info from './Info.svelte';
   import ModelRound from './ModelRound.svelte';
   import PhraseRound from './PhraseRound.svelte';
   import type { DrillContext } from './RoundEnd.svelte';
+  import Toggle from './Toggle.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import WhereRound from './WhereRound.svelte';
   import { MIN_MODULATING, ROUND } from '../lib/degrees';
@@ -20,7 +24,7 @@
   import { ROUND as PHRASES } from '../lib/phrases';
   import { readRun, runAhead, type Run } from '../lib/running';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { saveSettings, settings, t } from '../lib/state.svelte';
+  import { go, saveSettings, settings, t } from '../lib/state.svelte';
 
   let { aim, drill }: { /** a round at once */ aim?: SequenceId | 'modulation'; /** a round on one mistake at once */ drill?: Drill } = $props();
   const FORMS = ['tutti', 'solo', 'both'] as const;
@@ -35,6 +39,13 @@
   const length = $derived(s.modulation ? Math.max(MIN_MODULATING, s.length) : s.length);
   /** against the clock is a way to practise the Satzmodelle, with its own level and history */
   const shown = $derived<HearingKind>(s.kind === 'speed' ? 'model' : s.kind);
+
+  // the own choice in groups; closed they say how they are set
+  const folds = $state({ what: true, how: false, mix: false, sound: false });
+  const tempo = $derived(isModel(s.kind) ? m : isPassage(s.kind) ? ph : null);
+  const what = () => isModel(s.kind) ? t('own.fold.n', { n: m.models.length }) : isPassage(s.kind) ? `${t(`phr.form.${ph.form}`)} · ${t('own.fold.n', { n: ph.models.length })}`
+    : `${t('deg.degrees')} ${s.degrees.map((d) => (s.kind === 'bass' ? d : ROMAN[d])).join(', ')}`;
+  const how = () => [t(`deg.mode.${s.mode}`), ...(isPassage(s.kind) ? [] : [t(s.newKey ? 'deg.key.new' : 'deg.key.same')]), ...(tempo ? [t(`mod.tempo.${tempo.tempo}`)] : [])].join(' · ');
 
   type Setup = Parameters<typeof setupFor>[2];
   /** the round under way */
@@ -76,22 +87,26 @@
     if (have && m.models.length <= 2) return;
     m.models = have ? m.models.filter((y) => y !== x) : [...m.models, x];
   }
-  function toggle(d: number) {
+  function toggleDegree(d: number) {
     const have = s.degrees.includes(d);
     if (have && s.degrees.length <= 2) return;
     s.degrees = have ? s.degrees.filter((x) => x !== d) : [...s.degrees, d].sort((x, y) => x - y);
   }
 </script>
 
-{#snippet pick(label: string, options: { on: boolean; text: string; set: () => void; off?: boolean }[])}
+{#snippet pick(label: string, options: { on: boolean; text: string; set: () => void }[], hidden = false)}
   <div role="group" aria-label={label}>
-    <span class="lbl">{label}</span>
+    {#if !hidden}<span class="lbl">{label}</span>{/if}
     <div class="row">
       {#each options as o}
-        <button class="chip" class:on={o.on} aria-pressed={o.on} disabled={o.off} onclick={() => { o.set(); saveSettings(); }}>{o.text}</button>
+        <button class="chip" class:on={o.on} aria-pressed={o.on} onclick={() => { o.set(); saveSettings(); }}>{o.text}</button>
       {/each}
     </div>
   </div>
+{/snippet}
+{#snippet toggle(label: I18nKey, of: object, key: string, info?: I18nKey)}
+  {@const on = of as Record<string, boolean>}
+  <Toggle label={t(label)} info={info && t(info)} checked={!!on[key]} onchange={(e) => { on[key] = e.currentTarget.checked; saveSettings(); }} />
 {/snippet}
 
 {#if playing}
@@ -115,117 +130,91 @@
   <section class="card setup">
     <h2>{t('nav.hearing')}</h2>
     {#each GROUPS as g (g.id)}
-      {@render pick(t(`deg.group.${g.id}`), g.kinds.map((k) => ({ on: shown === k, text: t(`deg.kind.${k}`), set: () => { if (shown !== k) s.kind = k; } })))}
+      <div role="group" aria-label={t(`deg.group.${g.id}`)}>
+        <span class="lbl">{t(`deg.group.${g.id}`)}</span>
+        <div class="kinds" style:--n={g.kinds.length} style:--few={g.kinds.length % 2 ? 3 : 2}>
+          {#each g.kinds as k}<button class="kind" class:on={shown === k} aria-pressed={shown === k} onclick={() => { if (shown !== k) { s.kind = k; saveSettings(); } }}>{t(`deg.kind.${k}`)}</button>{/each}
+        </div>
+      </div>
     {/each}
-    <p class="muted">{t(s.kind === 'goal' ? 'goal.intro' : s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}</p>
-    {#if isModel(s.kind)}<label class="check"><input type="checkbox" checked={s.kind === 'speed'} onchange={(e) => { s.kind = e.currentTarget.checked ? 'speed' : 'model'; saveSettings(); }} />{t('speed.switch')}</label>{/if}
+    <Info about={t(`deg.kind.${s.kind}`)} text={t(s.kind === 'goal' ? 'goal.intro' : s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}><p>{t(`deg.about.${s.kind}`)}</p></Info>
     <div>
-      {@render pick(t('lvl.title'), levelsOf(s.kind).map((x) => ({ on: level === x, text: t(`lvl.${x}`), set: () => (settings.levels[s.kind] = x) })))}
+      <Choice label={t('lvl.title')} value={level} options={levelsOf(s.kind).map((x) => ({ id: x, text: t(`lvl.${x}`) }))} onpick={(x) => { settings.levels[s.kind] = x; saveSettings(); }} />
       {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}` as I18nKey)}</p>{/if}
     </div>
     <div>
-      <label class="check"><input type="checkbox" bind:checked={settings.focus} onchange={saveSettings} />{t('focus')}</label>
-      {#if settings.focus}<p class="note">{t(s.kind === 'progression' || isPassage(s.kind) ? 'focus.note' : 'focus.note.back')}</p>{/if}
+      {#if isModel(s.kind)}<Toggle label={t('speed.switch')} info={t('speed.intro')} checked={s.kind === 'speed'} onchange={(e) => { s.kind = e.currentTarget.checked ? 'speed' : 'model'; saveSettings(); }} />{/if}
+      {#if s.kind === 'progression' && level !== 'hard' && level !== 'expert'}{@render toggle('deg.leaps', s, 'leaps', 'deg.leaps.note')}{/if}
+      {@render toggle('focus', settings, 'focus', s.kind === 'progression' || isPassage(s.kind) ? 'focus.note' : 'focus.note.back')}
     </div>
-    {#if s.kind === 'progression' && level !== 'hard' && level !== 'expert'}
-      <div>
-        <label class="check"><input type="checkbox" bind:checked={s.leaps} onchange={saveSettings} />{t('deg.leaps')}</label>
-        {#if s.leaps}<p class="note">{t('deg.leaps.note')}</p>{/if}
-      </div>
-    {/if}
     {#if own}
-    {#if isModel(s.kind)}
-      <div>
-        <span class="lbl">{t('mod.models')}</span>
-        <div class="families">
+      <Fold title={t('own.fold.what')} value={what()} bind:open={folds.what}>
+        {#if isModel(s.kind)}
           {#each FAMILY_IDS as f (f)}{@render pick(t(`mod.${f}`), FAMILIES[f].map((x) => ({ on: m.models.includes(x), text: t(`mod.${x}`), set: () => toggleModel(x) })))}{/each}
-        </div>
-        <p class="note">{t(m.models.length === 2 ? 'mod.models.few' : 'mod.models.note')}</p>
-      </div>
-      <div>
-        <label class="check"><input type="checkbox" bind:checked={m.family} onchange={saveSettings} />{t('mod.family.only')}</label>
-        <p class="note">{t('mod.family.only.note')}</p>
-      </div>
-      <div>
-        <label class="check"><input type="checkbox" bind:checked={m.chromatic} onchange={saveSettings} />{t('mod.chromatic.also')}</label>
-        <p class="note">{t('mod.chromatic.note')}</p>
-      </div>
-      <div>
-        <label class="check"><input type="checkbox" bind:checked={m.hidden} onchange={saveSettings} />{t('mod.hidden')}</label>
-        <p class="note">{t('mod.hidden.note')}</p>
-      </div>
-      {#if s.kind === 'model' && !m.hidden}<label class="check"><input type="checkbox" bind:checked={m.bass} onchange={saveSettings} />{t('mod.bass')}</label>{/if}
-      {#if !m.hidden}<div>
-        <label class="check"><input type="checkbox" bind:checked={m.lead} onchange={saveSettings} />{t('mod.lead')}</label>
-        <p class="note">{t('mod.lead.note')}</p>
-      </div>{/if}
-      {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: m.tempo === x, text: t(`mod.tempo.${x}`), set: () => (m.tempo = x) })))}
-    {:else if isPassage(s.kind)}
-      {@render pick(t('phr.form'), FORMS.map((x) => ({ on: ph.form === x, text: t(`phr.form.${x}`), set: () => (ph.form = x) })))}
-      <div>
-        {@render pick(t('phr.decoration'), DECORATIONS.map((x) => ({ on: ph.decoration === x, text: t(`phr.decoration.${x}`), set: () => (ph.decoration = x) })))}
-      </div>
-      <div>
-        {@render pick(t('phr.models'), SEQUENCES.map((x) => ({ on: ph.models.includes(x), text: t(`seq.${x}`), set: () => toggleSequence(x) })))}
-        <p class="note">{t('phr.models.note')}</p>
-      </div>
-      <label class="check"><input type="checkbox" bind:checked={ph.four} onchange={saveSettings} />{t('phr.four')}</label>
-      {#if s.kind === 'where'}
-        <div>
-          <label class="check"><input type="checkbox" bind:checked={ph.foreign} onchange={saveSettings} />{t('where.foreign')}</label>
-          {#if ph.foreign}<p class="note">{t('where.foreign.note')}</p>{/if}
-        </div>
-      {/if}
-      {#if ph.form !== 'solo'}
-        <label class="check"><input type="checkbox" bind:checked={ph.ordinary} onchange={saveSettings} />{t('phr.ordinary')}</label>
-        {#if s.kind === 'phrase'}<label class="check"><input type="checkbox" bind:checked={ph.whole} onchange={saveSettings} />{t('phr.whole')}</label>{/if}
-      {/if}
-      {@render pick(t('mod.tempo'), (Object.keys(TEMPI) as Tempo[]).map((x) => ({ on: ph.tempo === x, text: t(`mod.tempo.${x}`), set: () => (ph.tempo = x) })))}
-    {:else}
-    <div>
-      {@render pick(t('deg.degrees'), ALL.map((d) => ({ on: s.degrees.includes(d), text: s.kind === 'bass' ? String(d) : ROMAN[d], set: () => toggle(d) })))}
-      {#if s.degrees.length === 2}<p class="note">{t('deg.degrees.few')}</p>{/if}
-    </div>
-    {/if}
-    <div>
-      {@render pick(t('deg.mode'), MODES.map((m) => ({ on: s.mode === m, text: t(`deg.mode.${m}`), set: () => (s.mode = m) })))}
-      {#if s.mode !== 'major' && !isPassage(s.kind)}<p class="note">{t(isModel(s.kind) ? 'mod.minor.note' : 'deg.minor.note')}</p>{/if}
-    </div>
-    {#if !isPassage(s.kind)}{@render pick(t('deg.key'), [false, true].map((n) => ({ on: s.newKey === n, text: t(n ? 'deg.key.new' : 'deg.key.same'), set: () => (s.newKey = n) })))}{/if}
-    {#if s.kind === 'progression'}
-      {@render pick(t('deg.length'), [3, 4, 5, 6].map((n) => ({ on: length === n, text: String(n), off: s.modulation && n < MIN_MODULATING, set: () => (s.length = n) })))}
-      <div>
-        <label class="check"><input type="checkbox" bind:checked={s.modulation} onchange={saveSettings} />{t('deg.modulation')}</label>
-        {#if s.modulation}<p class="note">{t('deg.modulation.note')}</p>{/if}
-      </div>
-    {/if}
-    {#if s.kind === 'chord' || s.kind === 'progression'}
-      <label class="check"><input type="checkbox" bind:checked={s.inversions} onchange={saveSettings} />{t('deg.inversions')}</label>
-      {#if s.kind === 'progression'}
-        <label class="check"><input type="checkbox" bind:checked={s.sevenths} onchange={saveSettings} />{t('deg.sevenths')}</label>
-        {@render pick(t('phr.decoration'), DECORATIONS.map((x) => ({ on: (s.decoration ?? 'none') === x, text: t(`phr.decoration.${x}`), set: () => (s.decoration = x) })))}
-      {/if}
-    {/if}
-    {#if isModel(s.kind) || isPassage(s.kind)}
-      <div>
-        {#if settings.synthVoice === 'ensemble'}
-          {@render pick(t('mix.continuo'), CONTINUOS.map((x) => ({ on: mix.continuo === x, text: t(`mix.continuo.${x}`), set: () => (mix.continuo = x) })))}
-          {#if mix.continuo === 'viola' || mix.continuo === 'mixed'}<p class="note">{t(isPassage(s.kind) ? 'mix.continuo.note' : 'mix.continuo.note.model')}</p>{/if}
-          <label class="check"><input type="checkbox" bind:checked={mix.bassoon} onchange={saveSettings} />{t(isPassage(s.kind) ? 'mix.bassoon' : 'mix.bassoon.model')}</label>
-          {#if mix.bassoon && isPassage(s.kind)}<p class="note">{t('mix.bassoon.note')}</p>{/if}
+          {#if m.models.length === 2}<p class="note">{t('mod.models.few')}</p>{/if}
+          <div>
+            {@render toggle('mod.family.only', m, 'family', 'mod.family.only.note')}
+            {@render toggle('mod.chromatic.also', m, 'chromatic', 'mod.chromatic.note')}
+            {@render toggle('mod.hidden', m, 'hidden', 'mod.hidden.note')}
+            {#if s.kind === 'model' && !m.hidden}{@render toggle('mod.bass', m, 'bass')}{/if}
+            {#if !m.hidden}{@render toggle('mod.lead', m, 'lead', 'mod.lead.note')}{/if}
+          </div>
+        {:else if isPassage(s.kind)}
+          <Choice label={t('phr.form')} value={ph.form} options={FORMS.map((x) => ({ id: x, text: t(`phr.form.${x}`) }))} onpick={(x) => { ph.form = x; saveSettings(); }} />
+          <Choice label={t('phr.decoration')} value={ph.decoration} options={DECORATIONS.map((x) => ({ id: x, text: t(`phr.decoration.${x}`) }))} onpick={(x) => { ph.decoration = x; saveSettings(); }} />
+          <Info about={t('phr.models')} text={t('phr.models.note')}><span class="lbl">{t('phr.models')}</span></Info>
+          {@render pick(t('phr.models'), SEQUENCES.map((x) => ({ on: ph.models.includes(x), text: t(`seq.${x}`), set: () => toggleSequence(x) })), true)}
+          <div>
+            {@render toggle('phr.four', ph, 'four')}
+            {#if s.kind === 'where'}{@render toggle('where.foreign', ph, 'foreign', 'where.foreign.note')}{/if}
+            {#if ph.form !== 'solo'}
+              {@render toggle('phr.ordinary', ph, 'ordinary')}
+              {#if s.kind === 'phrase'}{@render toggle('phr.whole', ph, 'whole')}{/if}
+            {/if}
+          </div>
+        {:else}
+          {@render pick(t('deg.degrees'), ALL.map((d) => ({ on: s.degrees.includes(d), text: s.kind === 'bass' ? String(d) : ROMAN[d], set: () => toggleDegree(d) })))}
+          {#if s.degrees.length === 2}<p class="note">{t('deg.degrees.few')}</p>{/if}
+          {#if s.kind === 'progression'}
+            <Choice label={t('deg.length')} value={length} options={[3, 4, 5, 6].map((n) => ({ id: n, text: String(n), off: s.modulation && n < MIN_MODULATING }))} onpick={(n) => { s.length = n; saveSettings(); }} />
+            <Choice label={t('phr.decoration')} value={s.decoration ?? 'none'} options={DECORATIONS.map((x) => ({ id: x, text: t(`phr.decoration.${x}`) }))} onpick={(x) => { s.decoration = x; saveSettings(); }} />
+          {/if}
+          {#if s.kind !== 'bass'}
+            <div>
+              {#if s.kind === 'progression'}{@render toggle('deg.modulation', s, 'modulation', 'deg.modulation.note')}{/if}
+              {@render toggle('deg.inversions', s, 'inversions')}
+              {#if s.kind === 'progression'}{@render toggle('deg.sevenths', s, 'sevenths')}{/if}
+            </div>
+          {/if}
         {/if}
-      </div>
+      </Fold>
+      <Fold title={t(isModel(s.kind) || isPassage(s.kind) ? 'own.fold.how' : 'own.fold.how.key')} value={how()} bind:open={folds.how}>
+        <Choice label={t('deg.mode')} info={s.mode !== 'major' && !isPassage(s.kind) ? t(isModel(s.kind) ? 'mod.minor.note' : 'deg.minor.note') : undefined} value={s.mode} options={MODES.map((x) => ({ id: x, text: t(`deg.mode.${x}`) }))} onpick={(x) => { s.mode = x; saveSettings(); }} />
+        {#if !isPassage(s.kind)}<Choice label={t('deg.key')} value={s.newKey ? 'new' : 'same'} options={(['same', 'new'] as const).map((x) => ({ id: x, text: t(`deg.key.${x}`) }))} onpick={(x) => { s.newKey = x === 'new'; saveSettings(); }} />{/if}
+        {#if tempo}<Choice label={t('mod.tempo')} value={tempo.tempo} options={(Object.keys(TEMPI) as Tempo[]).map((x) => ({ id: x, text: t(`mod.tempo.${x}`) }))} onpick={(x) => { tempo.tempo = x; saveSettings(); }} />{/if}
+      </Fold>
+      {#if isModel(s.kind) || isPassage(s.kind)}
+        <Fold title={t(settings.synthVoice === 'ensemble' ? 'own.fold.mix' : 'mix.bass')} value={t(`mix.bass.${mix.bass}`)} bind:open={folds.mix}>
+          <Choice label={t('mix.bass')} info={isPassage(s.kind) ? t('mix.note') : undefined} value={mix.bass} options={BALANCES.map((x) => ({ id: x, text: t(`mix.bass.${x}`) }))} onpick={(x) => { mix.bass = x; saveSettings(); }} />
+          {#if settings.synthVoice === 'ensemble'}
+            <Choice label={t('mix.continuo')} info={t(isPassage(s.kind) ? 'mix.continuo.note' : 'mix.continuo.note.model')} value={mix.continuo} options={CONTINUOS.map((x) => ({ id: x, text: t(`mix.continuo.${x}`) }))} onpick={(x) => { mix.continuo = x; saveSettings(); }} />
+          {/if}
+          <div>
+            {#if settings.synthVoice === 'ensemble'}{@render toggle(isPassage(s.kind) ? 'mix.bassoon' : 'mix.bassoon.model', mix, 'bassoon', isPassage(s.kind) ? 'mix.bassoon.note' : undefined)}{/if}
+            {@render toggle('mix.dynamics', mix, 'dynamics', 'mix.dynamics.note')}
+          </div>
+        </Fold>
+      {/if}
+    {/if}
+    <Fold title={t(s.kind === 'speed' ? 'set.fold.sound.once' : 'set.fold.sound')} value={[t(`set.voice.${settings.synthVoice}`), ...(s.kind === 'speed' ? [] : [settings.plays ? t('play.max', { n: settings.plays }) : t('play.any')])].join(' · ')} bind:open={folds.sound}>
       <div>
-        {@render pick(t('mix.bass'), BALANCES.map((x) => ({ on: mix.bass === x, text: t(`mix.bass.${x}`), set: () => (mix.bass = x) })))}
-        {#if isPassage(s.kind) && mix.bass !== 'clear'}<p class="note">{t('mix.note')}</p>{/if}
-        <label class="check"><input type="checkbox" bind:checked={mix.dynamics} onchange={saveSettings} />{t('mix.dynamics')}</label>
+        <span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} />
+        {#if isPassage(s.kind) && settings.synthVoice !== 'ensemble'}<p class="note">{t('voice.suggest')}</p>{/if}
       </div>
-    {/if}
-    {/if}
-    {#if s.kind !== 'speed'}{@render pick(t('play.limit'), [0, 1, 2, 3, 4, 6].map((n) => ({ on: settings.plays === n, text: n ? `${n}×` : t('con.any'), set: () => (settings.plays = n) })))}{/if}
-    <div><span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} />
-      {#if isPassage(s.kind) && settings.synthVoice !== 'ensemble'}<p class="note">{t('voice.suggest')}</p>{/if}</div>
-    <button class="btn primary big" onclick={start}>{t('deg.start', { n: s.kind === 'phrase' ? PHRASES : ROUND })}</button>
+      {#if s.kind !== 'speed'}<Choice label={t('play.limit')} value={settings.plays} options={[0, 1, 2, 3, 4, 6].map((n) => ({ id: n, text: n ? `${n}×` : '∞', say: n ? undefined : t('con.any') }))} onpick={(n) => { settings.plays = n; saveSettings(); }} />{/if}
+      <button class="btn" onclick={() => go({ name: 'settings', page: 'sound' })}>{t('set.more.sound')}</button>
+    </Fold>
+    <div class="foot"><button class="btn primary big" onclick={start}>{t('deg.start', { n: s.kind === 'phrase' ? PHRASES : ROUND })}</button></div>
   </section>
 {/if}
 
@@ -236,9 +225,10 @@
   .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .families { display: flex; flex-direction: column; gap: 10px; }
-  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
-  .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .kinds { display: grid; grid-template-columns: repeat(var(--few), minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 560px) { .kinds { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
+  .kind { min-height: 52px; padding: 6px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 500; line-height: 1.2; cursor: pointer; }
+  .kind.on { border-color: var(--accent); color: var(--accent); background: var(--surface); }
   .muted { color: var(--muted); }
   .setup, .left { max-width: 640px; margin: 0 auto 14px; }
   .setup { display: flex; flex-direction: column; gap: 16px; }

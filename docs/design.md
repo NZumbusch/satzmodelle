@@ -254,6 +254,15 @@ follow from that and from feedback while using it on a tablet.
 - **Speed keeps the pitch, transposition keeps the speed.** For MusicXML the app re-renders in the new
   key (exact); recordings are pitch-shifted.
 
+## Forms and explanations
+
+- **No walls of text.** An explanation waits behind a "?" next to what it explains. What one has to know for a task opens by
+  itself the first time and never again. What changes with a choice, such as the note on a level, stays visible in one line.
+- **Settings are a list** that says how everything is set; each line opens its own page (on a tablet beside the list). Deleting has
+  a page of its own.
+- **What is seldom changed is folded up** and shows its value while closed. The next step (start, check, continue) stays in
+  reach at the lower edge.
+
 ## Material and privacy
 
 - **No material in the app or the repository.** Teaching material usually belongs to its author. The

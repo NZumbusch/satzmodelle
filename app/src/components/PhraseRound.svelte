@@ -77,21 +77,22 @@
     <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={round.checked ? undefined : round.plays[round.at]} />
     {#if !round.checked}
       <h2>{t(p.form === 'tutti' ? 'phr.ask.tutti' : 'phr.ask.solo')}</h2>
-      <button class="btn primary big" disabled={!round.plays[round.at]} onclick={solve}>{t('phr.solve')}</button>
+      <div class="foot"><button class="btn primary big" disabled={!round.plays[round.at]} onclick={solve}>{t('phr.solve')}</button></div>
     {:else}
       <h2>{t('phr.solution')}</h2>
       {#if p.form === 'solo'}<p>{t('phr.keys', { from: spelledKeyName(p.key), to: spelledKeyName(p.end) })}</p>{/if}
       <PhraseScore {p} decorated={s.decoration !== 'none'} beat={beatIn(p, beat)} bind:plain bind:front />
-      {#each ['bass', 'models'] as const as k}
-        <div role="group" aria-label={t(`phr.grade.${k}`)}>
-          <span class="muted small">{t(`phr.grade.${k}`)}</span>
-          <div class="row">
+      {#if g.bass && g.models && !whole(g) && round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
+      <!-- stays in reach while the score is compared -->
+      <div class="foot grades">
+        {#each ['bass', 'models'] as const as k}
+          <div role="group" aria-label={t(`phr.grade.${k}`)}>
+            <span>{t(`phr.grade.${k}`)}</span>
             {#each GRADES as x}<button class="chip" class:on={g[k] === x} aria-pressed={g[k] === x} onclick={() => grade(k, x)}>{t(`phr.grade.${x}`)}</button>{/each}
           </div>
-        </div>
-      {/each}
-      {#if g.bass && g.models && !whole(g) && round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
-      <button class="btn primary big" disabled={!g.bass || !g.models} onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
+        {/each}
+        {#if g.bass && g.models}<button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>{/if}
+      </div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>
@@ -101,3 +102,9 @@
     {#if again.length}<p class="muted">{t('phr.result.again', { list: again.map((x) => t(`seq.${x}`)).join(', ') })}</p>{/if}
   </RoundEnd>
 {/if}
+
+<style>
+  .grades { flex-direction: column; }
+  .grades > div { display: flex; align-items: center; gap: 6px; }
+  .grades span { flex: 1; font-size: 14px; }
+</style>

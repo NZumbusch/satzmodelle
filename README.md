@@ -64,7 +64,7 @@ Dorico, MuseScore or Sibelius.
 
 Download the APK from the project page: **<https://nzumbusch.github.io/satzmodelle/>**. Android asks
 once to allow installing from this source. Later versions install from inside the app
-(*Einstellungen → Über → Nach Updates suchen*).
+(*Einstellungen → App und Updates → Nach Updates suchen*).
 
 iPhone, iPad and computers use the same app in the browser: **<https://nzumbusch.github.io/satzmodelle/app/>**. On Apple
 devices add it to the home screen (*Teilen → Zum Home-Bildschirm*); then it runs offline and keeps its data.

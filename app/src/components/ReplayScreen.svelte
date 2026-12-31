@@ -1,5 +1,10 @@
 <script lang="ts">
   // Playing back by ear: three ways to start (today, own selection, exam), the running session, the library.
+  import { MediaQuery } from 'svelte/reactivity';
+  import Choice from './Choice.svelte';
+  import Fold from './Fold.svelte';
+  import Info from './Info.svelte';
+  import Toggle from './Toggle.svelte';
   import { effectiveDifficulty, isPracticable, matchesFilter } from '../lib/library';
   import { attemptList } from '../lib/attempts.svelte';
   import { runImport } from '../lib/importUi.svelte';
@@ -14,6 +19,12 @@
   const KINDS: SessionKind[] = ['today', 'free', 'exam'];
   const TEMPOS: (Tempo | 'any')[] = ['any', 'slow', 'normal', 'fast'];
 
+  const today = $derived(settings.start === 'today');
+  const wide = new MediaQuery('min-width: 901px');
+  /** what the closed part is set to */
+  const chosen = $derived([f.diffMin === 1 && f.diffMax === 5 ? t('filter.level.all') : t('filter.level', { a: f.diffMin, b: f.diffMax }), f.tempo === 'any' ? t('filter.tempo.all') : t(`tempo.${f.tempo}`),
+    ...(today ? [] : [...(f.practice === 'all' ? [] : [t(`filter.practice.${f.practice}`)]), t(`filter.order.${f.order}`)])].join(' · '));
+
   const practicable = $derived(lib.models.filter(isPracticable));
   const perCategory = $derived.by(() => {
     const m = new Map<string, number>();
@@ -21,7 +32,6 @@
     return m;
   });
   const cats = $derived(lib.categories.filter((c) => perCategory.has(c.id)));
-  const today = $derived(settings.start === 'today');
 
   const plan = $derived(srsPlan(lib.models, lib.catMap, lib.attempts, f));
   const fresh = $derived(Math.min(plan.fresh.length, NEW_PER_SESSION));
@@ -64,6 +74,25 @@
   }
 </script>
 
+{#snippet categories()}
+  <div class="row">
+    <button class="chip" onclick={() => setAll(true)}>{t('filter.all')}</button>
+    <button class="chip" onclick={() => setAll(false)}>{t('filter.none')}</button>
+  </div>
+  <ul>
+    {#each cats as c (c.id)}
+      <li>
+        <label class="cat" class:on={isOn(c.id)}>
+          <input type="checkbox" checked={isOn(c.id)} onchange={() => toggleCat(c.id)} />
+          <span class="cid">{c.id}</span>
+          <span class="ctitle">{c.title}</span>
+          <span class="cmeta">{perCategory.get(c.id)} · ★{diffRange(c.id)}</span>
+        </label>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
 {#if lib.loaded && !lib.models.length}
   <section class="card empty">
     <h2>{t('replay.empty.title')}</h2>
@@ -91,128 +120,56 @@
     {#each KINDS as k}
       <button class="card kind" role="radio" aria-checked={settings.start === k} class:on={settings.start === k} onclick={() => { settings.start = k; save(); }}>
         <span class="kt">{t(`kind.${k}`)}</span>
-        <span class="muted small">{t(`start.${k}.desc`)}</span>
       </button>
     {/each}
   </div>
 
   <div class="grid">
-    <section class="card cats">
-      <div class="head">
+    {#if wide.current}
+      <section class="card cats">
         <h2>{t('filter.categories')}</h2>
-        <div class="row">
-          <button class="chip" onclick={() => setAll(true)}>{t('filter.all')}</button>
-          <button class="chip" onclick={() => setAll(false)}>{t('filter.none')}</button>
-        </div>
-      </div>
-      <ul>
-        {#each cats as c (c.id)}
-          <li>
-            <label class="cat" class:on={isOn(c.id)}>
-              <input type="checkbox" checked={isOn(c.id)} onchange={() => toggleCat(c.id)} />
-              <span class="cid">{c.id}</span>
-              <span class="ctitle">{c.title}</span>
-              <span class="cmeta">{perCategory.get(c.id)} · ★{diffRange(c.id)}</span>
-            </label>
-          </li>
-        {/each}
-      </ul>
-    </section>
+        {@render categories()}
+      </section>
+    {/if}
 
     <section class="card opts">
-      <h2>{t(`kind.${settings.start}`)}</h2>
-
-      <div class="field">
-        <span class="lbl">{t('filter.difficulty')}</span>
-        <div class="row">
-          <span class="muted">{t('filter.from')}</span>
-          <select bind:value={f.diffMin} aria-label={t('filter.from')} onchange={() => { if (f.diffMax < f.diffMin) f.diffMax = f.diffMin; save(); }}>
-            {#each [1, 2, 3, 4, 5] as d}<option value={d}>{d}</option>{/each}
-          </select>
-          <span class="muted">{t('filter.to')}</span>
-          <select bind:value={f.diffMax} aria-label={t('filter.to')} onchange={() => { if (f.diffMin > f.diffMax) f.diffMin = f.diffMax; save(); }}>
-            {#each [1, 2, 3, 4, 5] as d}<option value={d}>{d}</option>{/each}
-          </select>
-        </div>
-      </div>
-
-      <div class="field">
-        <span class="lbl">{t('filter.tempo')}</span>
-        <div class="row">
-          {#each TEMPOS as tp}
-            <button class="chip" class:on={f.tempo === tp} onclick={() => { f.tempo = tp; save(); }}>
-              {tp === 'any' ? t('filter.tempo.any') : t(`tempo.${tp}`)}
-            </button>
-          {/each}
-        </div>
-      </div>
+      <Info about={t(`kind.${settings.start}`)} text={t(`start.${settings.start}.desc`)} first={`start.${settings.start}`}><h2>{t(`kind.${settings.start}`)}</h2></Info>
 
       {#if !today}
-        <div class="field">
-          <span class="lbl">{t('filter.practice')}</span>
-          <div class="row">
-            {#each ['all', 'new', 'weak'] as const as p}
-              <button class="chip" class:on={f.practice === p} onclick={() => { f.practice = p; save(); }}>{t(`filter.practice.${p}`)}</button>
-            {/each}
-          </div>
-        </div>
-
-        <div class="field">
-          <span class="lbl">{t('filter.order')}</span>
-          <div class="row">
-            {#each ['random', 'library'] as const as o}
-              <button class="chip" class:on={f.order === o} onclick={() => { f.order = o; save(); }}>{t(`filter.order.${o}`)}</button>
-            {/each}
-          </div>
-        </div>
-
-        <div class="field">
-          <span class="lbl">{t('start.size')}</span>
-          <div class="row">
-            {#each [5, 10, 20, 0] as n}
-              <button class="chip" class:on={settings.sessionSize === n} onclick={() => { settings.sessionSize = n; save(); }}>{n || t('start.size.all')}</button>
-            {/each}
-          </div>
-        </div>
+        <Choice label={t('start.size')} value={settings.sessionSize} options={[5, 10, 20, 0].map((n) => ({ id: n, text: n ? String(n) : t('start.size.all') }))} onpick={(n) => { settings.sessionSize = n; save(); }} />
       {/if}
-
-      <label class="check">
-        <input type="checkbox" bind:checked={f.warmups} onchange={save} />
-        {t('filter.warmups')}
-      </label>
-
       {#if settings.start === 'exam'}
-        <div class="cond">
-          <div class="field">
-            <span class="lbl">{t('exam.plays')}</span>
-            <div class="row">
-              {#each [1, 2, 3, 4, 5, 6] as n}
-                <button class="chip" class:on={ex.plays === n} onclick={() => { ex.plays = n; save(); }}>{n}×</button>
-              {/each}
-              <button class="chip" class:on={!ex.plays} onclick={() => { ex.plays = 0; save(); }}>{t('exam.plays.any')}</button>
-            </div>
-            {#if ex.plays}<span class="note">{t('exam.plays.desc')}</span>{/if}
-          </div>
-          <div class="field">
-            <span class="lbl">{t('exam.timer')}</span>
-            <div class="row">
-              {#each [0, 2, 5, 10, 15, 20] as n}
-                <button class="chip" class:on={ex.timerMin === n} onclick={() => { ex.timerMin = n; save(); }}>{n || t('exam.timer.none')}</button>
-              {/each}
-            </div>
-            {#if ex.timerMin}
-              <div class="row">
-                {#each ['none', 'skeleton'] as const as a}
-                  <button class="chip" class:on={ex.timerAllow === a} onclick={() => { ex.timerAllow = a; save(); }}>{t(`exam.timerAllow.${a}`)}</button>
-                {/each}
-              </div>
-              <span class="note">{t('exam.timer.desc')}</span>
-            {/if}
-          </div>
-        </div>
+        <Choice label={t('exam.plays')} info={t('exam.plays.desc')} value={ex.plays} options={[1, 2, 3, 4, 5, 6, 0].map((n) => ({ id: n, text: n ? `${n}×` : '∞', say: n ? undefined : t('exam.plays.any') }))} onpick={(n) => { ex.plays = n; save(); }} />
+        <Choice label={t('exam.timer')} info={t('exam.timer.desc')} value={ex.timerMin} options={[0, 2, 5, 10, 15, 20].map((n) => ({ id: n, text: n ? String(n) : t('exam.timer.none') }))} onpick={(n) => { ex.timerMin = n; save(); }} />
+        {#if ex.timerMin}<Choice label={t('exam.timerAllow')} hidden value={ex.timerAllow} options={(['none', 'skeleton'] as const).map((x) => ({ id: x, text: t(`exam.timerAllow.${x}`) }))} onpick={(x) => { ex.timerAllow = x; save(); }} />{/if}
       {/if}
 
-      <div class="go">
+      {#if !wide.current}
+        <Fold title={t('filter.categories')} value={f.categories.length ? t('filter.some', { n: cats.filter((c) => isOn(c.id)).length, all: cats.length }) : t('filter.all')}>{@render categories()}</Fold>
+      {/if}
+      <Fold title={t('filter.fold')} value={chosen}>
+        <div>
+          <span class="lbl">{t('filter.difficulty')}</span>
+          <div class="row">
+            <span class="muted">{t('filter.from')}</span>
+            <select bind:value={f.diffMin} aria-label={t('filter.from')} onchange={() => { if (f.diffMax < f.diffMin) f.diffMax = f.diffMin; save(); }}>
+              {#each [1, 2, 3, 4, 5] as d}<option value={d}>{d}</option>{/each}
+            </select>
+            <span class="muted">{t('filter.to')}</span>
+            <select bind:value={f.diffMax} aria-label={t('filter.to')} onchange={() => { if (f.diffMin > f.diffMax) f.diffMin = f.diffMax; save(); }}>
+              {#each [1, 2, 3, 4, 5] as d}<option value={d}>{d}</option>{/each}
+            </select>
+          </div>
+        </div>
+        <Choice label={t('filter.tempo')} value={f.tempo} options={TEMPOS.map((x) => ({ id: x, text: x === 'any' ? t('filter.tempo.any') : t(`tempo.${x}`) }))} onpick={(x) => { f.tempo = x; save(); }} />
+        {#if !today}
+          <Choice label={t('filter.practice')} value={f.practice} options={(['all', 'new', 'weak'] as const).map((x) => ({ id: x, text: t(`filter.practice.${x}`) }))} onpick={(x) => { f.practice = x; save(); }} />
+          <Choice label={t('filter.order')} value={f.order} options={(['random', 'library'] as const).map((x) => ({ id: x, text: t(`filter.order.${x}`) }))} onpick={(x) => { f.order = x; save(); }} />
+        {/if}
+        <Toggle label={t('filter.warmups')} bind:checked={f.warmups} onchange={save} />
+      </Fold>
+
+      <div class="foot go">
         <span class="muted">
           {#if today}{plan.due.length || fresh ? t('filter.srsCount', { due: plan.due.length, fresh }) : t('filter.srsNothing')}
           {:else}{matching.length === 1 ? t('filter.count1') : t('filter.count', { n: matching.length })}{/if}
@@ -228,16 +185,14 @@
   .resume { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; border-color: var(--accent); }
   .resume p { margin: 2px 0 0; }
   .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-  .kind { display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .kind { text-align: center; font: inherit; color: inherit; cursor: pointer; }
   .kind.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .kind.on .kt { color: var(--accent); }
   .kt { font-weight: 600; font-size: 17px; }
-  .small { font-size: 13px; line-height: 1.35; }
-  @media (max-width: 520px) { .kinds { grid-template-columns: 1fr; gap: 6px; } .kind { padding: 10px 14px; } }
+  @media (max-width: 520px) { .kinds { gap: 6px; } .kind { padding: 12px 6px; } .kt { font-size: 15px; } }
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
-  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .opts { order: -1; } }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
   h2 { margin: 0; font-size: 18px; }
-  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .cat { display: grid; grid-template-columns: auto auto 1fr auto; gap: 10px; align-items: center; padding: 10px; border-radius: 10px; cursor: pointer; min-height: 44px; }
   @media (hover: hover) { .cat:hover { background: var(--surface-2); } }
@@ -246,16 +201,12 @@
   .cid { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
   .ctitle { font-weight: 500; }
   .cmeta { color: var(--muted); font-size: 13px; white-space: nowrap; }
-  .opts { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 72px; }
-  @media (max-width: 900px) { .opts { position: static; } }
-  .field { display: flex; flex-direction: column; gap: 6px; }
+  .opts { display: flex; flex-direction: column; gap: 16px; }
   .lbl { font-size: 13px; color: var(--muted); }
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
-  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
-  .cond { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 14px; }
-  .note { font-size: 13px; color: var(--muted); line-height: 1.35; }
-  .go { display: flex; flex-direction: column; gap: 8px; }
+  .go { flex-direction: column; }
+  .go .btn { flex: none; }
+  .cats { display: flex; flex-direction: column; gap: 10px; }
   .empty { max-width: 560px; margin: 40px auto; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
   .muted { color: var(--muted); }
 </style>

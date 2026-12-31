@@ -2,6 +2,7 @@
   // A round of degrees: single bass notes, chords or progressions after a cadence.
   import { onDestroy, onMount } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
+  import Info from './Info.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
@@ -145,7 +146,7 @@
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })}</span>
     <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
 
-    <h2>{t(`deg.ask.${q.kind}`)}</h2>
+    <Info about={t(`deg.ask.${q.kind}`)} text={q.kind === 'progression' && u.leaps ? t('deg.leading') : undefined} first="leading"><h2>{t(`deg.ask.${q.kind}`)}</h2></Info>
     {#if q.told && !checked}<p class="told">{t('deg.told', { d: ROMAN[q.target], key: spelledKeyName(q.phrase!.end) })}</p>{/if}
     {#if q.kind === 'progression'}
       <div class="slots">
@@ -172,9 +173,9 @@
 
     {#if checked && result}
       <div class="feedback" role="status">
-        <strong class:goodText={result.all} class:badText={!result.all}>
+        <Info about={t('mod.compare.about')} text={t(q.kind === 'progression' ? 'deg.compare.progression' : 'deg.compare')} first="deg.compare"><strong class:goodText={result.all} class:badText={!result.all}>
           {result.all ? t('deg.right') : q.kind === 'progression' ? t('deg.wrong.progression') : t('deg.wrong', { d: name(q.accepted[0][0]) })}
-        </strong>
+        </strong></Info>
         {#if q.kind === 'progression'}
           {#if said}<WhySaid {said} home={q.phrase!.key} to={measured(q, a).target ? measured(q, a).target - 1 : 0} />{/if}
           <span>{t('deg.solution', { list: listed(q.accepted) })}</span>
@@ -184,7 +185,6 @@
             {#if q.also}<span>{t('deg.sol.also', { list: listed(q.also.accepted), d: ROMAN[q.also.target], key: keyName(targetKey(q.key, q.also.target)) })}</span>{/if}
           {/if}
         {/if}
-        <span class="muted small">{t(q.kind === 'progression' ? 'deg.compare.progression' : 'deg.compare')}</span>
       </div>
       {#if !result.all}
         <div class="row">
@@ -193,10 +193,10 @@
         </div>
       {/if}
       {#if q.phrase}<PhraseScore p={q.phrase} decorated={!!u.decoration && u.decoration !== 'none'} beat={beatIn(q.phrase, beat)} onswitch={() => round.hear(false)} bind:plain bind:front />
-      {:else if q.kind === 'chord'}<label class="check"><input type="checkbox" bind:checked={front} onchange={() => round.hear(false)} />{t('mix.front')}</label>{/if}
-      <button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
+      {:else if q.kind === 'chord'}<div class="row"><label class="chip pick"><input type="checkbox" bind:checked={front} onchange={() => round.hear(false)} />{t('mix.front')}</label></div>{/if}
+      <div class="foot"><button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {:else if q.kind === 'progression'}
-      <button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button>
+      <div class="foot"><button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button></div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>

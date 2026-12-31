@@ -89,7 +89,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await shot('9hearing');
     await p.getByRole('button', { name: 'Folgen' }).click();
     await p.getByRole('button', { name: 'eigene Wahl' }).click();
-    await p.getByLabel('Manche Folgen modulieren').check();
+    await p.getByRole('checkbox', { name: 'Manche Folgen modulieren' }).check();
     await shot('9degrees-setup');
     await p.getByRole('button', { name: '10 Aufgaben starten' }).click();
     for (const d of ['1', '4', '5']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
@@ -119,7 +119,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.getByRole('button', { name: 'Mit Kadenz hören' }).click();
     await p.getByRole('button', { name: 'Lösung zeigen' }).click();
     await shot('9phrases-solution');
-    await p.getByLabel('Ohne Verzierungen hören').check();
+    await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
     await shot('9phrases-plain');
     // some made-up rounds, so that history and progress have something to show
     await p.evaluate(() => new Promise((res) => {
@@ -148,6 +148,13 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await shot('7progress-concerts');
     await p.getByRole('button', { name: 'Einstellungen' }).click();
     await shot('6settings');
+    const phone = w < 860;
+    for (const page of ['sound', 'replay', 'look', 'material', 'backup', 'about', 'erase']) {
+      await p.locator(`[data-page=${page}]`).click();
+      if (page === 'sound') await p.getByRole('button', { name: 'Barockensemble', exact: true }).click();
+      await shot(`6settings-${page}`);
+      if (phone) await p.getByRole('button', { name: 'Zurück', exact: true }).click();
+    }
     if (errs.length) console.log(sz, errs);
     await ctx.close();
   }

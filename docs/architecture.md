@@ -22,7 +22,9 @@ app/
 │   │   ├── GoalRound           where a progression goes
 │   │   ├── PlayBar, RoundEnd   the same controls and the same end for every listening round
 │   │   ├── Score               the voices on two staves, tap a chord to hear it
-│   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, Settings, UpdateCard, …
+│   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, UpdateCard, …
+│   │   ├── Settings, settings/  a list that says how everything is set, and one page for each line
+│   │   ├── Info, Toggle, Choice, Fold  the four building blocks of every form: explanation behind “?”, switch, one of a few, closed part with its value
 │   └── lib/                    logic, mostly framework-free and unit-tested
 └── android/                    Capacitor project; native plugins in app/src/main/java/…
 ```
@@ -78,6 +80,7 @@ backup imported twice give the same attempts.
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed and blown notes are short strokes, or begin with one (`SHORT`, never the same recording twice in a row); instruments are loaded when some music needs them and let go when memory is short; synthesised fallback |
 | `stage.ts` | seats of the players, the measured halls (impulse responses for the places on the stage), distance of the listener, limiter |
+| `tips.ts` | which explanations were already seen: they open by themselves only once |
 | `room.ts` | which hall, seating and listener's place a passage gets: fixed in the settings or changing (pure, tested) |
 | `quality.ts` | how much the device can calculate: three levels chosen from the measured computing time (pure rules tested) |
 | `models.ts` | the Satzmodelle as steps of the scale, their families by the bass, questions, held notes and answers (pure, tested) |

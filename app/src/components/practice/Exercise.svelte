@@ -1,6 +1,7 @@
 <script lang="ts">
   // Practising: listen, take hints, record, then submit one recording.
   import { onDestroy, untrack } from 'svelte';
+  import Info from '../Info.svelte';
   import Player from '../Player.svelte';
   import Hints from './Hints.svelte';
   import Takes from './Takes.svelte';
@@ -83,7 +84,7 @@
 <div class="split" style:--left="{leftHeight}px">
   <div class="left" bind:clientHeight={leftHeight}>
     <section class="card task">
-      <h2>{t('practice.exercise')}</h2>
+      <Info about={t('practice.exercise')} text={attempt.conditions.plays ? undefined : t('practice.instructions')} first="practice"><h2>{t('practice.exercise')}</h2></Info>
       <p class="sub">
         {#if key && parseKey(key)}
           <button class="keybtn" disabled={mic.busy} onclick={cadence} title={t('practice.cadence', { key })} aria-label={t('practice.cadence', { key })}>{key}<svg
@@ -92,7 +93,7 @@
         {#if key && tracks[variant]}<span>·</span>{/if}
         {#if tracks[variant]}<span>{tracks[variant].label}</span>{/if}
       </p>
-      <p class="muted small">{attempt.conditions.plays ? t('practice.instructions.exam', { n: attempt.conditions.plays }) : t('practice.instructions')}</p>
+      {#if attempt.conditions.plays}<p class="muted small">{t('practice.instructions.exam', { n: attempt.conditions.plays })}</p>{/if}
       {#if taskIsOriginal(m)}<p class="muted small">{t('practice.originalAsTask')}</p>{/if}
       <Player {tracks} initial={first} memoryKey={m.id} bind:semitones bind:current={variant} baseKey={modelKey(m)} {title} main
         limit={attempt.conditions.plays} played={attempt.playCount} onplay={countPlay} />

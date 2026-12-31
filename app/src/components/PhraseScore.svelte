@@ -1,5 +1,6 @@
 <script lang="ts">
   // The solution of a passage: its parts with their scores, each can be heard.
+  import Info from './Info.svelte';
   import Score from './Score.svelte';
   import { now, sound } from '../lib/listening.svelte';
   import { bassInFront } from '../lib/mix';
@@ -24,36 +25,39 @@
   const play = (lines: LineNote[], offset: number) => sound({ lines: front ? bassInFront(lines) : lines, beat, offset });
 </script>
 
-{#if decorated}
-  <label class="check"><input type="checkbox" bind:checked={plain} onchange={onswitch} />{t('phr.plain')}</label>
-{/if}
-<label class="check"><input type="checkbox" bind:checked={front} onchange={onswitch} />{t('mix.front')}</label>
+{#snippet named(part: Part)}
+  <Info about={partName(part)} text={isSequence(part.id) ? t(`seq.${part.id}.hint`) : undefined}><strong>{partName(part)}</strong></Info>
+{/snippet}
+
+<Info about={t('phr.score')} text={`${t('score.legend')}${p.parts.length > 1 ? ` ${t('phr.pale')}` : ''}`} first="score">
+  <div class="how">
+    {#if decorated}<label class="chip pick"><input type="checkbox" bind:checked={plain} onchange={onswitch} />{t('phr.plain')}</label>{/if}
+    <label class="chip pick"><input type="checkbox" bind:checked={front} onchange={onswitch} />{t('mix.front')}</label>
+  </div>
+</Info>
 {#each p.parts as part, i}{#if !part.again && part.from < stop}
   {@const end = Math.min(part.to, stop)}
   {@const to = Math.min(part.to + 1, stop)}
   {@const from = p.harmonies[part.from].at}
   <div class="part">
     <div class="head">
-      {#if p.parts.length > 1}<span><span class="muted small">{place(i)}</span><strong>{partName(part)}</strong>{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>{:else}<strong>{t('phr.score')}</strong>{/if}
+      {#if p.parts.length > 1}<span><span class="muted small">{place(i)}</span>{@render named(part)}{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>{:else}<strong>{t('phr.score')}</strong>{/if}
       <button class="btn" aria-label={t('phr.hear', { part: partName(part) })} onclick={() => play(excerpt(p, part.from, end, !plain), from)}>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
       </button>
     </div>
     <Score notes={excerpt(p, part.from, to, !plain)} times={p.harmonies.slice(part.from, to).map((h) => h.at - from)} key={part.key} split bars={barLines(p, from)} metre={decorated ? metreOf(p) : undefined}
       ends={to > end ? p.harmonies[end].at - from : undefined} now={now.time !== null && now.time < p.harmonies[end - 1].at + p.harmonies[end - 1].dur ? now.time - from : null} onplay={(k) => play(excerpt(p, part.from + k, part.from + k + 1, false), p.harmonies[part.from + k].at)} />
-    {#if isSequence(part.id)}<p class="muted small">{t(`seq.${part.id}.hint`)}</p>{/if}
   </div>
 {/if}{/each}
-<p class="muted small">{t('score.legend')}{p.parts.length > 1 ? ` ${t('phr.pale')}` : ''}</p>
 
 <style>
-  p { margin: 0; }
   .icon { width: 24px; height: 24px; fill: currentColor; }
   .part { border-top: 1px solid var(--line); padding-top: 12px; }
   .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .head > span { display: flex; flex-direction: column; }
-  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
-  .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .how { display: flex; flex-wrap: wrap; gap: 6px; }
+  .how .chip { padding: 0 10px; }
   .muted { color: var(--muted); }
   .small { font-size: 13px; }
 </style>

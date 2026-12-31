@@ -2,6 +2,7 @@
   // A round of Satzmodelle by ear: say what the bass does, the name of the model, its variant and its degrees, then see what was mixed up.
   import { onDestroy, onMount } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
+  import Info from './Info.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
@@ -211,16 +212,15 @@
   <section class="card round">
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })}</span>
     {#if speed && !checked}
-      <p class="muted">{t('speed.rule')}</p>
+      <Info about={t('deg.kind.speed')} text={`${t('speed.rule')}${s.lead || s.hidden ? ` ${t('mod.lead.speed')}` : ''}`} first={s.lead || s.hidden ? 'speed.lead' : 'speed'}><span class="muted">{t('speed.once')}</span></Info>
     {:else}
       <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]}>
         {#if checked && q.lead}<button class="btn big" onclick={() => playItself(q)}>{t('mod.lead.only')}</button>{/if}
       </PlayBar>
     {/if}
-    {#if (s.lead || s.hidden) && !checked}<p class="muted">{t(speed ? 'mod.lead.speed' : 'mod.lead.hint')}</p>{/if}
 
     {#if families.length > 1}
-      <h2>{t('mod.ask.family')}</h2>
+      <Info about={t('mod.ask.family')} text={(s.lead || s.hidden) && !checked && !speed ? t('mod.lead.hint') : undefined} first="lead"><h2>{t('mod.ask.family')}</h2></Info>
       <div class="choices" role="group" aria-label={t('mod.ask.family')}>
         {#each families as f (f)}
           <button class="choice" class:on={!checked && familyGiven(a) === f} class:good={checked && f === familyOf(q.model)} class:bad={checked && familyGiven(a) === f && f !== familyOf(q.model)}
@@ -263,17 +263,16 @@
 
     {#if checked && result}
       <div class="feedback" role="status">
-        <strong class:goodText={result.all} class:badText={!result.all}>{result.all ? t('deg.right') : t('deg.wrong.progression')}</strong>
+        <Info about={t('mod.compare.about')} text={t(s.bass ? 'mod.compare.bass' : 'mod.compare')} first="mod.compare"><strong class:goodText={result.all} class:badText={!result.all}>{result.all ? t('deg.right') : t('deg.wrong.progression')}</strong></Info>
         {#if !result.all && !a.early}
           {#if !result.family}<span>{t('mod.family.wrong', { family: t(`mod.${familyOf(q.model)}`) })}</span>
           {:else if !familyOnly && !result.model}<span>{t(result.group ? 'mod.name.right' : 'mod.family.right')}</span>{/if}
         {/if}
-        <span>{t('mod.solution', { model: familyOnly ? t('mod.family.of', { family: t(`mod.${familyOf(q.model)}`), model: modelName(q) }) : modelName(q), list: q.bass.map(degreeName).join(' – ') })}</span>
+        <Info about={modelName(q)} text={result.all ? t(`mod.${q.model}.hint`) : undefined}><span>{t('mod.solution', { model: familyOnly ? t('mod.family.of', { family: t(`mod.${familyOf(q.model)}`), model: modelName(q) }) : modelName(q), list: q.bass.map(degreeName).join(' – ') })}</span></Info>
         {#if q.lead && !q.phrase}<span>{t('mod.lead.solution', { n: q.lead })}</span>{/if}
         {#if a.early}<span>{t('mod.lead.early')}</span>{/if}
         {#if a.seconds !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: a.seconds }]), i: Math.min(q.bass.length, Math.floor(a.seconds / (beatOf(q) * (q.phrase ? q.phrase.long : 1))) + 1), n: q.bass.length })}</span>{/if}
-        <span>{t(`mod.${q.model}.hint`)}</span>
-        <span class="muted small">{t(s.bass ? 'mod.compare.bass' : 'mod.compare')}</span>
+        {#if !result.all}<span>{t(`mod.${q.model}.hint`)}</span>{/if}
       </div>
       {#if !result.all}
         <div class="row">
@@ -284,16 +283,15 @@
       {#if q.phrase && !compared}
         <PhraseScore p={q.phrase} decorated beat={beatOf(q)} name={{ id: sameAs(q), text: modelName(q) }} bind:plain bind:front />
       {:else if shown}
-        <label class="check"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label>
+        <Info about={t('phr.score')} text={t('score.legend')} first="score"><label class="chip pick"><input type="checkbox" bind:checked={front} />{t('mix.front')}</label></Info>
         <div>
           <strong>{modelName(shown)}</strong>
           <Score notes={shown.lines} {times} begins={shown.lead} key={spelled(shown.key)} now={now.time} onplay={(i) => play(slice(shown.lines, times[i], times[i + 1] ?? times[i] + 2), shown, times[i])} />
-          <span class="muted small">{t('score.legend')}</span>
         </div>
       {/if}
-      <button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
+      <div class="foot"><button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {:else if !speed}
-      <button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button>
+      <div class="foot"><button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button></div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>

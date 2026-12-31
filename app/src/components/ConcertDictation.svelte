@@ -1,6 +1,9 @@
 <script lang="ts">
   // One concert: set the plays, listen and write on paper, finish, compare with the solution.
   import { onDestroy } from 'svelte';
+  import Choice from './Choice.svelte';
+  import Fold from './Fold.svelte';
+  import Info from './Info.svelte';
   import Notation from './Notation.svelte';
   import { MISTAKES, currentDictation, limitFor, mayPlay, playsOf, totalPlays, type Dictation, type DictationLimits } from '../lib/concerts';
   import { abortDictation, addPlay, countMistake, discardDictation, finishDictation, startDictation } from '../lib/concerts.svelte';
@@ -148,19 +151,10 @@
   <h2 class="title">{concert.composer ? `${concert.composer}: ` : ''}{concert.title}</h2>
   {#if !d}
     <section class="card setup">
-      <h3>{t('con.setup')}</h3>
-      <p class="muted">{t('con.setup.desc')}</p>
+      <Info about={t('con.setup')} text={t('con.setup.desc')} first="con.setup"><h3>{t('con.setup')}</h3></Info>
       {#each KINDS as [k, label]}
         {#if k === 'full' || concert.parts.length}
-          <div role="group" aria-label={t(label)}>
-            <span class="lbl">{t(label)}</span>
-            <div class="chips">
-              {#each [1, 2, 3, 4, 5, 6, 0] as n}
-                <button class="chip" class:on={settings.concerts[k] === n} aria-pressed={settings.concerts[k] === n}
-                  onclick={() => { settings.concerts[k] = n; saveSettings(); }}>{n ? `${n}×` : t('con.any')}</button>
-              {/each}
-            </div>
-          </div>
+          <Choice label={t(label)} value={settings.concerts[k]} options={[1, 2, 3, 4, 5, 6, 0].map((n) => ({ id: n, text: n ? `${n}×` : '∞', say: n ? undefined : t('con.any') }))} onpick={(n) => { settings.concerts[k] = n; saveSettings(); }} />
         {/if}
       {/each}
       <button class="btn primary big" onclick={begin}>{t('con.start')}</button>
@@ -173,8 +167,7 @@
         {:else}<p class="muted">{t('con.noSolution')}</p>{/each}
       </section>
       <section class="card">
-        <h3>{t('err.title')}</h3>
-        <p class="muted small rule">{t('err.desc')}</p>
+        <Info about={t('err.title')} text={t('err.desc')} first="con.mistakes"><h3>{t('err.title')}</h3></Info>
         <ul>
           {#each MISTAKES as k}
             <li class="mistake"><span class="name">{t(`err.${k}`)}</span>
@@ -188,17 +181,15 @@
       </section>
     {/if}
     {#if d.endedAt}
-      <section class="card">
-        <h3>{t('con.train')}</h3>
-        <p class="muted small rule">{t('con.train.desc')}</p>
-        <div class="chips train">
+      <section class="aims">
+        <Fold title={t('con.train')} value={t('con.train.pick')}><div class="chips">
           {#each SEQUENCES as x}<button class="chip" onclick={() => { stop(); go({ name: 'degrees', aim: x }); }}>{t(`seq.${x}`)}</button>{/each}
           <button class="chip" onclick={() => { stop(); go({ name: 'degrees', aim: 'modulation' }); }}>{t('con.train.key')}</button>
-        </div>
+        </div></Fold>
       </section>
     {/if}
     <section class="card">
-      {#if !d.endedAt && (d.limits.full || d.limits.part)}<p class="muted small rule">{t('con.rule')}</p>{/if}
+      {#if !d.endedAt && (d.limits.full || d.limits.part)}<Info about={t('con.plays')} text={t('con.rule')} first="con.rule"><h3>{t('con.plays')}</h3></Info>{/if}
       {#if error}<p class="err" role="alert">{error}</p>{/if}
       <ul>{@render row(concert.full, t('con.full'))}</ul>
       {#if concert.parts.length}
@@ -241,11 +232,10 @@
   h3 { font-size: 17px; margin: 0 0 8px; }
   .sub { margin: 16px 0 4px; font-size: 15px; }
   section { margin-bottom: 14px; }
-  .setup { max-width: 640px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
-  .setup h3, .setup p, .rule { margin: 0; }
-  .lbl { display: block; font-weight: 500; margin-bottom: 6px; }
+  .setup { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+  .setup h3 { margin: 0; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .train { margin-top: 10px; }
+  .aims { background: var(--surface); border-radius: 12px; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 8px 4px; border-radius: 10px; }
   li + li { border-top: 1px solid var(--line); }
