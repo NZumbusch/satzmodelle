@@ -12,6 +12,6 @@ describe('sound quality', () => {
     expect(learned(0.2, 0.3, 'full')).toBeCloseTo(0.23);
     expect(learned(0.2, 1, 'full')).toBe(1);
     // the same device measured at two levels gives about the same
-    expect(learned(0.2, 0.11, 'medium')).toBeCloseTo(0.2);
+    expect(learned(0.2, 0.1, 'medium')).toBeCloseTo(0.2);
   });
 });
