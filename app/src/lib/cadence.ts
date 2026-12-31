@@ -5,6 +5,7 @@ import { parseKey, type Key } from './keys';
 import type { LineNote } from './models';
 import { loadInstrument, readyInstrument, type Instrument, type Voice } from './sampler';
 import { quality } from './quality';
+import { roomOf } from './room';
 import { output, stage } from './stage';
 
 // upper voices relative to the tonic, close position with smooth voice leading; bass steps
@@ -64,7 +65,7 @@ export function playCadence(keyName: string, voice: Voice = 'piano', volume = 1)
 /** Plays chords one after the other, then voices with held notes (`beat`: seconds of a bass note); the instrument is loaded first if necessary. */
 export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, then: { lines: LineNote[]; beat: number } = { lines: [], beat: 1 }): number {
   stopCadence();
-  const ctx = audioContext(), music: Music = { sounds, ...then };
+  const ctx = audioContext(), music: Music = { sounds, ...then }, room = roomOf(then.lines, true);
   void ctx.resume();
   const { input, gain } = output(ctx, 0.8 * volume);
   const playing: AudioBufferSourceNode[] = [];
@@ -86,7 +87,7 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     };
     const { list, from, end } = events(inst, music);
     if (list.length <= FEW) {
-      const begin = begins(ctx.currentTime + 0.05, from, end), out = stage(ctx, input, voice, quality() === 'light' ? 'light' : 'medium'); // live: one hall for all, as phones crackle otherwise
+      const begin = begins(ctx.currentTime + 0.05, from, end), out = stage(ctx, input, voice, quality() === 'light' ? 'light' : 'medium', room); // live: one hall for all, as phones crackle otherwise
       for (const e of list) e.play(ctx, out, begin + e.at);
       return;
     }
@@ -107,8 +108,8 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     console.warn('not playable', e);
     if (current === mine) stopCadence();
   };
-  const players = playersOf(voice, music), inst = readyInstrument(voice, ctx, players);
-  (inst ? start(inst) : loadInstrument(voice, ctx, players).then(start)).catch(failed);
+  const players = playersOf(voice, music), inst = readyInstrument(voice, ctx, players, room);
+  (inst ? start(inst) : loadInstrument(voice, ctx, players, room).then(start)).catch(failed);
   return sounds.reduce((n, x) => n + x.seconds, 0) + Math.max(0, ...then.lines.map((n) => (n.start + n.dur) * then.beat));
 }
 
@@ -116,5 +117,5 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
 export function prepareSounds(sounds: Sound[], voice: Voice, then: { lines: LineNote[]; beat: number }) {
   if (!audioStarted()) return;
   const ctx = audioContext(), music = { sounds, ...then };
-  void loadInstrument(voice, ctx, playersOf(voice, music)).then((inst) => clip(inst, music, ctx.sampleRate, false));
+  void loadInstrument(voice, ctx, playersOf(voice, music), roomOf(then.lines)).then((inst) => clip(inst, music, ctx.sampleRate, false));
 }

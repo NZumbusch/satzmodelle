@@ -77,13 +77,14 @@ backup imported twice give the same attempts.
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed and blown notes are short strokes, or begin with one (`SHORT`, never the same recording twice in a row); instruments are loaded when some music needs them and let go when memory is short; synthesised fallback |
-| `stage.ts` | seats of the players, the measured hall (one impulse response for each place on the stage), limiter |
+| `stage.ts` | seats of the players, the measured halls (impulse responses for the places on the stage), distance of the listener, limiter |
+| `room.ts` | which hall, seating and listener's place a passage gets: fixed in the settings or changing (pure, tested) |
 | `quality.ts` | how much the device can calculate: three levels chosen from the measured computing time (pure rules tested) |
 | `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
 | `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
 | `phrases.ts` | passages: opening, sequence (or a whole ritornello with one or two sequences, now and then a half close, and repeats) or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
 | `diminution.ts` | motifs of up to two bars for all three voices (short strings, notation explained in the file), a theme that returns in sequences; another contour of the same rhythm where one does not fit, checks for parallels and clashes (pure, tested) |
-| `figures.ts` | the rhythms of half a bar, their contours and what follows what, counted in Vivaldi's opp. 6 and 8 (generated, tested) |
+| `figures.ts` | the rhythms of half a bar, their contours and what follows what, counted in 139 fast movements by Vivaldi (generated, tested) |
 | `critic.ts`, `critic-weights.ts` | which of several versions of a passage is most like Vivaldi, by 20 things one hears in four bars; the weights are learned (pure, tested) |
 | `mix.ts` | balance of bass, middle and top, dynamics and articulation, and the chords of the keyboard, as marks on the notes (pure, tested) |
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |

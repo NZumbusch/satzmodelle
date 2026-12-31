@@ -2,6 +2,10 @@
   import { dropRun } from '../lib/running';
   import { forgetScores } from '../lib/sources';
   import { QUALITIES } from '../lib/quality';
+  import { DISTANCES, HALLS, SEATINGS } from '../lib/room';
+  import { hasHall } from '../lib/stage';
+  import { playCadence } from '../lib/cadence';
+  import type { I18nKey } from '../lib/i18n';
   import VoicePicker from './VoicePicker.svelte';
   import { ask } from '../lib/dialog.svelte';
   import type { HintId } from '../lib/types';
@@ -102,6 +106,17 @@
     </div>
     <h2 class="sub">{t('set.voice')}</h2>
     <VoicePicker label={t('set.voice')} />
+    {#if hasHall(settings.synthVoice)}
+      {#each [['hall', HALLS], ['seats', SEATINGS], ['from', DISTANCES]] as const as [key, all]}
+        <h2 class="sub">{t(`set.room.${key}`)}</h2>
+        <div class="row" role="group" aria-label={t(`set.room.${key}`)}>
+          {#each ['changing', ...all] as x}
+            <button class="chip" class:on={settings.room[key] === x} aria-pressed={settings.room[key] === x} onclick={() => { Object.assign(settings.room, { [key]: x }); saveSettings(); playCadence('C-Dur', settings.synthVoice); }}>{t(`set.room.${key}.${x}` as I18nKey)}</button>
+          {/each}
+        </div>
+      {/each}
+      <p class="muted small">{t('set.room.desc')}</p>
+    {/if}
     <h2 class="sub">{t('set.quality')}</h2>
     <div class="row" role="group" aria-label={t('set.quality')}>
       {#each QUALITIES as q}

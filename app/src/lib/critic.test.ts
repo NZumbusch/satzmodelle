@@ -12,8 +12,8 @@ describe('figures', () => {
       const rhythms = list.map((x) => x.split('|')[1].split(' ')[0].replace(/[a-wyzA-Z+-]/g, 't'));
       for (const x of list) for (const shape of x.split('|')[1].split(' ')) {
         let size = 1, sum = 0;
-        for (const c of shape) if (c >= '1' && c <= '9') size = Number(c); else if (c === '/') size = 0.5; else sum += size;
-        expect(sum, shape).toBe(8);
+        for (const c of shape) if (c >= '1' && c <= '9') size = Number(c); else if (c === '/') size = 0.5; else if (c !== '*') sum += size;
+        expect(sum, shape).toBe(shape[0] === '*' ? 12 : 8);
       }
       for (const [from, to] of Object.entries(FOLLOWS[name as keyof typeof FOLLOWS])) for (const x of [from, ...to.split(' ').filter((_, i) => i % 2 === 0)]) expect(rhythms).toContain(x);
     }

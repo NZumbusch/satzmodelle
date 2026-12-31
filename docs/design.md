@@ -93,13 +93,13 @@ follow from that and from feedback while using it on a tablet.
   lengthened. Sequences may start on either half, which is good practice; the harmonic rhythm is not shaped further.
 - **A sequence enters only where it is prepared.** No parallel fifths or octaves, dissonances are prepared and
   resolved. Diminutions come in levels and can be taken away afterwards.
-- **Rhythms, contours and their order are counted, not invented.** Half bars of 24 fast movements of opp. 6 and 8 give the
-  rhythms, what follows what, how two bars are built (ABAB, AABC …) and the shapes relative to the chord. Only rhythms that
-  occur in at least two movements are used, and only shapes of half a bar: no phrase of a piece is in the app. Notes may
+- **Rhythms, contours and their order are counted, not invented.** Half bars of 139 fast movements (opp. 6 and 8 and
+  some 70 further concertos) give the rhythms, what follows what, how two bars are built (ABAB, AABC …) and the shapes relative to the chord. Only rhythms that
+  occur in at least three movements are used, and only shapes of half a bar: no phrase of a piece is in the app. Notes may
   reach over the half bar.
 - **A passage has a theme.** The opening states it, sequences often take up its beginning or its end, other parts contrast.
 - **Of six versions the most Vivaldi-like is played** (`critic.ts`). A classifier that tells passages of the app from
-  movements of Vivaldi scored 0.89 (tutti) and 0.86 (solo) before, and about 0.50 and 0.60 now; 0.5 would mean that it cannot tell.
+  movements of Vivaldi scored 0.89 (tutti) and 0.86 (solo) before, and about 0.53 and 0.50 now; 0.5 would mean that it cannot tell.
   It only knows the 20 things it looks at, and the passages are chosen by the same things: a check, not a proof.
   The rules of voice leading always come first.
 - **Cadences in 3/4 may be hemiolas**: three harmonies of two crotchets, with the fourth and sixth on the dominant.
@@ -170,7 +170,10 @@ follow from that and from feedback while using it on a tablet.
   Where a chord follows its own dominant (G7 to C in G major), both readings count as right, IV of the old key and I of the new one.
 - **Exercises are calculated before they sound** (`clips.ts`), in parts of three seconds, and the next question while the present one
   is answered. Mixing many instruments live made phones crackle, above all in the background.
-- **The hall is a real one**, and every player has a seat in it: first violins left, second violins opposite, bass in the middle.
+- **The halls are real ones**, and every player has a seat: a concert hall (Detmold), a chamber hall and a baroque church (both in
+  Cremona). The second violins sit opposite the first ones or beside them, the listener near or further back. By default all three
+  change from passage to passage, mostly the concert hall and seldom the church; the settings fix each of them. A passage keeps its
+  room when it is heard again. The church is shortened, so that the bass stays clear.
   A violone plays an octave below the cellos in a tutti. Width and low end were set by measuring against recordings of
   eleven baroque concertos; the melody stays in front of the bass.
 - **The sound is set by measuring, not by taste.** The whole is compared with eleven recorded concertos in some 80 respects (tone,

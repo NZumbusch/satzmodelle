@@ -1,7 +1,9 @@
-// Where the players sit and the hall they play in. The hall is real: the impulse responses of the concert hall in
-// Detmold, recorded with one loudspeaker on each of eight places of an orchestra (public/samples/README.md).
+// Where the players sit and the hall they play in. The halls are real: impulse responses recorded with a loudspeaker on
+// each of several places of the stage (public/samples/README.md), of the concert hall in Detmold, of the chamber hall of the
+// violin museum in Cremona and of a baroque church there.
 import type { SampleSet } from './sampledata';
 import type { Quality } from './quality';
+import { roomOf, type Hall, type Room } from './room';
 import type { Voice } from './sampler';
 
 /** The place where an instrument sounds; `desk`: further players of a group beside the first ones, null where the device is too slow for them. */
@@ -15,10 +17,19 @@ const SEATS: Partial<Record<SampleSet, { pan: number; place: number; /** dB belo
   harpsichord: { pan: 0, place: 6 }, italian: { pan: 0, place: 6 }, lute: { pan: 0.15, place: 7 }, positive: { pan: 0.1, place: 7 },
   viola: { pan: 0.3, place: 3 }, bassoon: { pan: 0.35, place: 8 }, violin2: { pan: 0.6, place: 4 },
 };
+/** The usual seating of today: all violins on the left, the low strings on the right. */
+const TOGETHER: Partial<Record<SampleSet, { pan: number; place: number }>> = {
+  violin2: { pan: -0.25, place: 2 }, viola: { pan: 0.25, place: 3 }, cello: { pan: 0.55, place: 4 }, violone: { pan: 0.7, place: 8 }, bassoon: { pan: 0.4, place: 8 },
+};
 const MIDDLE = { pan: 0, place: 6, warm: undefined };
-export const PLACES = [...new Set(Object.values(SEATS).map((s) => s.place))];
-/** The hall compared with the instruments themselves: heard from the first rows. */
-const WET = 0.8;
+/** The places on the stage in Detmold, from which the others take the nearest file; `loud`: the files are so much louder than they sound, for precision; `level`: makes all halls about equally loud. */
+export const FILES: Record<Hall, { folder: string; at: Record<number, string>; loud: number; level: number }> = {
+  concert: { folder: 'hall', at: { 1: '1', 2: '2', 3: '3', 4: '4', 6: '6', 7: '7', 8: '8' }, loud: 6, level: 1 },
+  chamber: { folder: 'hall/chamber', at: { 1: '1', 2: '2', 3: '3', 4: '4', 6: '0', 7: '3', 8: '4' }, loud: 3, level: 1.17 },
+  church: { folder: 'hall/church', at: { 1: 'L', 2: 'L', 3: 'R', 4: 'R', 6: 'C', 7: 'C', 8: 'R' }, loud: 3, level: 0.85 },
+};
+/** The hall compared with the instruments themselves, heard from the first rows or from further back, where the players also seem closer together. */
+const HEARD: Record<Room['from'], { wet: number; wide: number; level: number }> = { near: { wet: 0.8, wide: 1, level: 1 }, far: { wet: 1.25, wide: 0.7, level: 0.72 } };
 /** How far the desks of a group sit apart. */
 const APART = 0.15;
 /**
@@ -26,36 +37,34 @@ const APART = 0.15;
  * body and more edge than an orchestra in a hall.
  */
 const TONE: [type: BiquadFilterType, hertz: number, db: number, q: number][] = [['lowshelf', 140, 1.5, 0.7], ['peaking', 300, 2.5, 0.8], ['peaking', 1400, -2.5, 0.7], ['highshelf', 5000, 3.5, 0.7]];
-/** The files are this much louder, for precision. */
-const STORED = 6;
-
 /** Leaves room for the peaks of a whole orchestra. */
 const LEVEL = 0.6;
 
 /** Only the strings and the ensemble play in the hall. */
 export const hasHall = (voice: Voice) => voice === 'strings' || voice === 'ensemble';
 
-/** An impulse response has to have the sample rate of the context that uses it. */
-const halls = new Map<number, Promise<Map<number, AudioBuffer>>>(), ready = new Map<number, Map<number, AudioBuffer>>();
-export const hallReady = (ctx: BaseAudioContext) => ready.has(ctx.sampleRate);
-export function loadHall(ctx: BaseAudioContext): Promise<unknown> {
-  const rate = ctx.sampleRate;
-  let p = halls.get(rate);
+/** The files of a hall at one sample rate, which has to be that of the context that uses them. */
+type Responses = Map<string, AudioBuffer>;
+const halls = new Map<string, Promise<Responses>>(), ready = new Map<string, Responses>(), nameOf = (ctx: BaseAudioContext, hall: Hall) => `${hall} ${ctx.sampleRate}`;
+export const hallReady = (ctx: BaseAudioContext, hall: Hall) => ready.has(nameOf(ctx, hall));
+export function loadHall(ctx: BaseAudioContext, hall: Hall): Promise<unknown> {
+  const name = nameOf(ctx, hall), { folder, at } = FILES[hall];
+  let p = halls.get(name);
   if (!p) {
-    const one = async (place: number) => {
-      const r = await fetch(`samples/hall/${place}.flac`);
+    const one = async (file: string) => {
+      const r = await fetch(`samples/${folder}/${file}.flac`);
       if (!r.ok) throw new Error(`${r.status}`);
-      return [place, await ctx.decodeAudioData(await r.arrayBuffer())] as const;
+      return [file, await ctx.decodeAudioData(await r.arrayBuffer())] as const;
     };
-    p = Promise.all(PLACES.map(one)).then((x) => {
+    p = Promise.all([...new Set(Object.values(at))].map(one)).then((x) => {
       const m = new Map(x);
-      ready.set(rate, m);
+      ready.set(name, m);
       return m;
     });
-    halls.set(rate, p);
+    halls.set(name, p);
   }
   // without it they play in a dry room
-  return p.catch((e) => { console.warn('hall missing', e); halls.delete(rate); });
+  return p.catch((e) => { console.warn('hall missing', e); halls.delete(name); });
 }
 
 /** The first half second of the hall: early reflections and the beginning of the reverberation. */
@@ -77,10 +86,10 @@ function short(ctx: BaseAudioContext, full: AudioBuffer): AudioBuffer {
 export const dry = (out: AudioNode): Stage => (_, desk = 0) => (desk ? null : out);
 
 /** Builds the stage; a place is only set up when somebody plays there. */
-export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quality: Quality = 'full'): Stage {
+export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quality: Quality = 'full', where: Room = roomOf()): Stage {
   if (!hasHall(voice)) return dry(out);
   const all = ctx.createGain();
-  all.gain.value = LEVEL;
+  all.gain.value = LEVEL * FILES[where.hall].level * HEARD[where.from].level;
   TONE.reduce<AudioNode>((from, [type, hertz, db, q]) => {
     const f = ctx.createBiquadFilter();
     f.type = type;
@@ -89,17 +98,17 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     f.Q.value = q;
     return from.connect(f);
   }, all).connect(out);
-  const responses = ready.get(ctx.sampleRate), rooms = new Map<number, AudioNode>(), seats = new Map<string, AudioNode>();
+  const responses = ready.get(nameOf(ctx, where.hall)), { at: files, loud } = FILES[where.hall], { wet: much, wide } = HEARD[where.from], rooms = new Map<string, AudioNode>(), seats = new Map<string, AudioNode>();
   const room = (wanted: number): AudioNode | null => {
-    const place = quality === 'full' ? wanted : MIDDLE.place;
-    const have = rooms.get(place), response = responses?.get(place);
+    const file = files[quality === 'full' ? wanted : MIDDLE.place];
+    const have = rooms.get(file), response = responses?.get(file);
     if (have || !response) return have ?? null;
     const input = ctx.createConvolver(), wet = ctx.createGain();
     input.normalize = false;
     input.buffer = quality === 'light' ? short(ctx, response) : response;
-    wet.gain.value = WET / STORED;
+    wet.gain.value = much / loud;
     input.connect(wet).connect(all);
-    rooms.set(place, input);
+    rooms.set(file, input);
     return input;
   };
   return (set, desk = 0) => {
@@ -107,8 +116,8 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     const id = `${set} ${desk}`;
     let seat = seats.get(id);
     if (!seat) {
-      const { pan, place, warm } = SEATS[set] ?? MIDDLE, at = ctx.createStereoPanner(), hall = room(place);
-      at.pan.value = Math.max(-1, Math.min(1, pan + (desk % 2 ? 1 : -1) * Math.ceil(desk / 2) * APART));
+      const { pan, place, warm } = { ...(SEATS[set] ?? MIDDLE), ...(where.seats === 'together' ? TOGETHER[set] : {}) }, at = ctx.createStereoPanner(), hall = room(place);
+      at.pan.value = Math.max(-1, Math.min(1, wide * pan + (desk % 2 ? 1 : -1) * Math.ceil(desk / 2) * APART));
       at.connect(all);
       if (hall) at.connect(hall);
       seat = at;

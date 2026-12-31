@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { another, chance, closest, playChord, playEnsemble, type Instrument } from './sampler';
 import { SAMPLES, SHORT } from './sampledata';
-import { PLACES } from './stage';
+import { FILES } from './stage';
 
 const DIR = 'public/samples';
 const RANGE: Record<string, [number, number]> = { flute: [60, 86], bassoon: [34, 78], cello: [36, 71], violone: [28, 59], viola: [48, 77], violin2: [55, 84], violin1: [55, 88], solo: [55, 91], solocello: [36, 74], recorder: [60, 89], italian: [30, 82], positive: [36, 86] };
@@ -53,7 +53,10 @@ describe('instrument samples', () => {
     expect(readFileSync(`${DIR}/README.md`, 'utf8')).toMatch(/Detmold.*CC BY 4\.0/s);
   });
   it('the hall is there for every place, and for no other', () => {
-    expect(readdirSync(`${DIR}/hall`).sort()).toEqual(PLACES.map((p) => `${p}.flac`).sort());
+    for (const { folder, at } of Object.values(FILES)) {
+      expect(readdirSync(`${DIR}/${folder}`).filter((f) => f.endsWith('.flac')).sort()).toEqual([...new Set(Object.values(at))].map((x) => `${x}.flac`).sort());
+      expect(Object.keys(at)).toEqual(Object.keys(FILES.concert.at));
+    }
   });
   it('cover the range of the exercises with little pitch shift', () => {
     for (const [set, list] of Object.entries(SAMPLES)) for (let [m, to] = RANGE[set] ?? [36, 86]; m <= to; m++)

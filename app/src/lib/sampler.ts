@@ -3,6 +3,7 @@
 import { chordal, orchestrate, playedInRole, strings, type Continuo, type Played, type Player, type Role } from './ensemble';
 import { SAMPLES, SHORT, type SampleSet } from './sampledata';
 import { roomForSamples } from './quality';
+import { roomOf } from './room';
 import { hallReady, hasHall, loadHall, type Stage } from './stage';
 
 /** what the user chooses; strings and the ensemble combine several sample sets */
@@ -57,15 +58,15 @@ function assembled(voice: Voice, sets: SampleSet[]): Instrument | null {
 }
 
 /** The instrument if it is ready. */
-export const readyInstrument = (voice: Voice, ctx: BaseAudioContext, sets = setsOf(voice)) => (hasHall(voice) && !hallReady(ctx) ? null : assembled(voice, sets));
+export const readyInstrument = (voice: Voice, ctx: BaseAudioContext, sets = setsOf(voice), room = roomOf()) => (hasHall(voice) && !hallReady(ctx, room.hall) ? null : assembled(voice, sets));
 
 /** Loads what an instrument needs; `sets`: only the players of some music, see `playersOf` in clips.ts. */
-export async function loadInstrument(voice: Voice, ctx: BaseAudioContext, sets = setsOf(voice)): Promise<Instrument> {
+export async function loadInstrument(voice: Voice, ctx: BaseAudioContext, sets = setsOf(voice), room = roomOf()): Promise<Instrument> {
   const parts = await Promise.all([...sets.map((set) => {
     let p = loading.get(set);
     if (!p) loading.set(set, (p = load(set, ctx)));
     return p;
-  }), ...(hasHall(voice) ? [loadHall(ctx)] : [])]);
+  }), ...(hasHall(voice) ? [loadHall(ctx, room.hall)] : [])]);
   for (const p of parts.slice(0, sets.length) as Part[]) { loaded.set(p.set, p); loading.set(p.set, Promise.resolve(p)); }
   const inst = assembled(voice, sets)!;
   tidy(sets);

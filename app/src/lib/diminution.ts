@@ -1,5 +1,5 @@
 // Diminutions: every voice gets a motif of up to two bars for each part of the phrase. Its rhythms, what follows what,
-// and the contours come from a count of fast movements in Vivaldi's opp. 6 and 8 (figures.ts), completed by figures
+// and the contours come from a count of 139 fast movements by Vivaldi (figures.ts), completed by figures
 // from op. 3, triplets and closes. A passage has a theme: the opening states it, sequences take up a piece of it. Of
 // several motifs the one that fits best is taken; where a contour would make parallel fifths or octaves or a harsh
 // clash, another one with the same rhythm steps in. Pure.
@@ -101,7 +101,7 @@ const VOCABULARY = Object.fromEntries((Object.keys(COUNTED) as Table[]).map((nam
   for (const line of COUNTED[name]) {
     const [often, contours] = line.split('|');
     // very frequent rhythms leave some room for the others
-    groups.set(rhythmOf(contours.split(' ')[0]), { rhythm: rhythmOf(contours.split(' ')[0]), weight: Number(often) ** 0.85 * (contours.includes('x') ? ACROSS : 1) * (/^\d?\./.test(contours) ? LATER : 1) * Math.max(1, notesIn(contours.split(' ')[0])) ** PACE[name], contours: contours.split(' ') });
+    groups.set(rhythmOf(contours.split(' ')[0]), { rhythm: rhythmOf(contours.split(' ')[0]), weight: Number(often) ** 0.65 * (contours.includes('x') ? ACROSS : 1) * (/^\d?\./.test(contours) ? LATER : 1) * Math.max(1, notesIn(contours.split(' ')[0])) ** PACE[name], contours: contours.split(' ') });
   }
   const form = name.endsWith('Tutti') ? 'tutti' : 'solo';
   for (const m of name.startsWith('top') ? TOP[form] : BASS[form]) m.figures.forEach((x, i) => {
@@ -120,6 +120,11 @@ const PLANS: Record<Form, [string, number][]> = {
   tutti: [['ABCD', 26], ['ABAB', 9], ['AAAA', 10], ['ABCC', 10], ['AABC', 10], ['ABCB', 10], ['ABCA', 10], ['AAAB', 2], ['ABAC', 3], ['ABBB', 4], ['AABA', 4], ['ABBA', 4]],
   solo: [['AAAA', 24], ['ABCD', 18], ['AABC', 11], ['ABBB', 7], ['AAAB', 3], ['ABAB', 5], ['ABCC', 8], ['ABBC', 6], ['ABCB', 6], ['ABAC', 2], ['AABA', 5], ['ABBA', 4]],
 };
+/** The bass is much steadier than the violins. */
+const GROUND: Record<Form, [string, number][]> = {
+  tutti: [['AAAA', 40], ['AAAB', 14], ['ABAB', 10], ['AABA', 7], ['ABBB', 7], ['AABC', 7], ['ABAC', 7], ['ABCD', 6]],
+  solo: [['AAAA', 28], ['AAAB', 14], ['ABAB', 14], ['AABA', 8], ['ABBB', 9], ['AABC', 9], ['ABAC', 8], ['ABCD', 9]],
+};
 /** In a sequence every step is alike: one figure, or two in turn. */
 const STEPWISE: Record<Form, number> = { tutti: 0.35, solo: 0.6 };
 /** How often a later part takes up the theme. */
@@ -135,6 +140,8 @@ const RELATED: Record<Form, [Relation, number][]> = {
 type Relation = 'end' | 'beginning' | 'turned' | 'contrast';
 /** In a solo a part often ends with a breath before the next motif begins. */
 const BREATHS = motifs('2 2tktt', '3 4tk', '2 4t.', '3 4tt', '2 2tde.', '1 8t'), BREATH: Record<Form, number> = { tutti: 0.12, solo: 0.25 };
+/** How evenly the contours of a rhythm are used (0: all alike), and how often two of them are joined; the scores hardly ever repeat a contour of eight notes. */
+const FLAT = 0.35, SPLICED = 0.55, EVEN: Record<string, number> = { tttttttt: 4, '2tttt': 3 };
 const TRIES = 22;
 /** Of so many motifs that fit, the one that flows best is taken. */
 const GOOD = 4;
@@ -377,7 +384,9 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
   const invent = (name: Table, steady: boolean, not?: Shape): Motif => {
     const groups = VOCABULARY[name], low = name.startsWith('bass'), all = [...groups.values()].filter((g) => !low || !g.rhythm.replace(/^\d/, '').startsWith('.'));
     const draw = <T extends { weight: number }>(l: T[]): T => { let x = r() * l.reduce((n, y) => n + y.weight, 0); return l.find((y) => (x -= y.weight) < 0) ?? l[0]; };
-    const contour = (g: Group) => draw(g.contours.map((x, j) => ({ x, weight: 1 / (j + 2) }))).x;
+    const one = (g: Group) => draw(g.contours.map((x, j) => ({ x, weight: 1 / (j + 3) ** FLAT }))).x;
+    // even notes: the first crotchet of one contour and the second of another make a new one
+    const contour = (g: Group): Shape => { const x = one(g), cut = EVEN[g.rhythm]; return cut && r() < SPLICED ? x.slice(0, cut) + one(g).slice(cut) : x; };
     const a = draw(all.filter((g) => g.rhythm[0] !== '~' && g.rhythm !== '8.' && (!not || g.rhythm !== rhythmOf(not))));
     // a triplet goes on in triplets
     if (a.rhythm[0] === '*') return { figures: [contour(a)], weight: 1 };
@@ -387,7 +396,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       const pace = (y: Group) => notesIn(y.rhythm), like = all.filter((y) => y !== g && y.rhythm[0] !== '*' && Math.max(pace(y), pace(g)) <= 2 * Math.min(pace(y), pace(g)));
       return draw(like.length ? like : all);
     };
-    const plan = steady ? (r() < STEPWISE[form] ? 'A' : 'AB') : draw(PLANS[form].map(([x, weight]) => ({ x, weight }))).x;
+    const plan = steady ? (r() < STEPWISE[form] ? 'A' : 'AB') : draw((low ? GROUND : PLANS)[form].map(([x, weight]) => ({ x, weight }))).x;
     const letters: Record<string, Shape> = { A: contour(a) };
     let last = a;
     for (const y of plan) if (!(y in letters)) letters[y] = contour((last = after(last)));

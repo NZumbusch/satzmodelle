@@ -5,6 +5,7 @@ import { rightHand, type Continuo } from './ensemble';
 import type { LineNote } from './models';
 import type { Decoration } from './diminution';
 import type { Phrase } from './phrases';
+import { nextRoom } from './room';
 import { dissonances } from './score';
 import { pitch, SEQUENCES } from './sequences';
 
@@ -304,7 +305,7 @@ const SILENT = 1e-4;
 const ECHO = 0.5;
 /** dB: an echo in a soft part that fades would be lost on a phone. */
 const SOFTEST = -9;
-/** A passage as it is played: articulation, continuo, balance and dynamics. */
+/** A passage as it is played: articulation, continuo, balance and dynamics, and the room. */
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
@@ -338,5 +339,6 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
     lines = lines.map((n) => (n.start >= from && n.start < last.at + last.dur - 1e-6 ? { ...n, level: (n.level ?? 1) * ECHO, force: (n.force ?? 0) - 6 } : n));
   }
   const lift = (n: LineNote) => factor(Math.max(0, SOFTEST - (n.force ?? 0)));
-  return mix(lines, s, p.form, parts.map((y) => y.from), r).map((n) => (lift(n) === 1 ? n : { ...n, level: (n.level ?? 1) * lift(n), force: SOFTEST, ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * lift(n) } } : {}) }));
+  const room = nextRoom(r);
+  return mix(lines, s, p.form, parts.map((y) => y.from), r).map((n) => ({ ...n, room })).map((n) => (lift(n) === 1 ? n : { ...n, level: (n.level ?? 1) * lift(n), force: SOFTEST, ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * lift(n) } } : {}) }));
 }

@@ -4,6 +4,7 @@
 import type { LineNote } from './models';
 import { chordal, orchestrate, playedInRole, strings } from './ensemble';
 import { kept, measured, quality } from './quality';
+import { roomOf, type Room } from './room';
 import type { SampleSet } from './sampledata';
 import { playChord, playInRole, type Instrument, type Voice } from './sampler';
 import { stage, type Stage } from './stage';
@@ -70,7 +71,7 @@ interface Clip { parts: { at: number; sound: Promise<AudioBuffer> }[]; /** compu
 const clips = new Map<string, Clip>();
 /** So few notes, like a chord that was tapped, are no work and sound at once. */
 export const FEW = 12;
-const keyOf = (inst: Instrument, m: Music, rate: number) => JSON.stringify([inst.voice, rate, m]);
+const keyOf = (inst: Instrument, m: Music, rate: number, room: Room) => JSON.stringify([inst.voice, rate, m, room]);
 /** The clip that is heard is calculated first. */
 let wanted: string | null = null, working = Promise.resolve();
 const waiting: { key: string; run: () => Promise<void> }[] = [];
@@ -84,7 +85,7 @@ function work() {
 
 /** The sound of some music; what was heard or prepared before is there at once. `now`: it is about to be played. */
 export function clip(inst: Instrument, music: Music, rate: number, now: boolean): Clip {
-  const key = keyOf(inst, music, rate);
+  const room = roomOf(music.lines, now), key = keyOf(inst, music, rate, room);
   if (now) wanted = key;
   const have = clips.get(key);
   if (have) {
@@ -98,7 +99,7 @@ export function clip(inst: Instrument, music: Music, rate: number, now: boolean)
     waiting.push({ key, run: async () => {
       const begin = performance.now();
       try {
-        const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate), out = stage(ctx, ctx.destination, inst.voice, level);
+        const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate), out = stage(ctx, ctx.destination, inst.voice, level, room);
         for (const e of own) e.play(ctx, out, e.at - at);
         const sound = await ctx.startRendering();
         spent += (performance.now() - begin) / 1000;
