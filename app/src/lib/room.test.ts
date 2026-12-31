@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LineNote } from './models';
-import { DEFAULT_ROOM, chooseRoom, nextRoom, roomOf } from './room';
+import { DEFAULT_ROOM, DEFAULT_TUNES, chooseRoom, chooseTunes, nextRoom, roomOf, tuneOf } from './room';
 
 const note = (room?: LineNote['room']): LineNote => ({ midi: 60, l: 35, start: 0, dur: 1, role: 'top', ...(room ? { room } : {}) });
 afterEach(() => chooseRoom(DEFAULT_ROOM));
@@ -21,5 +21,11 @@ describe('rooms', () => {
     expect(roomOf([note(room)])).toEqual(room);
     expect(roomOf([note(room)], true)).toEqual(room);
     expect(roomOf([])).toEqual(room);
+  });
+  it('each hall has its own reverberation and bass', () => {
+    chooseTunes({ ...DEFAULT_TUNES, church: { wet: 40, bass: 4 } });
+    expect(tuneOf('church')).toEqual({ wet: 40, bass: 4 });
+    expect(tuneOf('concert')).toEqual({ wet: 100, bass: 0 });
+    chooseTunes(DEFAULT_TUNES);
   });
 });

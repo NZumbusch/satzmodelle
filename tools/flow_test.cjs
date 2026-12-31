@@ -869,6 +869,27 @@ const tests = {
     await check();
   },
 
+  async 'settings: reverberation and bass of each hall, with a sample'(p) {
+    await button(p, 'Einstellungen').click();
+    await button(p, 'Barockensemble').click();
+    const halls = p.getByRole('group', { name: 'Hall und Bass anpassen' });
+    await halls.getByRole('button', { name: 'Barockkirche' }).click();
+    await button(p, 'Stopp').waitFor();
+    await p.getByRole('slider', { name: 'Hall' }).fill('40');
+    await p.getByRole('slider', { name: 'Bass' }).fill('5');
+    await p.locator('output', { hasText: '+5 dB' }).waitFor();
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+    await button(p, 'Stopp').click();
+    await halls.getByRole('button', { name: 'Konzertsaal' }).click();
+    await p.locator('output', { hasText: '100 %' }).waitFor();
+    await p.reload();
+    await button(p, 'Einstellungen').click();
+    await halls.getByRole('button', { name: 'Barockkirche' }).click();
+    await p.locator('output', { hasText: '40 %' }).waitFor();
+    await button(p, 'Zurücksetzen').click();
+    await p.locator('output', { hasText: '100 %' }).waitFor();
+  },
+
   async 'browser version: runs offline, with its instruments'(p) {
     // everything is kept: the app itself and all samples
     const samples = fs.readdirSync(path.join(dir, 'samples'), { recursive: true }).filter((f) => f.endsWith('.mp3')).length;

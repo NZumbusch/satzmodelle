@@ -8,6 +8,15 @@ export interface Room { hall: Hall; /** second violins opposite the first ones, 
 /** What the user chooses; `changing`: another one for each passage. */
 export type RoomChoice = { [K in keyof Room]: Room[K] | 'changing' };
 export const DEFAULT_ROOM: RoomChoice = { hall: 'changing', seats: 'changing', from: 'changing' };
+/** What the user changes in the sound of a hall: its reverberation in percent, the bass of the passages in dB. */
+export interface Tune { wet: number; bass: number }
+export type Tunes = Record<Hall, Tune>;
+export const AS_BUILT: Tune = { wet: 100, bass: 0 }, DEFAULT_TUNES: Tunes = { concert: AS_BUILT, chamber: AS_BUILT, church: AS_BUILT };
+export const TUNE_RANGE = { wet: [0, 150, 10], bass: [-6, 8, 1] } as const;
+let tunes = DEFAULT_TUNES;
+export const chooseTunes = (x: Tunes) => { tunes = Object.fromEntries(HALLS.map((h) => [h, { ...x[h] }])) as Tunes; };
+export const tuneOf = (hall: Hall): Tune => tunes[hall];
+
 /** How often each comes, where it changes: mostly the clearest hall, seldom the church. */
 const OFTEN: { [K in keyof Room]: [Room[K], number][] } = {
   hall: [['concert', 0.5], ['chamber', 0.32], ['church', 0.18]],

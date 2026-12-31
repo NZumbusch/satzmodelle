@@ -3,7 +3,7 @@
 // violin museum in Cremona and of a baroque church there.
 import type { SampleSet } from './sampledata';
 import type { Quality } from './quality';
-import { roomOf, type Hall, type Room } from './room';
+import { roomOf, tuneOf, type Hall, type Room, type Tune } from './room';
 import type { Voice } from './sampler';
 
 /** The place where an instrument sounds; `desk`: further players of a group beside the first ones, null where the device is too slow for them. */
@@ -112,7 +112,7 @@ function floor(ctx: BaseAudioContext): AudioBuffer {
 export const dry = (out: AudioNode): Stage => (_, desk = 0) => (desk ? null : out);
 
 /** Builds the stage; a place is only set up when somebody plays there. */
-export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quality: Quality = 'full', where: Room = roomOf()): Stage {
+export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quality: Quality = 'full', where: Room = roomOf(), tune: Tune = tuneOf(where.hall)): Stage {
   if (!hasHall(voice)) return dry(out);
   const all = ctx.createGain();
   all.gain.value = LEVEL * FILES[where.hall].level * HEARD[where.from].level;
@@ -138,7 +138,7 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     const input = ctx.createConvolver(), wet = ctx.createGain();
     input.normalize = false;
     input.buffer = quality === 'light' ? short(ctx, response) : response;
-    wet.gain.value = (much * share) / loud;
+    wet.gain.value = (much * share * tune.wet) / 100 / loud;
     input.connect(wet);
     if (low) {
       const f = ctx.createBiquadFilter();

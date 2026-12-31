@@ -7,7 +7,7 @@ import { compareConcerts, type Dictation, type DictationLimits, type StoredConce
 import { convertSettings } from './legacy';
 import { DEFAULT_DEGREES, type DegreeSettings } from './degrees';
 import { DEFAULT_MODELS, type ModelSettings, type Tempo } from './models';
-import { chooseRoom, DEFAULT_ROOM, type RoomChoice } from './room';
+import { chooseRoom, chooseTunes, DEFAULT_ROOM, DEFAULT_TUNES, type RoomChoice, type Tunes } from './room';
 import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_LEVELS, type Difficulty, type HearingKind } from './levels';
 import type { HearingRound } from './rounds';
@@ -30,6 +30,7 @@ export interface Settings {
   /** how much the device calculates for it, see quality.ts */
   quality: QualityChoice;
   /** the hall, the seats of the players and of the listener */ room: RoomChoice;
+  /** reverberation and bass, for each hall */ tunes: Tunes;
   /** the start screen: last way to start, selection, size of a session (0 = all), exam conditions */
   start: SessionKind;
   filter: Filter;
@@ -69,6 +70,7 @@ const DEFAULTS: Settings = {
   synthVoice: 'piano',
   quality: 'auto',
   room: DEFAULT_ROOM,
+  tunes: DEFAULT_TUNES,
   start: 'today',
   filter: DEFAULT_FILTER,
   sessionSize: 10,
@@ -122,10 +124,12 @@ function load(): Settings {
 export const settings = $state<Settings>(load());
 chooseQuality(settings.quality);
 chooseRoom(settings.room);
+chooseTunes(settings.tunes);
 
 export function saveSettings() {
   chooseQuality(settings.quality);
   chooseRoom(settings.room);
+  chooseTunes(settings.tunes);
   try {
     localStorage.setItem(KEY, JSON.stringify($state.snapshot(settings)));
   } catch {

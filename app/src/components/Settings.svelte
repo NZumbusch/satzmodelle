@@ -6,6 +6,7 @@
   import { hasHall } from '../lib/stage';
   import { playCadence } from '../lib/cadence';
   import type { I18nKey } from '../lib/i18n';
+  import HallTuner from './HallTuner.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import { ask } from '../lib/dialog.svelte';
   import type { HintId } from '../lib/types';
@@ -116,6 +117,7 @@
         </div>
       {/each}
       <p class="muted small">{t('set.room.desc')}</p>
+      <HallTuner />
     {/if}
     <h2 class="sub">{t('set.quality')}</h2>
     <div class="row" role="group" aria-label={t('set.quality')}>

@@ -196,6 +196,7 @@ follow from that and from feedback while using it on a tablet.
   Cremona). The second violins sit opposite the first ones or beside them, the listener near or further back. By default all three
   change from passage to passage, mostly the concert hall and seldom the church; the settings fix each of them. A passage keeps its
   room when it is heard again. The church is shortened and less of it is heard, most of all in the low notes, so that the bass stays clear from the back too.
+  The settings change the reverberation and the bass of each hall, on top of the level of difficulty; a sample passage plays the change.
   A violone plays an octave below the cellos in a tutti. Width and low end were set by measuring against recordings of
   eleven baroque concertos; the melody stays in front of the bass.
 - **The sound is set by measuring, not by taste.** The whole is compared with eleven recorded concertos in some 80 respects (tone,
