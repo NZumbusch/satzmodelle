@@ -127,7 +127,7 @@ follow from that and from feedback while using it on a tablet.
   softer, a new motif begins firmly after a tiny breath; chords with a tritone get more bow, the ones they go to less. Sizes
   follow the rules of Friberg and Sundberg (KTH), without their changes of tempo.
 - **Strokes bite and rustle** (`coloured` and `rustle` in `sampler.ts`): compared with eleven recordings, the overtones of the samples stood
-  too still. Of eight remedies tried singly only two helped: some noise of bow and breath, which clean samples lack, and an edge that is brighter at the
+  too still. Of seven remedies tried singly only two helped: some noise of bow and breath, which clean samples lack, and an edge that is brighter at the
   beginning of each stroke than after it. Uneven loudness, more wandering pitch and a second set of body resonances made no difference.
 - **The balance follows the texture**: what moves most leads, the same rhythm goes along, repeated and held notes stay behind.
   The bass never steps back. Repeated quick notes differ slightly in recording, loudness and pitch; the tempo stays strict.
