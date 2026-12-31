@@ -131,16 +131,16 @@ function trilled(n: LineNote): LineNote[] {
 }
 
 /**
- * Articulation and stress: repeated and leaping quavers are detached, as bows and quills do; semiquavers stay bound.
+ * Articulation and stress: repeated and leaping crotchets and quavers are detached, as bows and quills do; semiquavers stay bound.
  * Bar lines weigh most, then the middle of the bar, then crotchets. The written lengths are kept.
  */
 export function phrased(lines: LineNote[], triple = false): LineNote[] {
   const all = lines.flatMap(trilled);
   return all.map((n, i) => {
-    const next = all.slice(i + 1).find((x) => x.role === n.role), quaver = n.dur > 0.2 && n.dur < 0.3;
-    const gate = quaver && next && Math.abs(next.l - n.l) !== 1 ? 0.72 : 1;
+    const next = all.slice(i + 1).find((x) => x.role === n.role), apart = next && Math.abs(next.l - n.l) !== 1;
+    const gate = !apart || n.quick ? 1 : n.dur > 0.2 && n.dur < 0.3 ? 0.62 : n.dur > 0.45 && n.dur < 0.55 ? 0.75 : 1;
     const at = (t: number) => Math.abs(n.start / t - Math.round(n.start / t)) < 1e-6;
-    const stress = at(triple ? 1.5 : 2) ? 1.12 : !triple && at(1) ? 1.06 : at(0.5) ? 1 : at(0.25) ? 0.9 : 0.82;
+    const stress = at(triple ? 1.5 : 2) ? 1.26 : !triple && at(1) ? 1.12 : at(0.5) ? 1 : at(0.25) ? 0.84 : 0.76;
     return { ...n, gate, level: (n.level ?? 1) * stress * LOUDER };
   });
 }
@@ -180,7 +180,7 @@ export function textured(lines: LineNote[], parts: number[]): LineNote[] {
 }
 
 /** dB: how far a part swells and comes back, how far the last one grows to its close, how a suspension weighs and how it resolves. */
-const LINE = 1.6, CLOSE = 1.8, LEAN = 1.8, RELAX = -1.8;
+const LINE = 2.6, CLOSE = 2.6, LEAN = 1.8, RELAX = -1.8;
 /** dB: keeps the average, and leaves room so that the limiter only meets the rare highest peaks. */
 const CALM = -0.9, ROOM = -1.8;
 /** How the quick notes of a solo are bowed or tongued: all apart, in pairs, or two bound and two apart. */
@@ -255,6 +255,8 @@ const HIGH_HAND = 77;
 /** Not heard, but a chord of the keyboard that begins with the note still is. */
 const SILENT = 1e-4;
 const ECHO = 0.5;
+/** dB: an echo in a soft part that fades would be lost on a phone. */
+const SOFTEST = -13;
 /** A passage as it is played: articulation, continuo, balance and dynamics. */
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
@@ -288,5 +290,6 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
     const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];
     lines = lines.map((n) => (n.start >= from && n.start < last.at + last.dur - 1e-6 ? { ...n, level: (n.level ?? 1) * ECHO, force: (n.force ?? 0) - 6 } : n));
   }
-  return mix(lines, s, p.form, parts.map((y) => y.from), r);
+  const lift = (n: LineNote) => factor(Math.max(0, SOFTEST - (n.force ?? 0)));
+  return mix(lines, s, p.form, parts.map((y) => y.from), r).map((n) => (lift(n) === 1 ? n : { ...n, level: (n.level ?? 1) * lift(n), force: SOFTEST, ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * lift(n) } } : {}) }));
 }
