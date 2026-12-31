@@ -9,7 +9,7 @@ const FADE = 0.85, LAST = 30, ENOUGH = 3, TWICE = 2, WEAK = 0.25;
 /** A cause says more than the thing it happened to. */
 const CAUSE = 1.3;
 
-export interface Next { drill: Drill; /** wrong of all occasions lately */ wrong: number; n: number; /** exercises in which it showed, latest first */ kinds: HearingKind[]; weight: number; /** something asked: what it was mistaken for */ item?: RoundItem }
+export interface Next { drill: Drill; /** wrong of all occasions lately */ wrong: number; n: number; /** exercises in which it showed, latest first */ kinds: HearingKind[]; weight: number; /** share of errors, 0–1, recent rounds first */ share: number; /** something asked: what it was mistaken for */ item?: RoundItem }
 
 const newest = (rounds: HearingRound[]) => [...rounds].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 interface Seen { r: HearingRound; x: RoundItem }
@@ -28,7 +28,7 @@ function next(id: Cause, list: Seen[]): Next | null {
   const own = list.filter(({ x }) => x.ok < x.n), kinds = [...new Set(own.map(({ r }) => r.kind))];
   return {
     drill: { id, kind: own[0].r.kind, level: own[0].r.level, pairs: Object.entries(pairs).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k]) => k.split('>') as [string, string]) },
-    wrong: bad, n: all, kinds, weight: CAUSE * (wrong / n) * (all / (all + ENOUGH)),
+    wrong: bad, n: all, kinds, share: wrong / n, weight: CAUSE * (wrong / n) * (all / (all + ENOUGH)),
   };
 }
 
@@ -43,7 +43,7 @@ export function plan(rounds: HearingRound[], max = 3): Next[] {
     || (x.kind === 'chord' && have.has('related')) || (x.kind === 'phrase' && have.has('passmodels'))))
     .map((x): Next => ({
       drill: { id: x.item.id, kind: x.kind, level: x.level, pairs: mixedUp(x.item).slice(0, 3).map(([k]) => [x.item.id, k]) },
-      wrong: x.item.n - x.item.ok, n: x.item.n, kinds: [x.kind], weight: x.share * (x.item.n / (x.item.n + ENOUGH)), item: x.item,
+      wrong: x.item.n - x.item.ok, n: x.item.n, kinds: [x.kind], share: x.share, weight: x.share * (x.item.n / (x.item.n + ENOUGH)), item: x.item,
     }));
   // the same degree in two exercises, or two causes practised the same way with the same pair, once
   const out: Next[] = [];

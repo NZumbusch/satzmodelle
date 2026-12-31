@@ -24,7 +24,7 @@
   import { tally, type HearingRound } from '../lib/rounds';
   import type { Run } from '../lib/running';
   import { lib, saveSettings, settings, t } from '../lib/state.svelte';
-  import { needs } from '../lib/weak';
+  import { tunedNeed } from '../lib/tune';
 
   let { setup, level, speed = false, run, onleave }: { setup: HearingSetup; level: Difficulty; /** one play, answered as soon as possible */ speed?: boolean; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
   /** `early`: against the clock, tapped while the chords before the model still sounded */
@@ -88,7 +88,7 @@
   const empty = (x: ModelQuestion): Answer => ({ model: null, family: null, bass: x.bass.map(() => null), seconds: null, early: false });
   function start() {
     const list = setup.drill ? drillModels($state.snapshot(setup) as HearingSetup).map((x, i) => voiced(i < PLAIN ? x : hidden(x)))
-      : modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, 10, settings.focus ? needs(lib.rounds, kind) : undefined).map((x) => voiced(hidden(x)));
+      : modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, 10, settings.focus ? tunedNeed(lib.rounds, kind, familyOnly) : undefined).map((x) => voiced(hidden(x)));
     round.begin(list, list.map(empty));
   }
   /** what a question counts as */

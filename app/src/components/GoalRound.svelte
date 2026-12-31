@@ -13,18 +13,18 @@
   import { Round, silence, sound } from '../lib/listening.svelte';
   import { beatIn } from '../lib/metre';
   import { arrange, bassInFront } from '../lib/mix';
-  import { shuffle } from '../lib/need';
+  import { comeBack, shuffle } from '../lib/need';
   import { excerpt, goalId, relatedKey, spelledKeyName, type Phrase } from '../lib/phrases';
   import { tally, type HearingRound } from '../lib/rounds';
   import type { Run } from '../lib/running';
   import { pitch } from '../lib/sequences';
   import { lib, settings, t } from '../lib/state.svelte';
-  import { needs } from '../lib/weak';
+  import { partner, tunedRound } from '../lib/tune';
 
   let { setup, level, run, onleave }: { setup: HearingSetup; level: Difficulty; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
   type Asked = Question & { phrase: Phrase };
   const s = $derived(setup.degrees), beat = $derived(paceOf(s));
-  const FOLLOWING = 5;
+  const FOLLOWING = 5, BACK = 2;
   let plain = $state(false), front = $state(false);
 
   // svelte-ignore state_referenced_locally
@@ -46,7 +46,7 @@
 
   const played = (x: Question): Asked => ({ ...x, phrase: { ...x.phrase!, lines: arrange(x.phrase!, setup.mix, s.decoration ?? 'none', settings.synthVoice === 'ensemble') } });
   function start() {
-    const list = (setup.drill ? drillRound(setup.drill, $state.snapshot(s)) : makeRound($state.snapshot(s), Math.random, undefined, settings.focus ? needs(lib.rounds, 'goal') : undefined)).map(played);
+    const list = (setup.drill ? drillRound(setup.drill, $state.snapshot(s)) : settings.focus ? tunedRound($state.snapshot(s), lib.rounds) : makeRound($state.snapshot(s))).map(played);
     round.begin(list, list.map(() => ({ step: null })));
   }
   /** Five more, most of them to the key that was missed. */
@@ -69,6 +69,10 @@
     round.checked = true;
     const by = tally(round.list.slice(0, round.done).map((x, i) => ({ id: x.key.minor ? 'minor' : 'major', ok: round.answers[i].step === goalOf(x) })));
     round.save({ ok: count, items: $state.snapshot(items) as HearingRound['items'], by }, { kind: 'goal', phrase: slim(q.phrase), decorated, beat: beatIn(q.phrase, beat), right, given: step });
+    if (right || !settings.focus || setup.drill || round.back.length >= BACK) return;
+    // a few questions later one that begins alike and goes where this one was taken to go
+    const i = comeBack(round.list.map((_, k) => k), round.at, round.back), goal = goalOf(q);
+    if (i !== null) round.replace(i, played(partner(q, { id: goal && step ? 'wronggoal' : goal ? 'missed' : 'staying', share: 0.5, pairs: [[name(q, goal), name(q, step)]] }, $state.snapshot(s))), { step: null });
   }
 </script>
 

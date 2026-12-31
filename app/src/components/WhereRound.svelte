@@ -17,13 +17,14 @@
   import { beatIn } from '../lib/metre';
   import { arrange } from '../lib/mix';
   import type { LineNote } from '../lib/models';
+  import { comeBack } from '../lib/need';
   import { noteOf, withBass } from '../lib/ownbass';
   import { PACE, excerpt, goalId, relatedKey, spelledKeyName } from '../lib/phrases';
   import { tally, type HearingRound } from '../lib/rounds';
   import type { Run } from '../lib/running';
   import { pitch } from '../lib/sequences';
   import { lib, settings, t } from '../lib/state.svelte';
-  import { needs } from '../lib/weak';
+  import { tunedNeed } from '../lib/tune';
   import { readingOf, untilStop, whereRound, type WhereQuestion } from '../lib/where';
 
   let { setup, level, run, onleave }: { setup: HearingSetup; level: Difficulty; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
@@ -31,7 +32,7 @@
   interface Answer { degree: number | null; away: boolean | null; target: number | null }
   const s = $derived(setup.phrases), beat = $derived(PACE[s.tempo]);
   const modulating = $derived(s.form !== 'tutti');
-  const DEGREES = [1, 2, 3, 4, 5, 6, 7], FOLLOWING = 5;
+  const DEGREES = [1, 2, 3, 4, 5, 6, 7], FOLLOWING = 5, BACK = 2;
   /** the whole passage instead of its last chords */
   let whole = $state(false);
 
@@ -58,15 +59,19 @@
   const heard = (x: WhereQuestion): Asked => ({ ...x, lines: untilStop(arrange(x.phrase, setup.mix, s.decoration, settings.synthVoice === 'ensemble'), x) });
   const empty = (): Answer => ({ degree: null, away: null, target: null });
   function start() {
-    const list = whereRound($state.snapshot(s), setup.degrees.mode, Math.random, undefined, settings.focus ? needs(lib.rounds, 'where') : undefined).map(heard);
+    const list = whereRound($state.snapshot(s), setup.degrees.mode, Math.random, undefined, settings.focus ? tunedNeed(lib.rounds, 'where') : undefined).map(heard);
     round.begin(list, list.map(empty));
+  }
+  /** One or more that stop on the same degree or in the same key, whichever was missed. */
+  function similar(n: number) {
+    const keyMissed = modulating && a!.target !== sol!.target;
+    const need = keyMissed ? { [sol!.away ? 'away' : 'home']: 8, [sol!.away ? goalId(q!.phrase.key.minor, sol!.target) : 'home']: 30 } : { [sol!.degree]: 60, [sol!.away ? 'away' : 'home']: 4 };
+    return whereRound({ ...$state.snapshot(s), form: q!.phrase.form }, q!.phrase.key.minor ? 'minor' : 'major', Math.random, n, need).map(heard);
   }
   /** Five more that stop on the same degree or in the same key, whichever was missed. */
   function follow() {
     if (!q || !a || !sol) return;
-    const keyMissed = modulating && a.target !== sol.target;
-    const need = keyMissed ? { [sol.away ? 'away' : 'home']: 8, [sol.away ? goalId(q.phrase.key.minor, sol.target) : 'home']: 30 } : { [sol.degree]: 60, [sol.away ? 'away' : 'home']: 4 };
-    const list = whereRound({ ...$state.snapshot(s), form: q.phrase.form }, q.phrase.key.minor ? 'minor' : 'major', Math.random, FOLLOWING, need).map(heard);
+    const list = similar(FOLLOWING);
     round.follow(list, list.map(empty));
   }
 
@@ -124,6 +129,8 @@
     }));
     round.save({ ok: count, items: $state.snapshot(items) as HearingRound['items'], by, why: tally(round.list.slice(0, round.done).flatMap((_, i) => judged(i).why)) },
       { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: beatIn(q.phrase, beat), right, stop: q.stop, degree: r.degree, away: r.away, key: r.key, ...(also ? { also: { degree: also.degree, key: also.key } } : {}), given: $state.snapshot(a) as Answer });
+    const i = right || !settings.focus || round.back.length >= BACK ? null : comeBack(round.list.map((_, k) => k), round.at, round.back);
+    if (i !== null) round.replace(i, similar(1)[0], empty());
   }
 </script>
 

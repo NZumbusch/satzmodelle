@@ -96,6 +96,7 @@ backup imported twice give the same attempts.
 | `need.ts`, `weak.ts` | weak spots in listening (pure, tested): weights that let them come more often and mistakes that come back in a round; the list in *Fortschritt*, also major/minor, tutti/solo, root position/inversion (`by` in a round) |
 | `mistakes.ts` | why an answer was wrong (pure, tested): causes from the solution, stored as `why` in a round, or read from the items of older rounds |
 | `drills.ts` | rounds on one mistake (pure, tested): settings and questions; such a round carries `drill` and does not count in the standing |
+| `tune.ts` | ordinary rounds that follow the latest mistakes: weights across exercises, questions made for a cause (pure, tested) |
 | `plan.ts` | *Fortschritt* (pure, tested): what to practise next, what has become better, how secure each exercise is |
 | `examples.ts` | questions of the last 40 listening rounds for the history: in the store `examples`, only on this device, not in the backup or on Drive |
 | `markers.ts` | markers per track, sections between markers |

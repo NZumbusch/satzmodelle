@@ -8,6 +8,7 @@ import { DEFAULT_MODELS } from './models';
 import { DEFAULT_PHRASES, relatedKey } from './phrases';
 import { better, mainCause, plan, standings } from './plan';
 import { tally, type HearingRound } from './rounds';
+import { partner, tunedNeed, tunedRound, tunesOf } from './tune';
 import { whereRound } from './where';
 
 function random(seed: number) {
@@ -152,3 +153,43 @@ describe('rounds on one mistake', () => {
     }
   });
 });
+
+describe('ordinary rounds lean towards the mistakes', () => {
+  const why = (id: string, ok: number, bad: number, given?: string) => tally([...times(ok, { id, ok: true }), ...times(bad, { id, ok: false, given })]);
+  const missed = [round('goal', 1, { items: tally([...times(4, { id: 'major-2', ok: false, given: 'home' }), { id: 'major-2', ok: true }]) })];
+  it('what one exercise shows counts in the others', () => {
+    for (const kind of ['progression', 'where', 'goal'] as const) { const need = tunedNeed(missed, kind); expect(need.away).toBeGreaterThan(3); expect(need['major-2']).toBeGreaterThan(3); }
+    const model = [round('model', 1, { items: tally([...times(4, { id: 'monte', ok: false, given: 'fifths7' }), { id: 'monte', ok: true }]) })];
+    expect(tunedNeed(model, 'speed', true)).toMatchObject({ up: expect.any(Number), falling: expect.any(Number) });
+    expect(tunedNeed([], 'where')).toEqual({});
+  });
+  it('a partner begins in the same key and differs in what was missed', () => {
+    for (const q of asked.slice(0, 8)) {
+      const p = partner(q, { id: 'missed', share: 0.5, pairs: [['major-2', 'home']] }, hard, random(1));
+      expect(p.phrase!.key).toEqual(q.phrase!.key);
+      expect(!!p.target).toBe(!q.target);
+    }
+    const two = progressionTo(2), p = partner(two, { id: 'wronggoal', share: 0.5, pairs: [['major-2', 'major-6']] }, hard, random(1));
+    expect(p.target).not.toBe(2);
+    expect(p.target).toBeGreaterThan(0);
+  });
+  it('is easier while it goes wrong often, harder when it hardly does', () => {
+    const s = setupFor('progression', 'expert', own).degrees, q = home[0], at = (share: number) => partner(q, { id: 'chordtone', share, pairs: [] }, { ...s, length: 5 }, random(2));
+    expect(at(0.3).accepted.length).toBe(6);
+    expect(at(0.8).accepted.length).toBe(5);
+  });
+  it('changes some questions only, and nothing the level does not have', () => {
+    const list = [round('progression', 1, { why: [...why('oldkey', 1, 4, 'major-2>home'), ...why('sign', 1, 4), ...why('chordtone', 1, 4)] })];
+    expect(tunesOf(list, hard).length).toBe(2);
+    const easy = setupFor('progression', 'easy', own).degrees;
+    expect(tunesOf(list, easy)).toEqual([]);
+    expect(tunedRound(easy, list, random(1)).every((q) => !q.target && q.accepted.length === easy.length)).toBe(true);
+    for (let i = 0; i < 4; i++) {
+      const l = tunedRound(hard, list, random(i)), gone = l.filter((q) => q.target).length;
+      expect(l.length).toBe(10);
+      expect(gone).toBeGreaterThanOrEqual(3);
+      expect(gone).toBeLessThanOrEqual(9);
+    }
+  });
+});
+function progressionTo(target: number) { return makeRound({ ...hard, mode: 'major' }, random(6), 40).find((q) => q.target === target)!; }

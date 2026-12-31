@@ -68,13 +68,13 @@ export function drillSetup(d: Drill, levels: Record<HearingKind, Difficulty>, ow
 }
 
 /** The first of some tries that fits, else the last one. */
-function suited<T>(make: () => T, fits: (x: T) => boolean): T {
+export function suited<T>(make: () => T, fits: (x: T) => boolean): T {
   let x = make();
   for (let i = 1; i < TRIES && !fits(x); i++) x = make();
   return x;
 }
 /** Of some tries the one whose bass goes the same way for longest: two questions that differ just where it matters. */
-function alike(make: () => Question, other: Question): Question {
+export function alike(make: () => Question, other: Question): Question {
   const same = (x: Question) => { let i = 0; while (i < x.accepted.length && x.accepted[i][0] === other.accepted[i]?.[0]) i++; return i; };
   return Array.from({ length: PARTNERS }, make).reduce((a, b) => (same(b) > same(a) ? b : a));
 }

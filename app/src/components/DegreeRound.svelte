@@ -22,12 +22,12 @@
   import { tally, type HearingRound } from '../lib/rounds';
   import type { Run } from '../lib/running';
   import { lib, saveSettings, settings, t } from '../lib/state.svelte';
-  import { needs } from '../lib/weak';
+  import { partner, tunedRound } from '../lib/tune';
 
   let { setup, level, run, onleave }: { setup: HearingSetup; level: Difficulty; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'], ALL = [1, 2, 3, 4, 5, 6, 7];
   const FIGURES = { root: '', sixth: '6', seventh: '7', sixfive: '6/5', second: '4/2' };
-  const FOLLOWING = 5;
+  const FOLLOWING = 5, BACK = 2;
   const u = $derived(setup.degrees), beat = $derived(paceOf(u));
   // svelte-ignore state_referenced_locally
   const kind = setup.degrees.kind;
@@ -60,7 +60,7 @@
 
   const played = (x: Question): Question => (x.phrase ? { ...x, phrase: { ...x.phrase, lines: arrange(x.phrase, setup.mix, u.decoration ?? 'none', settings.synthVoice === 'ensemble') } } : x);
   function start() {
-    const list = (setup.drill ? drillRound(setup.drill, $state.snapshot(u)) : makeRound($state.snapshot(u), Math.random, ROUND, settings.focus ? needs(lib.rounds, kind) : undefined)).map(played);
+    const list = (setup.drill ? drillRound(setup.drill, $state.snapshot(u)) : settings.focus ? tunedRound($state.snapshot(u), lib.rounds) : makeRound($state.snapshot(u), Math.random, ROUND)).map(played);
     round.begin(list, list.map(emptyAnswer));
   }
   /** Five more with what was missed: the degree and what it was taken for, or progressions with the missed degrees or a modulation. */
@@ -98,6 +98,12 @@
       return [{ id: x.key.minor ? 'minor' : 'major', ok }, ...(x.kind === 'chord' ? [{ id: inverted ? 'inverted' : 'root', ok }] : [])];
     }));
     round.save({ ok: right, items: $state.snapshot(items) as HearingRound['items'], by, ...(kind === 'progression' ? { why: tally(round.list.slice(0, round.done).flatMap((x, i) => judged(x, round.answers[i]).why)) } : {}) });
+    const missed = kind === 'progression' && settings.focus && !setup.drill ? judged(q, a).why.find((x) => !x.ok) : undefined;
+    if (missed) {
+      // the same trap again a few questions later, in other clothes
+      const i = comeBack(round.list.map((_, k) => k), round.at, round.back);
+      if (i !== null && round.back.length < BACK) { const x = played(partner(q, { id: missed.id, share: 0.5, pairs: missed.given ? [missed.given.split('>') as [string, string]] : [] }, $state.snapshot(u))); round.replace(i, x, emptyAnswer(x)); }
+    }
     if (settings.focus && kind !== 'progression' && !check(q, a, modulation).all) {
       const i = comeBack(round.list.map((x) => x.accepted[0][0]), round.at, round.back), x = again(q, $state.snapshot(u));
       if (i !== null) round.replace(i, x, emptyAnswer(x));

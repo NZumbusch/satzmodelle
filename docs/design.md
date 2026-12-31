@@ -185,6 +185,10 @@ follow from that and from feedback while using it on a tablet.
   missed, and for Satzmodelle movement, name or variant. The solution says it in a sentence.
 - **A cause has its own round** (*Gezielt üben*, eight questions): not the same question again, but the one thing by itself in one key,
   then next to what it is confused with, then as difficult as the person's level. Afterwards an ordinary round asks it unexpectedly.
+- **Ordinary rounds lean towards the mistakes without saying so** (`tune.ts`, the switch *Schwächen öfter üben*): what one exercise shows
+  counts in the others; up to four of ten questions are made for the latest causes, mostly as a partner that begins alike and differs just where it
+  went wrong, never next to each other. Often wrong: fewer figures. Hardly any more: longer. Just learnt: asked once more. A mistake also
+  comes back in another shape in the same round. Nothing appears that the level does not have.
 - ***Fortschritt* answers one question first: what to practise next**, at most three things with a button. Then each exercise in one
   line (level, secure or not, rising or falling); all other numbers open on a tap. The three tabs are built alike.
 - **Solos modulate as often to each key as in the scores**: counted in 227 fast movements, where about 80 % of

@@ -14,7 +14,7 @@
   import type { Run } from '../lib/running';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { lib, settings, t } from '../lib/state.svelte';
-  import { needs } from '../lib/weak';
+  import { tunedNeed } from '../lib/tune';
 
   let { setup, level, run, onleave }: { setup: HearingSetup; level: Difficulty; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
   const s = $derived(setup.phrases), beat = $derived(PACE[s.tempo]);
@@ -37,7 +37,7 @@
   // the plain version keeps an even balance, so that everything can be heard
   const played = (x: Phrase) => ({ ...x, lines: arrange(x, setup.mix, s.decoration, settings.synthVoice === 'ensemble') });
   function start() {
-    const list = phraseRound({ ...$state.snapshot(s), need: settings.focus ? needs(lib.rounds, 'phrase') : undefined }, setup.degrees.mode).map(played);
+    const list = phraseRound({ ...$state.snapshot(s), need: settings.focus ? tunedNeed(lib.rounds, 'phrase') : undefined }, setup.degrees.mode).map(played);
     round.begin(list, list.map(() => ({ bass: null, models: null })));
   }
   /** Five more of the same form with the sequences of this one. */
