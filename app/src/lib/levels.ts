@@ -7,6 +7,8 @@ import { SEQUENCES, WEIGHT } from './sequences';
 
 export type HearingKind = DegreeSettings['kind'];
 export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'speed', 'goal', 'where', 'phrase'];
+/** How the menu groups them; against the clock is a switch of the Satzmodelle. */
+export const GROUPS = [{ id: 'notes', kinds: ['bass', 'chord', 'progression'] }, { id: 'models', kinds: ['model'] }, { id: 'passages', kinds: ['phrase', 'where', 'goal'] }] as const satisfies { id: string; kinds: HearingKind[] }[];
 /** Exercises on the Satzmodelle, and on passages. */
 export const isModel = (k: HearingKind): k is 'model' | 'speed' => k === 'model' || k === 'speed';
 export const isPassage = (k: HearingKind): k is 'phrase' | 'where' => k === 'phrase' || k === 'where';

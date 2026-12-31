@@ -1,13 +1,12 @@
 <script lang="ts">
   // The solution of a passage: its parts with their scores, each can be heard.
   import Score from './Score.svelte';
-  import { playSounds } from '../lib/cadence';
+  import { now, sound } from '../lib/listening.svelte';
   import { bassInFront } from '../lib/mix';
   import type { LineNote } from '../lib/models';
   import { excerpt, type Part, type Phrase } from '../lib/phrases';
-  import { pauseActive } from '../lib/playback';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { settings, t } from '../lib/state.svelte';
+  import { t } from '../lib/state.svelte';
 
   let { p, beat, decorated, until, onswitch, name, plain = $bindable(false), front = $bindable(false) }: {
     p: Phrase; /** seconds of a half note */ beat: number; /** there are figures that can be left out */ decorated: boolean; /** the last chord that was heard */ until?: number; /** after a change of the two switches */ onswitch?: () => void; /** another name for a sequence */ name?: { id: SequenceId; text: string }; plain?: boolean; front?: boolean;
@@ -21,10 +20,7 @@
     if (p.form === 'tutti') return t(!i || (i === 1 && p.parts[1].again) ? 'phr.place.vordersatz' : i === last || p.parts[i].id === 'confirm' ? 'phr.place.epilog' : 'phr.place.fortspinnung');
     return t(i === 0 ? 'phr.place.old' : i >= last - 1 ? 'phr.place.new' : 'phr.place.modulation');
   };
-  function play(lines: LineNote[]) {
-    pauseActive();
-    playSounds([], settings.synthVoice, 1, { lines: front ? bassInFront(lines) : lines, beat });
-  }
+  const play = (lines: LineNote[], offset: number) => sound({ lines: front ? bassInFront(lines) : lines, beat, offset });
 </script>
 
 {#if decorated}
@@ -38,12 +34,12 @@
   <div class="part">
     <div class="head">
       {#if p.parts.length > 1}<span><span class="muted small">{place(i)}</span><strong>{partName(part)}</strong>{#if p.parts[i + 1]?.again}<span class="muted small">{t('phr.twice')}</span>{/if}</span>{:else}<strong>{t('phr.score')}</strong>{/if}
-      <button class="btn" aria-label={t('phr.hear', { part: partName(part) })} onclick={() => play(excerpt(p, part.from, end, !plain))}>
+      <button class="btn" aria-label={t('phr.hear', { part: partName(part) })} onclick={() => play(excerpt(p, part.from, end, !plain), from)}>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
       </button>
     </div>
     <Score notes={excerpt(p, part.from, to, !plain)} times={p.harmonies.slice(part.from, to).map((h) => h.at - from)} key={part.key} split
-      ends={to > end ? p.harmonies[end].at - from : undefined} onplay={(k) => play(excerpt(p, part.from + k, part.from + k + 1, false))} />
+      ends={to > end ? p.harmonies[end].at - from : undefined} now={now.time !== null && now.time < p.harmonies[end - 1].at + p.harmonies[end - 1].dur ? now.time - from : null} onplay={(k) => play(excerpt(p, part.from + k, part.from + k + 1, false), p.harmonies[part.from + k].at)} />
     {#if isSequence(part.id)}<p class="muted small">{t(`seq.${part.id}.hint`)}</p>{/if}
   </div>
 {/if}{/each}

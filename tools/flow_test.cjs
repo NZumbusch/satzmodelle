@@ -565,6 +565,66 @@ const tests = {
     await p.getByLabel('Ohne Verzierungen hören').check();
   },
 
+  async 'degrees: a round goes on after the app was closed, with the plays that are left'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Folgen').click();
+    await group(p, 'Wie oft darfst du hören?').getByRole('button', { name: '2×', exact: true }).click();
+    await button(p, '10 Aufgaben starten').click();
+    await p.getByText('noch 1 von 2').waitFor();
+    for (let k = 0; k < 3; k++) await button(p, 'Stufe 1').click();
+    await button(p, 'Prüfen').click();
+    await button(p, 'Mit Kadenz hören').click(); // as often as one likes with the solution
+    await button(p, 'Mit Kadenz hören').click();
+    await button(p, 'Weiter').click();
+    await p.getByText('Aufgabe 2 von 10').waitFor();
+    await button(p, 'Stufe 4').click();
+    await p.reload();
+    await area(p, 'hearing');
+    await p.getByText('Folgen, leicht · Aufgabe 2 von 10').waitFor();
+    await button(p, 'Fortsetzen').click();
+    await p.getByText('Aufgabe 2 von 10').waitFor();
+    await p.getByText('keine Durchgänge mehr').waitFor(); // it is played again when it opens
+    assert.equal(await button(p, 'Ohne Kadenz').isDisabled(), true);
+    assert.equal(await p.locator('.slot').first().innerText(), '4');
+    for (let k = 1; k < 3; k++) await button(p, 'Stufe 5').click();
+    await button(p, 'Prüfen').click();
+    await p.locator('.score svg').first().waitFor();
+    await button(p, 'Ohne Kadenz').click();
+    await p.locator('.sounding').first().waitFor();
+    await button(p, 'Stopp').click();
+    await p.waitForFunction(() => !document.querySelector('.sounding'));
+    await button(p, 'Verlauf').click();
+    await p.getByText('2 von 10 beantwortet').waitFor();
+    assert.equal(await p.locator('.arow').count(), 1, 'still the same round');
+  },
+
+  async 'degrees: after a mistake the own answer can be heard, and five similar questions come'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Satzmodelle').click();
+    await button(p, 'eigene Wahl').click();
+    await p.getByLabel('Schwächen öfter üben').uncheck();
+    await button(p, '10 Aufgaben starten').click();
+    for (let i = 1; ; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      await button(p, 'Parallelismus').click();
+      const n = await p.locator('.slot').count();
+      for (let k = 0; k < n; k++) await button(p, 'Stufe 1').click();
+      await button(p, 'Prüfen').click();
+      await button(p, 'Deine Antwort hören').click();
+      await p.locator('.sounding').first().waitFor();
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+      const more = button(p, '5 ähnliche Aufgaben einschieben');
+      if (await more.count()) {
+        await more.click();
+        await more.waitFor({ state: 'detached' });
+        await button(p, 'Weiter').click();
+        await p.getByText(`Aufgabe ${i + 1} von 15`).waitFor();
+        break;
+      }
+      await button(p, 'Weiter').click();
+    }
+  },
+
   async 'degrees: models hidden in passages'(p) {
     await area(p, 'hearing');
     await button(p, 'Satzmodelle').click();
@@ -590,7 +650,8 @@ const tests = {
 
   async 'degrees: models against the clock'(p) {
     await area(p, 'hearing');
-    await button(p, 'Satzmodelle auf Zeit').click();
+    await button(p, 'Satzmodelle').click();
+    await p.getByLabel('Auf Zeit').check();
     await button(p, '10 Aufgaben starten').click();
     for (let i = 1; i <= 10; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
@@ -611,7 +672,8 @@ const tests = {
 
   async 'degrees: chords before a model, with the time from the model on'(p) {
     await area(p, 'hearing');
-    await button(p, 'Satzmodelle auf Zeit').click();
+    await button(p, 'Satzmodelle').click();
+    await p.getByLabel('Auf Zeit').check();
     await button(p, 'eigene Wahl').click();
     await p.getByLabel('Akkorde vor dem Modell').check();
     await button(p, '10 Aufgaben starten').click();
@@ -633,7 +695,7 @@ const tests = {
     }
     assert.ok(lead > 0);
     await button(p, 'Auswahl ändern').click();
-    await button(p, 'Satzmodelle').click();
+    await p.getByLabel('Auf Zeit').uncheck();
     await button(p, 'schwer').click();
     await button(p, '10 Aufgaben starten').click();
     await p.getByText('Gefragt ist nur das Modell').waitFor();
@@ -722,6 +784,9 @@ const tests = {
     await button(p, 'Basston falsch: einer weniger').click(); await row.getByText('1', { exact: true }).waitFor();
     await p.reload();
     await openConcert(p); await row.getByText('1', { exact: true }).waitFor();
+    await p.locator('.train .chip').first().click();
+    await p.getByText('Aufgabe 1 von 5').waitFor();
+    await button(p, 'Zurück').click(); await row.waitFor();
     await button(p, 'Fortschritt').click();
     await p.getByText('notiert in einem Diktat').waitFor();
   },
@@ -790,7 +855,8 @@ const tests = {
     const missing = [];
     p.on('console', (m) => { if (/samples missing/.test(m.text())) missing.push(m.text()); });
     await button(p, 'Barockensemble').click();
-    await button(p, 'Satzmodelle auf Zeit').click();
+    await button(p, 'Satzmodelle').click();
+    await p.getByLabel('Auf Zeit').check();
     await button(p, '10 Aufgaben starten').click();
     await p.waitForTimeout(5500);
     while (!(await p.getByRole('status').count())) { await button(p, 'Parallelismus').click(); await p.waitForTimeout(150); }

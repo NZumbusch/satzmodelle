@@ -106,7 +106,7 @@
     {:else if route.name === 'concert'}
       <ConcertDictation id={route.id} />
     {:else if route.name === 'degrees'}
-      <DegreesScreen />
+      <DegreesScreen aim={route.aim} />
     {:else if route.name === 'library'}
       <LibraryBrowser />
     {:else if route.name === 'model'}

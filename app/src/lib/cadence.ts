@@ -21,7 +21,7 @@ export function cadence(k: Key): number[][] {
   return upper.map((u, i) => [tonic - 12 + BASS[i], ...u.map((x) => tonic + x)]);
 }
 
-let current: { gain: GainNode; end: number; /** when the voices after the chords begin */ from: number; /** frees everything */ done: () => void } | null = null;
+let current: { gain: GainNode; /** when it began, Infinity while it is calculated */ begin: number; end: number; /** when the voices after the chords begin */ from: number; /** frees everything */ done: () => void } | null = null;
 
 export function stopCadence() {
   if (!current) return;
@@ -36,6 +36,14 @@ export function stopCadence() {
 export function heardSeconds(): number | null {
   const ctx = audioContext();
   return current ? ctx.currentTime - (ctx.outputLatency || 0) - current.from : null;
+}
+
+/** How far the sound is: seconds of all, and seconds since the voices began. Null when nothing plays; `length` is 0 while it is still calculated. */
+export function position(): { at: number; length: number; lines: number } | null {
+  if (!current) return null;
+  const ctx = audioContext(), now = ctx.currentTime - (ctx.outputLatency || 0);
+  if (current.begin === Infinity) return { at: 0, length: 0, lines: -1 };
+  return now > current.end ? null : { at: Math.max(0, now - current.begin), length: current.end - current.begin, lines: now - current.from };
 }
 
 const CADENCE_LENGTHS = [0.75, 0.75, 0.75, 1.6];
@@ -65,10 +73,11 @@ export function playSounds(sounds: Sound[], voice: Voice = 'piano', volume = 1, 
     for (const n of playing) n.stop();
     gain.disconnect();
   };
-  const mine = (current = { gain, end: Infinity, from: Infinity, done });
+  const mine = (current = { gain, begin: Infinity, end: Infinity, from: Infinity, done });
   const start = async (inst: Instrument) => {
     if (current !== mine) return; // stopped or replaced while loading
     const begins = (at: number, from: number, end: number) => {
+      mine.begin = at;
       mine.from = at + from;
       mine.end = at + end;
       timer = setTimeout(done, (end + TAIL + at - ctx.currentTime + 1) * 1000);

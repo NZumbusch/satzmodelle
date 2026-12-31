@@ -10,6 +10,7 @@ import { DEFAULT_MODELS, type ModelSettings, type Tempo } from './models';
 import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_LEVELS, type Difficulty, type HearingKind } from './levels';
 import type { HearingRound } from './rounds';
+import type { SequenceId } from './sequences';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import { chooseQuality, type QualityChoice } from './quality';
 import type { Voice } from './sampler';
@@ -46,6 +47,8 @@ export interface Settings {
   levels: Record<HearingKind, Difficulty>;
   /** listening: ask weak spots more often */
   focus: boolean;
+  /** listening: how often a question may be heard before it is answered, 0 = as often as one likes */
+  plays: number;
   /** browser on iPhone and iPad: how to put the app on the home screen */
   installHint: boolean;
   speeds: Record<string, number>; // per model id, if rememberSpeed
@@ -74,6 +77,7 @@ const DEFAULTS: Settings = {
   mix: DEFAULT_MIX,
   levels: DEFAULT_LEVELS,
   focus: true,
+  plays: 0,
   installHint: true,
   speeds: {},
   updates: { auto: true, dismissed: 0 },
@@ -199,7 +203,7 @@ export type Route =
   | { name: 'practice' }
   | { name: 'concerts' }
   | { name: 'concert'; id: string }
-  | { name: 'degrees' }
+  | { name: 'degrees'; /** a round at once: passages with this sequence, or progressions that modulate */ aim?: SequenceId | 'modulation' }
   | { name: 'library' }
   | { name: 'model'; id: string }
   | { name: 'attempt'; id: string } | { name: 'round'; id: string }

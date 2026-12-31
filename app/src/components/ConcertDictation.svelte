@@ -8,7 +8,8 @@
   import { joinPath } from '../lib/library';
   import { fileUrl } from '../lib/media';
   import { newPlayerId, paused, playing as nowPlaying, released } from '../lib/playback';
-  import { lib, saveSettings, settings, t } from '../lib/state.svelte';
+  import { SEQUENCES } from '../lib/sequences';
+  import { go, lib, saveSettings, settings, t } from '../lib/state.svelte';
 
   let { id }: { id: string } = $props();
   const concert = $derived(lib.concerts.find((c) => c.id === id));
@@ -186,6 +187,16 @@
         </ul>
       </section>
     {/if}
+    {#if d.endedAt}
+      <section class="card">
+        <h3>{t('con.train')}</h3>
+        <p class="muted small rule">{t('con.train.desc')}</p>
+        <div class="chips train">
+          {#each SEQUENCES as x}<button class="chip" onclick={() => { stop(); go({ name: 'degrees', aim: x }); }}>{t(`seq.${x}`)}</button>{/each}
+          <button class="chip" onclick={() => { stop(); go({ name: 'degrees', aim: 'modulation' }); }}>{t('con.train.key')}</button>
+        </div>
+      </section>
+    {/if}
     <section class="card">
       {#if !d.endedAt && (d.limits.full || d.limits.part)}<p class="muted small rule">{t('con.rule')}</p>{/if}
       {#if error}<p class="err" role="alert">{error}</p>{/if}
@@ -234,6 +245,7 @@
   .setup h3, .setup p, .rule { margin: 0; }
   .lbl { display: block; font-weight: 500; margin-bottom: 6px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .train { margin-top: 10px; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 8px 4px; border-radius: 10px; }
   li + li { border-top: 1px solid var(--line); }

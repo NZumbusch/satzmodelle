@@ -6,9 +6,11 @@
   import type { SpelledKey } from '../lib/sequences';
   import { t } from '../lib/state.svelte';
 
-  let { notes, times, key, ends, begins, split = false, onplay }: {
-    notes: LineNote[]; times: number[]; key: SpelledKey; /** the notes from here on belong to the next part */ ends?: number; /** and those before this one to what came before */ begins?: number; /** the viola on the lower staff */ split?: boolean; onplay: (i: number) => void;
+  let { notes, times, key, ends, begins, split = false, now = null, onplay }: {
+    notes: LineNote[]; times: number[]; key: SpelledKey; /** the notes from here on belong to the next part */ ends?: number; /** and those before this one to what came before */ begins?: number; /** the viola on the lower staff */ split?: boolean; /** the time that sounds now */ now?: number | null; onplay: (i: number) => void;
   } = $props();
+  /** the chord that sounds now */
+  const sounding = $derived(now === null || now < 0 || now >= Math.max(...notes.map((n) => n.start + n.dur)) ? -1 : times.findLastIndex((x) => x <= now! + 1e-3));
   let width = $state(0);
   const systems = $derived(width ? layout(notes, times, key, width, ends, split, begins) : []);
 </script>
@@ -22,7 +24,7 @@
       {#each s.dots as d}<circle cx={d.x} cy={d.y} r="1.6" class:faded={d.faded} />{/each}
       {#each s.texts as x}<text x={x.x} y={x.y} class:trill={x.trill} class:faded={x.faded}>{x.text}</text>{/each}
       {#each s.spots as p}
-        <rect x={p.x} y="0" width={p.width} height={s.height} rx="6" role="button" tabindex="0" aria-label={t('score.chord', { n: p.i + 1 })}
+        <rect class:sounding={p.i === sounding} x={p.x} y="0" width={p.width} height={s.height} rx="6" role="button" tabindex="0" aria-label={t('score.chord', { n: p.i + 1 })}
           onclick={() => onplay(p.i)} onkeydown={(e) => { if (e.key === 'Enter') onplay(p.i); }} />
       {/each}
     </svg>
@@ -40,5 +42,6 @@
   .faded { opacity: 0.4; }
   rect { fill: transparent; cursor: pointer; }
   rect:hover, rect:focus-visible { fill: var(--accent); fill-opacity: 0.12; }
+  .sounding { fill: var(--accent); fill-opacity: 0.16; }
   rect:focus { outline: none; }
 </style>

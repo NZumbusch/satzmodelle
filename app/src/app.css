@@ -151,3 +151,22 @@ input[type='file']::file-selector-button {
   .nextbar .btns > * { flex: 1 1 0; }
   .nextbar .btns > .go, .nextbar .btns > .rate { flex: 1 0 100%; }
 }
+
+/* listening exercises: one column with the question, its controls and the solution */
+.round h2 { margin: 0; font-size: 20px; }
+.round p { margin: 0; }
+section.round { max-width: 640px; margin: 0 auto 14px; display: flex; flex-direction: column; gap: 16px; }
+.round .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.round .feedback { display: flex; flex-direction: column; gap: 4px; }
+.round .goodText { color: var(--good); }
+.round .badText { color: var(--bad); }
+.round .muted { color: var(--muted); }
+.round .small { font-size: 13px; }
+.round .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.round .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.round .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 8px; }
+.round .slot { font: inherit; font-size: 21px; font-weight: 600; color: var(--text); background: none; border: 2px solid var(--line); border-radius: 12px; min-height: 56px; min-width: 0; cursor: pointer; padding: 0; }
+.round .slot.on { border-color: var(--accent); }
+.round .good { border-color: var(--good); color: var(--good); }
+.round .bad { border-color: var(--bad); color: var(--bad); }
+.btn.change { display: flex; margin: 0 auto; }

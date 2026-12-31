@@ -2,16 +2,17 @@
   import { degreeName } from '../lib/degrees';
   // The questions of an earlier listening round: how each was answered, and its score.
   import { onDestroy } from 'svelte';
+  import PlayBar from './PlayBar.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import Score from './Score.svelte';
-  import { keySounds, playSounds, stopCadence } from '../lib/cadence';
+  import { keySounds } from '../lib/cadence';
+  import { now, silence, sound } from '../lib/listening.svelte';
   import { examplesOf } from '../lib/db';
   import type { Example } from '../lib/examples';
   import { SAME } from '../lib/hidden';
   import type { Key } from '../lib/keys';
   import { slice, spelled, type LineNote } from '../lib/models';
   import { relatedKey, spelledKeyName } from '../lib/phrases';
-  import { pauseActive } from '../lib/playback';
   import { lib, settings, t } from '../lib/state.svelte';
 
   let { id }: { id: string } = $props();
@@ -19,7 +20,7 @@
   let list = $state.raw<Example[]>([]);
   let open = $state<number | null>(null);
   $effect(() => { if (r) examplesOf(r).then((x) => (list = x)); });
-  onDestroy(stopCadence);
+  onDestroy(silence);
 
   const when = $derived(r ? new Date(r.startedAt).toLocaleString(settings.lang, { dateStyle: 'medium', timeStyle: 'short' }) : '');
   const step = (d: number | null) => (d === null ? '·' : d === 4.5 ? '♯4' : degreeName(d));
@@ -45,12 +46,9 @@
       : [x.given.degree !== x.degree ? t('deg.degree', { d: step(x.given.degree) }) : '', keyGiven(x)];
     return t('round.given', { x: parts.filter(Boolean).join(', ') });
   }
-  function play(x: Example, lines: LineNote[], cadence?: Key) {
-    pauseActive();
-    playSounds(cadence ? keySounds(cadence) : [], settings.synthVoice, 1, { lines, beat: x.beat });
-  }
+  const play = (x: Example, lines: LineNote[], cadence?: Key, offset = 0) => sound({ sounds: cadence ? keySounds(cadence) : [], lines, beat: x.beat, offset });
   function show(i: number) {
-    stopCadence();
+    silence();
     open = open === i ? null : i;
   }
 </script>
@@ -69,19 +67,15 @@
           </button>
           {#if open === i}
             {@const lines = x.kind === 'model' ? (x.question.phrase ?? x.question).lines : x.phrase.lines}
-            <div class="body">
-              <div class="buttons">
-                <button class="btn primary" onclick={() => play(x, lines, x.kind === 'model' ? x.question.key : x.phrase.key)}>{t('deg.play')}</button>
-                <button class="btn" onclick={() => play(x, lines)}>{t('deg.playOnly')}</button>
-                <button class="btn" onclick={stopCadence}>{t('phr.stop')}</button>
-              </div>
+            <div class="body round">
+              <PlayBar onplay={(c) => play(x, lines, c ? (x.kind === 'model' ? x.question.key : x.phrase.key) : undefined)} />
               {#if x.kind === 'model' && x.question.phrase}
                 <PhraseScore p={x.question.phrase} decorated beat={x.beat} name={{ id: SAME[x.question.model], text: title(x) }} />
               {:else if x.kind === 'model'}
                 {#if x.question.lead}<span class="muted">{t('mod.lead.solution', { n: x.question.lead })}</span>{/if}
                 {@const times = [...new Set(lines.map((n) => n.start))].sort((a, b) => a - b)}
                 <span>{t('mod.solution', { model: t(`mod.${x.question.model}`), list: x.question.bass.map(step).join(' – ') })}</span>
-                <Score notes={lines} {times} begins={x.question.lead} key={spelled(x.question.key)} onplay={(k) => play(x, slice(lines, times[k], times[k + 1] ?? times[k] + 2))} />
+                <Score notes={lines} {times} begins={x.question.lead} key={spelled(x.question.key)} now={now.time} onplay={(k) => play(x, slice(lines, times[k], times[k + 1] ?? times[k] + 2), undefined, times[k])} />
               {:else}
                 <PhraseScore p={x.phrase} decorated={x.decorated} beat={x.beat} until={x.kind === 'where' ? x.stop : undefined} />
               {/if}
@@ -99,10 +93,9 @@
   p { margin: 4px 0 8px; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { border-top: 1px solid var(--line); }
-  .row { width: 100%; display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 56px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  li > .row { width: 100%; display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 56px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .what { display: flex; flex-direction: column; }
   .body { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 16px; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
   .good { color: var(--good); }
   .bad { color: var(--bad); }
   .muted { color: var(--muted); }

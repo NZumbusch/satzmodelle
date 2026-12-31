@@ -2,145 +2,101 @@
   // Passages like in a Vivaldi concerto: listen, write the bass on paper, then compare it with the solution.
   import { onDestroy, onMount } from 'svelte';
   import PhraseScore from './PhraseScore.svelte';
-  import { keySounds, playSounds, prepareSounds, stopCadence } from '../lib/cadence';
-  import type { LineNote } from '../lib/models';
-  import { PACE, phraseRound, spelledKeyName, type Phrase } from '../lib/phrases';
-  import { arrange, bassInFront } from '../lib/mix';
-  import { pauseActive } from '../lib/playback';
-  import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { lib, saveSettings, settings, t } from '../lib/state.svelte';
-
+  import PlayBar from './PlayBar.svelte';
+  import RoundEnd from './RoundEnd.svelte';
   import { slim, type Grade } from '../lib/examples';
-  import { harder, type Difficulty, type HearingSetup } from '../lib/levels';
-  import { needs } from '../lib/weak';
+  import type { Difficulty, HearingSetup } from '../lib/levels';
+  import { Round, silence } from '../lib/listening.svelte';
+  import { arrange, bassInFront } from '../lib/mix';
+  import { PACE, phraseRound, spelledKeyName, type Phrase } from '../lib/phrases';
   import { tally, type HearingRound } from '../lib/rounds';
-  import { saveRound } from '../lib/rounds.svelte';
+  import type { Run } from '../lib/running';
+  import { SEQUENCES, type SequenceId } from '../lib/sequences';
+  import { lib, settings, t } from '../lib/state.svelte';
+  import { needs } from '../lib/weak';
 
-  let { setup, level, onleave }: { setup: HearingSetup; level: Difficulty; onleave: () => void } = $props();
-  const s = $derived(setup.phrases);
-  let id = '', startedAt = '';
+  let { setup, level, run, onleave }: { setup: HearingSetup; level: Difficulty; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
+  const s = $derived(setup.phrases), beat = $derived(PACE[s.tempo]);
   const GRADES: Grade[] = ['all', 'some', 'none'];
+  const FOLLOWING = 5;
+  let plain = $state(false), front = $state(false);
 
-  let round = $state.raw<Phrase[]>([]);
-  let grades = $state<{ bass: Grade | null; models: Grade | null; plays: number }[]>([]);
-  let at = $state(0);
-  let open = $state(false);
-  let plain = $state(false);
-  let front = $state(false);
-
-  const p = $derived<Phrase | undefined>(round[at]);
-  const g = $derived(grades[at]);
+  // svelte-ignore state_referenced_locally
+  const round = new Round<Phrase, { bass: Grade | null; models: Grade | null }>({
+    kind: 'phrase', level, setup, key: (x) => x.key, auto: false, opened: () => { plain = front = false; },
+    music: (x, solved) => { const lines = solved && plain ? x.plain : x.lines; return { lines: solved && front ? bassInFront(lines) : lines, beat }; },
+  });
+  const p = $derived(round.q), g = $derived(round.a);
   const isSequence = (x: string): x is SequenceId => (SEQUENCES as readonly string[]).includes(x);
+  const sequences = (x: Phrase) => [...new Set(x.parts.map((y) => y.id).filter(isSequence))];
 
-  onMount(start);
-  onDestroy(stopCadence);
+  onMount(() => (run ? round.resume(run, true) : start()));
+  onDestroy(silence);
 
-  function play(lines: LineNote[], cadence?: Phrase) {
-    pauseActive();
-    if (open && front) lines = bassInFront(lines);
-    playSounds(cadence ? keySounds(cadence.key) : [], settings.synthVoice, 1, { lines, beat: PACE[s.tempo] });
-  }
-  function hear(cadence: boolean) {
-    if (!p) return;
-    if (!open) g.plays++;
-    play(open && plain ? p.plain : p.lines, cadence ? p : undefined);
-  }
+  // the plain version keeps an even balance, so that everything can be heard
+  const played = (x: Phrase) => ({ ...x, lines: arrange(x, setup.mix, s.decoration, settings.synthVoice === 'ensemble') });
   function start() {
-    // the plain version keeps an even balance, so that everything can be heard
-    round = phraseRound({ ...$state.snapshot(s), need: settings.focus ? needs(lib.rounds, 'phrase') : undefined }, setup.degrees.mode)
-      .map((x) => ({ ...x, lines: arrange(x, setup.mix, s.decoration, settings.synthVoice === 'ensemble') }));
-    grades = round.map(() => ({ bass: null, models: null, plays: 0 }));
-    id = crypto.randomUUID();
-    startedAt = new Date().toISOString();
-    show(0);
+    const list = phraseRound({ ...$state.snapshot(s), need: settings.focus ? needs(lib.rounds, 'phrase') : undefined }, setup.degrees.mode).map(played);
+    round.begin(list, list.map(() => ({ bass: null, models: null })));
   }
-  function show(i: number) {
-    at = i;
-    open = plain = front = false;
-    stopCadence();
-    scrollTo(0, 0);
-    if (round[i]) prepareSounds(keySounds(round[i].key), settings.synthVoice, { lines: round[i].lines, beat: PACE[s.tempo] });
+  /** Five more of the same form with the sequences of this one. */
+  function follow() {
+    if (!p) return;
+    const models = sequences(p), list = phraseRound({ ...$state.snapshot(s), form: p.form, ordinary: !models.length, whole: false, ...(models.length ? { models } : {}) }, p.key.minor ? 'minor' : 'major', Math.random, FOLLOWING).map(played);
+    round.follow(list, list.map(() => ({ bass: null, models: null })));
   }
   function solve() {
-    stopCadence();
-    open = true;
+    silence();
+    round.checked = true;
+    round.keep();
   }
 
+  const whole = (y: { bass: Grade | null; models: Grade | null }) => y.bass === 'all' && y.models === 'all';
   function grade(k: 'bass' | 'models', x: Grade) {
+    if (!g || !p) return;
     g[k] = x;
+    round.keep();
     if (!g.bass || !g.models) return;
-    const done = grades.slice(0, at + 1), now = new Date().toISOString();
-    saveRound({
-      id, kind: 'phrase', level, startedAt, endedAt: now, updatedAt: now, of: round.length, n: done.length,
-      ok: done.filter((y) => y.bass === 'all' && y.models === 'all').length, bass: done.filter((y) => y.bass === 'all').length,
-      plays: done.reduce((n, y) => n + y.plays, 0),
-      items: tally(done.flatMap((y, i) => round[i].parts.filter((z) => isSequence(z.id)).map((z) => ({ id: z.id, ok: y.models === 'all' })))) as HearingRound['items'],
-      by: tally(done.flatMap((y, i) => [round[i].key.minor ? 'minor' : 'major', round[i].form].map((id) => ({ id, ok: y.bass === 'all' && y.models === 'all' })))),
-    }, { kind: 'phrase', phrase: slim(round[at]), decorated: s.decoration !== 'none', beat: PACE[s.tempo], right: g.bass === 'all' && g.models === 'all', bass: g.bass, models: g.models });
-  }
-  const next = $derived(round.length && grades.filter((x) => x.bass === 'all' && x.models === 'all').length >= round.length * 0.9 ? harder(level, 'phrase') : undefined);
-  function raise() {
-    if (next) settings.levels.phrase = next;
-    saveSettings();
-    start();
+    const done = round.answers.slice(0, round.done), of = (i: number) => round.list[i];
+    round.save({
+      ok: done.filter(whole).length, bass: done.filter((y) => y.bass === 'all').length, plays: round.plays.slice(0, round.done).reduce((a, n) => a + n, 0),
+      items: tally(done.flatMap((y, i) => of(i).parts.filter((z) => isSequence(z.id)).map((z) => ({ id: z.id, ok: y.models === 'all' })))) as HearingRound['items'],
+      by: tally(done.flatMap((y, i) => [of(i).key.minor ? 'minor' : 'major', of(i).form].map((id) => ({ id, ok: whole(y) })))),
+    }, { kind: 'phrase', phrase: slim(p), decorated: s.decoration !== 'none', beat, right: whole(g), bass: g.bass, models: g.models });
   }
 
-  const count = (k: 'bass' | 'models') => grades.filter((x) => x[k] === 'all').length;
+  const count = (k: 'bass' | 'models') => round.answers.filter((x) => x[k] === 'all').length;
   /** sequences of passages in which not all were recognised */
-  const again = $derived([...new Set(round.flatMap((x, i) => (grades[i]?.models === 'all' ? [] : x.parts.map((y) => y.id).filter(isSequence))))]);
+  const again = $derived([...new Set(round.list.flatMap((x, i) => (round.answers[i]?.models === 'all' ? [] : sequences(x))))]);
 </script>
 
 {#if p && g}
-  <section class="card task">
-    <span class="muted">{t('deg.of', { i: at + 1, n: round.length })} · {t(`phr.form.${p.form}`)} · {t('phr.starts', { key: spelledKeyName(p.key) })}</span>
-    <div class="row">
-      <button class="btn primary big" onclick={() => hear(true)}>
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>{t('deg.play')}
-      </button>
-      <button class="btn big" onclick={() => hear(false)}>{t('deg.playOnly')}</button>
-      <button class="btn big" onclick={stopCadence}>{t('phr.stop')}</button>
-    </div>
-
-    {#if !open}
+  <section class="card round">
+    <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t(`phr.form.${p.form}`)} · {t('phr.starts', { key: spelledKeyName(p.key) })}</span>
+    <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={round.checked ? undefined : round.plays[round.at]} />
+    {#if !round.checked}
       <h2>{t(p.form === 'tutti' ? 'phr.ask.tutti' : 'phr.ask.solo')}</h2>
-      <p class="muted">{t('phr.plays', { n: g.plays })}</p>
-      <button class="btn primary big" disabled={!g.plays} onclick={solve}>{t('phr.solve')}</button>
+      <button class="btn primary big" disabled={!round.plays[round.at]} onclick={solve}>{t('phr.solve')}</button>
     {:else}
       <h2>{t('phr.solution')}</h2>
       {#if p.form === 'solo'}<p>{t('phr.keys', { from: spelledKeyName(p.key), to: spelledKeyName(p.end) })}</p>{/if}
-      <PhraseScore {p} decorated={s.decoration !== 'none'} beat={PACE[s.tempo]} bind:plain bind:front />
+      <PhraseScore {p} decorated={s.decoration !== 'none'} {beat} bind:plain bind:front />
       {#each ['bass', 'models'] as const as k}
         <div role="group" aria-label={t(`phr.grade.${k}`)}>
-          <span class="lbl">{t(`phr.grade.${k}`)}</span>
+          <span class="muted small">{t(`phr.grade.${k}`)}</span>
           <div class="row">
             {#each GRADES as x}<button class="chip" class:on={g[k] === x} aria-pressed={g[k] === x} onclick={() => grade(k, x)}>{t(`phr.grade.${x}`)}</button>{/each}
           </div>
         </div>
       {/each}
-      <button class="btn primary big" disabled={!g.bass || !g.models} onclick={() => show(at + 1)}>{t(at + 1 < round.length ? 'deg.next' : 'deg.finish')}</button>
+      {#if g.bass && g.models && !whole(g) && round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
+      <button class="btn primary big" disabled={!g.bass || !g.models} onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>
-{:else if round.length}
-  <section class="card task">
-    <h2>{t('phr.result')}</h2>
-    <p>{t('phr.result.bass', { ok: count('bass'), n: round.length })}<br />{t('phr.result.models', { ok: count('models'), n: round.length })}</p>
+{:else if round.list.length}
+  <RoundEnd title={t('phr.result')} kind="phrase" {level} secure={round.answers.filter(whole).length >= round.list.length * 0.9} onstart={start} {onleave}>
+    <p>{t('phr.result.bass', { ok: count('bass'), n: round.list.length })}<br />{t('phr.result.models', { ok: count('models'), n: round.list.length })}</p>
     {#if again.length}<p class="muted">{t('phr.result.again', { list: again.map((x) => t(`seq.${x}`)).join(', ') })}</p>{/if}
-    <div class="row">
-      {#if next}<button class="btn primary big" onclick={raise}>{t('lvl.next', { level: t(`lvl.${next}`) })}</button>{/if}
-      <button class="btn big" class:primary={!next} onclick={start}>{t('deg.again')}</button>
-      <button class="btn big" onclick={onleave}>{t('deg.change')}</button>
-    </div>
-  </section>
+  </RoundEnd>
 {/if}
-
-<style>
-  h2 { margin: 0; font-size: 20px; }
-  p { margin: 0; }
-  .task { max-width: 640px; margin: 0 auto 14px; display: flex; flex-direction: column; gap: 16px; }
-  .change { display: flex; margin: 0 auto; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .icon { width: 24px; height: 24px; fill: currentColor; }
-  .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-  .muted { color: var(--muted); }
-</style>
