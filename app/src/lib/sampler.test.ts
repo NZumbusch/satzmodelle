@@ -100,7 +100,7 @@ describe('the bass in front', () => {
 describe('no clicks', () => {
   it('every sound has a set level from its very beginning, because a gain is 1 until its first change', () => {
     for (const seconds of [0.1, 0.4, 1.5]) for (const struck of [true, false]) {
-      const gains: { first: number }[] = [], starts: number[] = [];
+      const gains: { first: number }[] = [], starts: number[] = []; // the last one is the noise of the bow
       const ctx = {
         createGain: () => {
           const g = { first: Infinity }, set = (_: number, t: number) => { g.first = Math.min(g.first, t); };
@@ -111,11 +111,13 @@ describe('no clicks', () => {
           let to: { g: { first: number } };
           return { playbackRate: { value: 1, setValueCurveAtTime() {} }, connect: (x: typeof to) => (to = x), start: (t: number) => { starts.push(t); expect(to.g.first).toBeLessThanOrEqual(t); }, stop() {} };
         },
+        sampleRate: 1000, createBuffer: (_: number, length: number) => { const x = new Float32Array(length); return { getChannelData: () => x }; },
+        createBiquadFilter: () => ({ frequency: {}, gain: { setValueAtTime() {}, setTargetAtTime() {} }, connect: (x: unknown) => x }),
       } as unknown as BaseAudioContext;
       const sample = { midi: 60, buffer: { sampleRate: 1000, getChannelData: () => new Float32Array(4000).fill(0.1) } };
       const inst = { voice: 'ensemble', parts: { solo: { set: 'solo', samples: [sample], short: struck ? [sample] : [] } } } as unknown as Instrument;
       playEnsemble(ctx, () => ({}) as AudioNode, inst, [{ set: 'solo', midi: 60, delay: 0, level: 1 }], 1, seconds, 1);
-      expect(starts.length).toBe(struck && seconds > 0.2 ? 2 : 1);
+      expect(starts.length).toBe((struck && seconds > 0.2 ? 2 : 1) + 1);
     }
   });
 });

@@ -221,14 +221,57 @@ const EARLY: Partial<Record<SampleSet, number>> = { violone: 0.045 };
 
 /** Strings and winds get brighter when they are played louder: above 2 kHz about half a dB more for each dB, in recordings from pp to ff (University of Iowa: violin, cello, flute). */
 const BRIGHTER = 0.55;
-function coloured(ctx: BaseAudioContext, seat: AudioNode, force: number): AudioNode {
-  if (Math.abs(force) < 0.5) return seat;
-  const f = ctx.createBiquadFilter();
+/** Each stroke bites and then relaxes: so many dB brighter at its beginning and darker after it, in so many seconds; bound notes hardly. In recordings the edge of the sound comes and goes with the notes, in samples it stays. */
+const BITE = { from: 8, to: -3.2, seconds: 0.07, bound: 0.25 };
+function coloured(ctx: BaseAudioContext, seat: AudioNode, force: number, at: number, slur = false): AudioNode {
+  const f = ctx.createBiquadFilter(), usual = force * BRIGHTER, much = slur ? BITE.bound : 1;
   f.type = 'highshelf';
   f.frequency.value = 1800;
-  f.gain.value = force * BRIGHTER;
+  // once for 128 samples is fine enough, and much less work
+  f.gain.automationRate = 'k-rate';
+  f.gain.setValueAtTime(usual + BITE.from * much, Math.max(0, at - 0.02));
+  f.gain.setTargetAtTime(usual + BITE.to * much, at + 0.03, BITE.seconds);
   f.connect(seat);
   return f;
+}
+/**
+ * The noise of bow and breath. The samples have been cleaned of it, and without it the overtones stand still like those
+ * of an organ. Share of the level, set by comparison with the eleven recordings: strongest between so many hertz (higher
+ * for the violins), and twice as strong when a stroke begins.
+ */
+const NOISE = { from: 360, to: 2000, violins: 1.5, start: 2, group: 0.003, soloists: { solo: 0.011, solocello: 0.007, recorder: 0.0045, flute: 0.005, bassoon: 0.005 } as Partial<Record<SampleSet, number>> };
+const noises = new Map<string, AudioBuffer>();
+/** Three seconds of it, the same every time. */
+function noise(ctx: BaseAudioContext, higher: number): AudioBuffer {
+  const id = `${ctx.sampleRate} ${higher}`, known = noises.get(id);
+  if (known) return known;
+  const hiss = ctx.createBuffer(1, 3 * ctx.sampleRate, ctx.sampleRate);
+  const x = hiss.getChannelData(0), part = (hertz: number) => 1 - Math.exp((-2 * Math.PI * hertz * higher) / ctx.sampleRate), high = part(NOISE.to), low = part(NOISE.from);
+  let seed = 1, a = 0, b = 0, c = 0, power = 0;
+  for (let i = 0; i < x.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    a += high * (seed / 1073741823.5 - 1 - a);
+    b += high * (a - b);
+    c += low * (b - c);
+    x[i] = b - c;
+    power += x[i] ** 2;
+  }
+  const loud = Math.sqrt(power / x.length);
+  for (let i = 0; i < x.length; i++) x[i] /= loud;
+  noises.set(id, hiss);
+  return hiss;
+}
+function rustle(ctx: BaseAudioContext, seat: AudioNode, at: number, seconds: number, loud: number, slur: boolean, by: (i: number) => number, violin: boolean) {
+  const n = ctx.createBufferSource(), g = ctx.createGain();
+  n.buffer = noise(ctx, violin ? NOISE.violins : 1);
+  n.loop = true;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(loud * (slur ? 1 : NOISE.start), at + 0.015);
+  g.gain.setTargetAtTime(loud, at + 0.02, 0.05);
+  g.gain.setTargetAtTime(0, at + Math.max(0.05, seconds) - 0.02, 0.05);
+  n.connect(g).connect(seat);
+  n.start(at, (by(11) + 1) * 1.4);
+  n.stop(at + seconds + 0.35);
 }
 /** Long notes grow by so much towards their middle and give it back; the last ones take so many seconds to end. */
 const SWELL = 0.16, RING = 0.4;
@@ -236,13 +279,16 @@ const SWELL = 0.16, RING = 0.4;
 function playPart(ctx: BaseAudioContext, out: Stage, part: Part, midi: number, at: number, seconds: number, level: number, how: How = {}) {
   if (level < 5e-4) return;
   const places = Array.from({ length: DESKS[part.set] ?? 1 }, (_, desk) => out(how.seat ?? part.set, desk)).filter((x) => !!x);
-  places.forEach((place, desk) => playDesk(ctx, place, part, midi, at, seconds, level / Math.sqrt(places.length), how, desk));
+  places.forEach((place, desk) => playDesk(ctx, place, part, midi, at, seconds, level / Math.sqrt(places.length), how, desk, places.length));
 }
 
-function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, force = 0, ring }: How, desk: number) {
-  const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi) + (keys ? 0 : by(4) * FREE.cents), seat = keys ? place : coloured(ctx, place, force);
+function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, force = 0, ring }: How, desk: number, desks: number) {
+  const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi) + (keys ? 0 : by(4) * FREE.cents);
   at = Math.max(0, at + by(1) * FREE.at + (desk ? Math.abs(by(9)) * LATE : 0));
   level *= 1 + by(2) * FREE.level;
+  const seat = keys || !samples ? place : coloured(ctx, place, force, at, slur);
+  // one for the whole group
+  if (samples && !keys && !desk) rustle(ctx, seat, at, seconds, level * Math.sqrt(desks) * GAIN[set] * (NOISE.soloists[set] ?? NOISE.group), !!slur, by, set === 'solo' || set === 'violin1' || set === 'violin2');
   const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = !slur && !!short?.some((s) => Math.abs(s.midi - midi) <= 3);
   if (struck) {
     const most = STROKE[set] ?? 0.3, brief = seconds <= most;
