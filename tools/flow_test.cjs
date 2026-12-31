@@ -271,8 +271,8 @@ const tests = {
       await record(p, 300); await submit(p); await button(p, 'Geschafft').click(); await p.locator('.nextbar .go:not([disabled])').click();
     }
     await button(p, 'Fortschritt').click();
-    const tile = p.locator('.tile', { hasText: 'sicher' });
-    assert.match(await tile.innerText(), /^0/);
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+    assert.match(await p.locator('.legend li', { hasText: /^sicher/ }).innerText(), /0$/);
   },
 
   async 'space plays the exercise, not the skeleton'(p) {
@@ -469,7 +469,7 @@ const tests = {
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
     assert.ok(raised > 0);
-    await p.getByText('♯4', { exact: true }).first().waitFor();
+    await p.getByText(/♯4/).first().waitFor();
     await button(p, 'Auswahl ändern').click();
     assert.equal(await p.getByLabel('Grosse Sprünge im Bass').isChecked(), true);
   },
@@ -491,12 +491,52 @@ const tests = {
     assert.ok(wrong >= 5, 'mistakes come at least as often as the rest');
     await button(p, 'Fortschritt').click();
     await p.getByRole('tab', { name: 'Hören' }).click();
-    await p.getByText('Deine Schwachstellen').waitFor();
-    await p.locator('.spot', { hasText: 'Basstöne' }).getByText('verwechselt mit 5').waitFor();
+    await p.getByText('Als Nächstes üben').waitFor();
+    await p.locator('.next', { hasText: 'Basstöne' }).getByText('verwechselt mit 5').first().waitFor();
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
-    await button(p, '1 üben').click();
+    await button(p, 'Gezielt üben: Stufe 1 in «Basstöne»').click();
+    await p.getByText('Gezielt: Stufe 1.').waitFor();
+    await p.getByText('Aufgabe 1 von 8').waitFor();
+    assert.equal(await button(p, 'Stufe 4').count(), 0, 'only what gets confused');
+  },
+
+  async 'degrees: right notes in the old key are seen as such and practised'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Folgen').click();
+    await button(p, 'schwer').click();
     await button(p, '10 Aufgaben starten').click();
-    await p.getByText('Aufgabe 1 von 10').waitFor();
+    let missed = 0, tested = 0;
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      // the numbers of the notes in the key the progression starts in, as somebody hears them who misses the modulation
+      const old = await p.evaluate(() => {
+        const x = JSON.parse(localStorage.getItem('satzmodelle.round.v1.list'))[JSON.parse(localStorage.getItem('satzmodelle.round.v1.state')).at], { key, harmonies } = x.phrase;
+        const scale = key.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+        return { away: !!x.target && !x.also, list: harmonies.map((h) => { const v = h.voices[0], step = (((v.l - key.l) % 7) + 7) % 7; return { step: step + 1, alter: (((v.m - key.pc - scale[step] + 6) % 12) + 12) % 12 - 6 }; }) };
+      });
+      for (const [k, d] of old.list.entries()) {
+        await p.locator('.slot').nth(k).click();
+        if (!d.alter) await button(p, `Stufe ${d.step}`).click();
+        else { await button(p, `Stufe ${d.step}`).click({ button: 'right' }); await p.getByRole('button', { name: `Stufe ${d.alter > 0 ? '♯' : '♭'}${d.step}`, exact: true }).click(); }
+      }
+      await button(p, 'nein').click();
+      await button(p, 'Prüfen').click();
+      if (old.away) { missed++; await p.getByRole('status').getByText(/Deine Töne stimmen, nur zählst du weiter in/).waitFor(); tested++; if (process.env.SHOT && tested === 1) await p.screenshot({ path: process.env.SHOT.replace('.png', '-1.png'), fullPage: true }); }
+      else await p.getByText(/^Richtig/).waitFor();
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    assert.ok(missed >= 3);
+    await p.locator('.next').getByText('In der alten Tonart weitergezählt').waitFor();
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-2.png'), fullPage: true });
+    await button(p, 'Fortschritt').click();
+    await p.locator('.next.first').getByText('In der alten Tonart weitergezählt').waitFor();
+    assert.equal(await p.locator('.next').count(), 1, 'one mistake, not a list of wrong degrees');
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-3.png'), fullPage: true });
+    await button(p, 'Gezielt üben: In der alten Tonart weitergezählt').click();
+    await p.getByText('Aufgabe 1 von 8').waitFor();
+    await p.getByText(/^Diese Folge moduliert nach/).waitFor();
+    assert.equal(await button(p, 'nein').count(), 0);
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-4.png'), fullPage: true });
   },
 
   async 'degrees: a round of Satzmodelle with the bass'(p) {
@@ -756,8 +796,7 @@ const tests = {
     }
     await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
     await lookBack(p, 'Wo bin ich?', 10);
-    await button(p, 'Fortschritt').click(); await p.getByText('neue Tonart bemerkt').first().waitFor(); await p.getByText(/^Tonart der [IV]+\. Stufe/).first().waitFor();
-    await p.getByText('ganz richtig in einer Runde').waitFor();
+    await button(p, 'Fortschritt').click(); await p.getByText('Als Nächstes üben').waitFor(); await p.locator('[data-kind=where] summary').click(); await p.locator('.more').getByText('neue Tonart bemerkt').first().waitFor(); await p.locator('.more').getByText(/^Tonart der [IV]+\. Stufe/).first().waitFor();
   },
 
   async 'degrees: where does it go'(p) {
@@ -779,7 +818,7 @@ const tests = {
     }
     await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
     await lookBack(p, 'Wohin geht es?', 10);
-    await button(p, 'Fortschritt').click(); await p.getByText(/^Tonart der [IV]+\. Stufe/).first().waitFor();
+    await button(p, 'Fortschritt').click(); await p.locator('[data-kind=goal] summary').click(); await p.locator('.more').getByText(/^Tonart der [IV]+\. Stufe/).first().waitFor();
   },
 
   async 'degrees: where am I, on notes outside the key'(p) {
@@ -851,9 +890,9 @@ const tests = {
       assert.equal(await p.locator('.arow').count(), 1);
       await button(p, 'Fortschritt').click();
       await p.getByRole('tab', { name: 'Hören' }).click();
-      await p.getByText('ganz richtig in einer Runde').waitFor();
+      await p.locator('[data-kind=model] summary').getByText('leicht').waitFor();
       await p.getByRole('tab', { name: 'Konzerte' }).click();
-      await p.getByText('Konzerte geschrieben').waitFor();
+      await p.getByText(/^1 von \d+ Konzerten geschrieben/).waitFor();
     };
     await check();
     await button(p, 'Einstellungen').click();

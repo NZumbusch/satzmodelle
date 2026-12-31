@@ -28,6 +28,10 @@ export interface HearingRound {
   items: RoundItem[];
   /** the same answers per situation: major, minor, tutti, solo, root, inverted; missing in older rounds */
   by?: RoundItem[];
+  /** why something was wrong, see mistakes.ts: occasions and how often it went well; only where the items do not tell */
+  why?: RoundItem[];
+  /** a round on one mistake: which, see drills.ts */
+  drill?: string;
 }
 
 export function tally(list: { id: string | number; ok: boolean; given?: string | number | null; time?: number | null }[]): RoundItem[] {

@@ -18,8 +18,12 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => (k === 'goal' ? x !== 'own' : x !== 'expert' || k === 'progression' || isModel(k)));
 export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', speed: 'easy', phrase: 'easy', where: 'easy', goal: 'easy' };
 
+/** A round on one mistake: a cause from mistakes.ts, or something that was asked. */
+export interface Drill { id: string; /** the exercise in which it showed, and its level */ kind: HearingKind; level: Difficulty; /** right, given instead; most frequent first */ pairs: [string, string][] }
+
 /** Everything a round needs. */
 export interface HearingSetup {
+  drill?: Drill;
   degrees: DegreeSettings;
   models: ModelSettings;
   phrases: PhraseSettings & { tempo: Tempo };

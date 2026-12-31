@@ -63,19 +63,23 @@
   </section>
 {:else}
   <div class="stats">
-    <section class="tiles" aria-label={t('stats.overview')}>
-      <div class="tile due"><span class="v">{dueToday}</span><span class="k">{t('stats.dueToday')}</span></div>
-      <div class="tile"><span class="v">{s.practised}<small> / {s.pieces}</small></span><span class="k">{t('stats.practised')}</span></div>
-      <div class="tile"><span class="v">{s.levels.secure}</span><span class="k">{t('stats.secure')}</span></div>
-      <div class="tile"><span class="v">{pct(s.successRate)}</span><span class="k">{t('stats.success')}</span></div>
-      <div class="tile"><span class="v">{pct(s.withoutHints)}</span><span class="k">{t('stats.noHints')}</span></div>
-      <div class="tile"><span class="v">{s.attempts}</span><span class="k">{t('stats.attempts')}</span></div>
-      <div class="tile"><span class="v">{s.streakDays}</span><span class="k">{t('stats.streak')}</span></div>
+    <section class="card wide">
+      <h2>{t('next.title')}</h2>
+      {#if dueToday}
+        <div class="todo"><div><strong>{t('stats.due', { n: dueToday })}</strong><p class="muted small">{t('stats.due.desc')}</p></div>
+          <button class="btn primary" onclick={() => go({ name: 'replay' })}>{t('stats.due.go')}</button></div>
+      {/if}
+      {#if weak.length}
+        <div class="todo"><div><strong>{t(weak.length === 1 ? 'stats.weak1' : 'stats.weak', { n: weak.length })}</strong>
+          <p class="muted small">{weak.slice(0, 3).map(pieceName).join(', ')}{weak.length > 3 ? ' …' : ''}</p></div>
+          <button class="btn" class:primary={!dueToday} onclick={practiseWeak}>{t('stats.weak.go')}</button></div>
+      {/if}
+      {#if !dueToday && !weak.length}<p class="muted">{t('stats.nothing')}</p>{/if}
     </section>
 
     <section class="card wide">
       <h2>{t('stats.howSecure')}</h2>
-      <p class="muted small">{t('stats.howSecure.desc')}</p>
+      <p class="muted small">{t('stats.howSecure.desc')} {t('stats.sum', { n: s.practised, all: s.pieces })}</p>
       <div class="stack big" role="img" aria-label={LEVELS.map((l) => `${levelName(l)}: ${s.levels[l]}`).join(', ')}>
         {#each LEVELS as l}
           {#if s.levels[l]}<span class="seg {l}" style="flex-grow:{s.levels[l]}"></span>{/if}
@@ -114,6 +118,14 @@
       </table>
     </section>
 
+    <details class="numbers">
+      <summary>{t('stats.more')}</summary>
+    <section class="tiles" aria-label={t('stats.overview')}>
+      <div class="tile"><span class="v">{pct(s.successRate)}</span><span class="k">{t('stats.success')}</span></div>
+      <div class="tile"><span class="v">{pct(s.withoutHints)}</span><span class="k">{t('stats.noHints')}</span></div>
+      <div class="tile"><span class="v">{s.attempts}</span><span class="k">{t('stats.attempts')}</span></div>
+      <div class="tile"><span class="v">{s.streakDays}</span><span class="k">{t('stats.streak')}</span></div>
+    </section>
     <div class="flow">
     <section class="card">
       <h2>{t('stats.hints')}</h2>
@@ -155,30 +167,14 @@
       </ul>
       <p class="tip small">{tip?.chart === 'w' ? tip.text : ''}</p>
     </section>
-
-    {#if weak.length}
-      <section class="card">
-        <h2>{t('stats.practiseNext')}</h2>
-        <p class="muted small">{t('stats.practiseNext.desc')}</p>
-        <ul class="weak">
-          {#each weak as p (p.id)}
-            <li>
-              <span class="dot2 {p.level}" aria-hidden="true"></span>
-              <span class="name">{pieceName(p)}</span>
-              <span class="muted small">{levelName(p.level)} · {pct(p.confidence)}</span>
-            </li>
-          {/each}
-        </ul>
-        <button class="btn primary" onclick={practiseWeak}>{t('stats.practiseThese', { n: weak.length })}</button>
-      </section>
-    {/if}
     </div>
+    </details>
   </div>
 {/if}
 
 <style>
   .views { display: flex; gap: 6px; margin-bottom: 14px; }
-  .stats { display: flex; flex-direction: column; gap: 14px; }
+  .stats { display: flex; flex-direction: column; gap: 14px; max-width: 860px; }
   /* the remaining cards flow into balanced columns (one column in portrait) */
   .flow { columns: 2 440px; column-gap: 14px; }
   .flow > section { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 14px; }
@@ -187,14 +183,11 @@
   .muted { color: var(--muted); }
   .empty { max-width: 560px; margin: 40px auto; text-align: center; }
 
-  /* 7 tiles: "due today" spans two cells, so every row is full */
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  .tile.due { grid-column: span 2; grid-row: span 1; border-color: var(--accent); }
-  .tile.due .v { color: var(--accent); }
   @media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
   .tile .v { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  .tile .v small { font-size: 15px; color: var(--muted); font-weight: 500; }
+  
   .tile .k { font-size: 13px; color: var(--muted); }
 
   /* stacked level bar: 2px gaps between segments, rounded ends */
@@ -231,10 +224,11 @@
   .xaxis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -12px; }
   .tip { min-height: 18px; margin: 8px 0 0; color: var(--text); }
 
-  .weak { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; }
-  .weak li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .weak li:last-child { border-bottom: 0; }
-  .weak .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dot2 { width: 10px; height: 10px; border-radius: 5px; flex: none; }
-  .weak .small { margin: 0; white-space: nowrap; }
+  .todo { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; }
+  .todo + .todo { border-top: 1px solid var(--line); }
+  .todo:last-child { padding-bottom: 0; }
+  .todo .small { margin: 2px 0 0; }
+  .todo .btn { flex: none; }
+  .numbers summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent); font-weight: 600; }
+  .numbers .tiles { margin: 6px 0 14px; }
 </style>

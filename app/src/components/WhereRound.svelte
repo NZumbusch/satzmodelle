@@ -7,11 +7,13 @@
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
   import Score from './Score.svelte';
+  import WhySaid from './WhySaid.svelte';
   import { cadenceSounds } from '../lib/cadence';
   import { slim } from '../lib/examples';
   import { degreeName } from '../lib/degrees';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, now, silence, sound } from '../lib/listening.svelte';
+  import { judgeWhere } from '../lib/mistakes';
   import { beatIn } from '../lib/metre';
   import { arrange } from '../lib/mix';
   import type { LineNote } from '../lib/models';
@@ -98,13 +100,16 @@
     a.away = step !== 0;
   }
 
+  const judged = (i: number) => judgeWhere(round.list[i], round.answers[i], modulating, !!s.foreign);
+  const said = $derived(checked && q ? judged(round.at).said : undefined);
+
   const asked = $derived(round.list.slice(0, round.done));
   const count = $derived(asked.filter((_, i) => isRight(i)).length);
   const items = $derived(tally(asked.flatMap((x, i) => {
     const r = reading(i), y = round.answers[i], keyRight = !modulating || y.target === r.target;
     const goal = (step: number | null) => (step === null ? null : step ? goalId(x.phrase.key.minor, step) : 'home');
     // counted in the wrong key, a wrong degree says nothing about the ear for degrees
-    return [{ id: r.degree, ok: y.degree === r.degree, given: keyRight ? y.degree : null },
+    return [...(judged(i).counts[0] ? [{ id: r.degree, ok: y.degree === r.degree, given: keyRight ? y.degree : null }] : []),
       // first whether the key has changed at all, then which key it is
       ...(modulating ? [{ id: r.away ? 'away' : 'home', ok: y.away === r.away, given: r.away ? 'home' : goal(y.target) }] : []),
       ...(modulating && r.away ? [{ id: goal(r.target)!, ok: keyRight, given: goal(y.target) }] : [])];
@@ -117,7 +122,7 @@
       const ok = isRight(i), h = x.phrase.harmonies[x.stop], y = reading(i);
       return [{ id: y.key.minor ? 'minor' : 'major', ok }, { id: x.phrase.form, ok }, { id: h.root + 1 === x.degree ? 'root' : 'inverted', ok: round.answers[i].degree === y.degree }];
     }));
-    round.save({ ok: count, items: $state.snapshot(items) as HearingRound['items'], by },
+    round.save({ ok: count, items: $state.snapshot(items) as HearingRound['items'], by, why: tally(round.list.slice(0, round.done).flatMap((_, i) => judged(i).why)) },
       { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: beatIn(q.phrase, beat), right, stop: q.stop, degree: r.degree, away: r.away, key: r.key, ...(also ? { also: { degree: also.degree, key: also.key } } : {}), given: $state.snapshot(a) as Answer });
   }
 </script>
@@ -142,6 +147,7 @@
     {#if checked}
       <div class="feedback" role="status">
         <strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong>
+        {#if said}<WhySaid {said} home={q.phrase.key} to={sol.target} />{/if}
         <span>{[sol, ...(other ? [other] : [])].map((r) => t('where.solution', { d: degreeName(r.degree), key: spelledKeyName(r.key) })).join(` ${t('where.or')} `)}</span>
         {#if other}<span>{t('where.both')}</span>{/if}
         <span class="muted small">{t(modulating ? 'where.compare.key' : 'where.compare')}</span>

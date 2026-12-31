@@ -94,6 +94,9 @@ backup imported twice give the same attempts.
 | `web.ts`, `scripts/web-app.mjs`, `scripts/sw-template.js` | browser version: sound on Apple devices, lasting storage; the service worker for offline use, written by the build |
 | `leadin.ts` | chords before a Satzmodell with their voice leading (pure, tested) |
 | `need.ts`, `weak.ts` | weak spots in listening (pure, tested): weights that let them come more often and mistakes that come back in a round; the list in *Fortschritt*, also major/minor, tutti/solo, root position/inversion (`by` in a round) |
+| `mistakes.ts` | why an answer was wrong (pure, tested): causes from the solution, stored as `why` in a round, or read from the items of older rounds |
+| `drills.ts` | rounds on one mistake (pure, tested): settings and questions; such a round carries `drill` and does not count in the standing |
+| `plan.ts` | *Fortschritt* (pure, tested): what to practise next, what has become better, how secure each exercise is |
 | `examples.ts` | questions of the last 40 listening rounds for the history: in the store `examples`, only on this device, not in the backup or on Drive |
 | `markers.ts` | markers per track, sections between markers |
 | `own.ts` | exercises made in the app |

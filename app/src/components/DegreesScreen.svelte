@@ -1,23 +1,28 @@
 <script lang="ts">
   // Listening: choose an exercise and a level, or go on with a round that was left. The rounds have their own files.
+  import { setContext } from 'svelte';
   import DegreeRound from './DegreeRound.svelte';
   import GoalRound from './GoalRound.svelte';
   import ModelRound from './ModelRound.svelte';
   import PhraseRound from './PhraseRound.svelte';
+  import type { DrillContext } from './RoundEnd.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import WhereRound from './WhereRound.svelte';
   import { MIN_MODULATING, ROUND } from '../lib/degrees';
   import { DECORATIONS } from '../lib/diminution';
+  import { drillSetup } from '../lib/drills';
   import type { I18nKey } from '../lib/i18n';
-  import { GROUPS, isModel, isPassage, levelsOf, setupFor, type HearingKind } from '../lib/levels';
+  import { GROUPS, isModel, isPassage, levelsOf, setupFor, type Drill, type HearingKind } from '../lib/levels';
+  import { itemTitle } from '../lib/labels';
   import { BALANCES, CONTINUOS } from '../lib/mix';
+  import { isCause } from '../lib/mistakes';
   import { FAMILIES, FAMILY_IDS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { ROUND as PHRASES } from '../lib/phrases';
   import { readRun, runAhead, type Run } from '../lib/running';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { saveSettings, settings, t } from '../lib/state.svelte';
 
-  let { aim }: { /** a round at once */ aim?: SequenceId | 'modulation' } = $props();
+  let { aim, drill }: { /** a round at once */ aim?: SequenceId | 'modulation'; /** a round on one mistake at once */ drill?: Drill } = $props();
   const FORMS = ['tutti', 'solo', 'both'] as const;
   const MODES = ['major', 'minor', 'both'] as const;
   const ALL = [1, 2, 3, 4, 5, 6, 7];
@@ -41,6 +46,15 @@
     // the lament ends on the dominant of its own key, so no solo is made of it
     playing = { kind, level: 'medium', setup: aim === 'modulation' ? base : { ...base, phrases: { ...base.phrases, form: aim === 'lament' ? 'tutti' : 'both', models: [aim], ordinary: false } } };
   }
+  // svelte-ignore state_referenced_locally
+  if (drill) startDrill(drill);
+  function startDrill(d: Drill) { playing = drillSetup($state.snapshot(d) as Drill, $state.snapshot(settings.levels), $state.snapshot({ degrees: s, models: m, phrases: ph, mix }) as Setup); }
+  setContext<DrillContext>('drills', {
+    now: () => playing?.setup.drill,
+    start: startDrill,
+    // back to where the mistake showed, in other surroundings
+    normal: () => { const d = playing?.setup.drill; if (d) { s.kind = d.kind; saveSettings(); start(); } },
+  });
   function start() { playing = { kind: s.kind, level, setup: setupFor(s.kind, level, $state.snapshot({ degrees: s, models: m, phrases: ph, mix }) as Setup) }; }
   function goOn() {
     const run = readRun();
@@ -81,12 +95,16 @@
 {/snippet}
 
 {#if playing}
+  {@const d = playing.setup.drill}
+  {#if d}<p class="aim"><strong>{t('drill.now', { name: isCause(d.id) ? t(`why.${d.id}`) : itemTitle(d.kind, d.id) })}</strong> {t(isCause(d.id) ? (`why.${d.id}.how` as I18nKey) : 'next.item.how')}</p>{/if}
+  {#key playing}
   {@const x = { setup: playing.setup, level: playing.level, run: playing.run, onleave: leave }}
   {#if isModel(playing.kind)}<ModelRound {...x} speed={playing.kind === 'speed'} />
   {:else if playing.kind === 'goal'}<GoalRound {...x} />
   {:else if playing.kind === 'where'}<WhereRound {...x} />
   {:else if playing.kind === 'phrase'}<PhraseRound {...x} />
   {:else}<DegreeRound {...x} />{/if}
+  {/key}
 {:else}
   {#if left}
     <section class="card left">
@@ -214,6 +232,7 @@
 <style>
   h2 { margin: 0; font-size: 20px; }
   p { margin: 0; }
+  .aim { max-width: 640px; margin: 0 auto 12px; font-size: 14px; line-height: 1.4; }
   .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

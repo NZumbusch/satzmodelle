@@ -7,6 +7,7 @@
   import RoundEnd from './RoundEnd.svelte';
   import { cadenceSounds } from '../lib/cadence';
   import { goalOf, lastChord, makeRound, paceOf, type Question } from '../lib/degrees';
+  import { drillRound } from '../lib/drills';
   import { slim } from '../lib/examples';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, silence, sound } from '../lib/listening.svelte';
@@ -45,7 +46,7 @@
 
   const played = (x: Question): Asked => ({ ...x, phrase: { ...x.phrase!, lines: arrange(x.phrase!, setup.mix, s.decoration ?? 'none', settings.synthVoice === 'ensemble') } });
   function start() {
-    const list = makeRound($state.snapshot(s), Math.random, undefined, settings.focus ? needs(lib.rounds, 'goal') : undefined).map(played);
+    const list = (setup.drill ? drillRound(setup.drill, $state.snapshot(s)) : makeRound($state.snapshot(s), Math.random, undefined, settings.focus ? needs(lib.rounds, 'goal') : undefined)).map(played);
     round.begin(list, list.map(() => ({ step: null })));
   }
   /** Five more, most of them to the key that was missed. */

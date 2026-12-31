@@ -180,6 +180,13 @@ follow from that and from feedback while using it on a tablet.
   from the last rounds, newer ones count more, and what something is mistaken for comes along. Secure things stay in the
   round. In single degrees, chords and Satzmodelle a mistake also comes back two to four questions later. *Fortschritt*
   lists the weakest spots, but only where there are enough answers.
+- **A mistake has a cause.** Right notes counted on in the old key are one mistake, not three wrong degrees. What the solution
+  can tell is noted in every listening exercise: modulation missed, wrong goal, line shifted, another note of the chord, accidental
+  missed, and for Satzmodelle movement, name or variant. The solution says it in a sentence.
+- **A cause has its own round** (*Gezielt üben*, eight questions): not the same question again, but the one thing by itself in one key,
+  then next to what it is confused with, then as difficult as the person's level. Afterwards an ordinary round asks it unexpectedly.
+- ***Fortschritt* answers one question first: what to practise next**, at most three things with a button. Then each exercise in one
+  line (level, secure or not, rising or falling); all other numbers open on a tap. The three tabs are built alike.
 - **Solos modulate as often to each key as in the scores**: counted in 227 fast movements, where about 80 % of
   the changes of key go to a neighbour in the circle of fifths. From major V, II and VI lead, then III and IV; from minor III and
   V, then VI, IV and VII.

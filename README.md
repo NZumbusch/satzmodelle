@@ -50,7 +50,8 @@ Dorico, MuseScore or Sibelius.
   lock-screen controls.
 - **Own exercises from MusicXML**: rendered as a score, played with sampled piano, organ, strings, harpsichord or
   a baroque ensemble (continuo, strings, flute, bassoon), so any tempo and key works.
-- **Progress**: which degrees and models you mix up, how many plays each dictation took; for playing back it
+- **Progress**: what to practise next, from the causes of your mistakes (a modulation missed although the notes were right,
+  confused goals, degrees, models), each with a round of its own; how many plays each dictation took; for playing back it
   shows how secure each piece is, success rate, hints needed, strong and weak models, weekly
   activity, and what to practise next. Pieces removed from the library keep their progress.
 - **Google Drive (optional)**: progress sync, full sync of library and own material, backups, all in the

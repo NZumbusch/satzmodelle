@@ -7,6 +7,7 @@
   import RoundEnd from './RoundEnd.svelte';
   import Score from './Score.svelte';
   import { heardSeconds } from '../lib/cadence';
+  import { PLAIN, drillModels } from '../lib/drills';
   import { slim } from '../lib/examples';
   import { hiddenModel, partOf, sameAs } from '../lib/hidden';
   import { degreeName } from '../lib/degrees';
@@ -86,7 +87,8 @@
   const hidden = (x: ModelQuestion) => (s.hidden && hiddenModel(x.model, x.key, Math.random, x.chromatic)) || x;
   const empty = (x: ModelQuestion): Answer => ({ model: null, family: null, bass: x.bass.map(() => null), seconds: null, early: false });
   function start() {
-    const list = modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, 10, settings.focus ? needs(lib.rounds, kind) : undefined).map((x) => voiced(hidden(x)));
+    const list = setup.drill ? drillModels($state.snapshot(setup) as HearingSetup).map((x, i) => voiced(i < PLAIN ? x : hidden(x)))
+      : modelRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, 10, settings.focus ? needs(lib.rounds, kind) : undefined).map((x) => voiced(hidden(x)));
     round.begin(list, list.map(empty));
   }
   /** what a question counts as */

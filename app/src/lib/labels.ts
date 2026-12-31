@@ -71,14 +71,21 @@ export const modelName = (q: Pick<ModelQuestion, 'model' | 'chromatic'>) => (q.c
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 /** Name of what a round asked for: bass note, chord, model or sequence. */
 export function itemName(kind: HearingKind, id: string): string {
-  if (kind === 'bass' || kind === 'progression') return degreeName(Number(id));
-  if (kind === 'where' || kind === 'goal') {
+  if (kind === 'bass') return degreeName(Number(id));
+  if (kind === 'where' || kind === 'goal' || kind === 'progression') {
     const goal = id.match(/^(major|minor)-([1-7])$/);
     return goal ? t(`where.to.${goal[1] as 'major' | 'minor'}`, { d: ROMAN[Number(goal[2])] }) : id === 'home' || id === 'away' ? t(`where.${id}`) : degreeName(Number(id));
   }
   if (kind === 'model' || kind === 'speed') return t(`mod.${id}` as I18nKey);
   if (kind === 'phrase') return t(`seq.${id}` as I18nKey);
   return ROMAN[Number(id)] ?? id;
+}
+/** The same where it stands alone: "Stufe 4". */
+export const itemTitle = (kind: HearingKind, id: string) => (/^\d/.test(id) ? t('deg.degree', { d: itemName(kind, id) }) : itemName(kind, id));
+/** "von Dur nach II", heard as "VI"; other things by their names. */
+export function pairNames(kind: HearingKind, a: string, b?: string): [string, string] {
+  const goal = (x: string) => x.match(/^(major|minor)-([1-7])$/), g = goal(a), h = b ? goal(b) : null;
+  return [g ? t(`next.goal.${g[1] as 'major' | 'minor'}`, { d: ROMAN[Number(g[2])] }) : itemName(kind, a), !b ? '' : h ? ROMAN[Number(h[2])] : itemName(kind, b)];
 }
 /** "mistaken for V (3×), VI" */
 export function mixedText(kind: HearingKind, x: RoundItem, max = 3): string {

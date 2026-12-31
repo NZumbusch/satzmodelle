@@ -9,7 +9,7 @@ import { DEFAULT_DEGREES, type DegreeSettings } from './degrees';
 import { DEFAULT_MODELS, type ModelSettings, type Tempo } from './models';
 import { chooseRoom, chooseTunes, DEFAULT_ROOM, DEFAULT_TUNES, type RoomChoice, type Tunes } from './room';
 import { DEFAULT_MIX, type MixSettings } from './mix';
-import { DEFAULT_LEVELS, type Difficulty, type HearingKind } from './levels';
+import { DEFAULT_LEVELS, type Difficulty, type Drill, type HearingKind } from './levels';
 import type { HearingRound } from './rounds';
 import type { SequenceId } from './sequences';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
@@ -212,7 +212,7 @@ export type Route =
   | { name: 'practice' }
   | { name: 'concerts' }
   | { name: 'concert'; id: string }
-  | { name: 'degrees'; /** a round at once: passages with this sequence, or progressions that modulate */ aim?: SequenceId | 'modulation' }
+  | { name: 'degrees'; /** a round at once: passages with this sequence, or progressions that modulate */ aim?: SequenceId | 'modulation'; /** a round on one mistake at once */ drill?: Drill }
   | { name: 'library' }
   | { name: 'model'; id: string }
   | { name: 'attempt'; id: string } | { name: 'round'; id: string }

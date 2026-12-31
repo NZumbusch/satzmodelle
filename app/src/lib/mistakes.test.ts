@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_DEGREES, check, makeRound, noteDegree, type Answer, type DegreeSettings, type Question } from './degrees';
+import { DRILL, PLAIN, drillModels, drillRound, drillSetup, kindOf } from './drills';
+import { DEFAULT_LEVELS, setupFor, type Drill, type HearingSetup } from './levels';
+import { CAUSES, judgeProgression, judgeWhere, whyOf } from './mistakes';
+import { DEFAULT_MIX } from './mix';
+import { DEFAULT_MODELS } from './models';
+import { DEFAULT_PHRASES, relatedKey } from './phrases';
+import { better, mainCause, plan, standings } from './plan';
+import { tally, type HearingRound } from './rounds';
+import { whereRound } from './where';
+
+function random(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+const own: HearingSetup = { degrees: DEFAULT_DEGREES, models: DEFAULT_MODELS, phrases: { ...DEFAULT_PHRASES, tempo: 'medium' }, mix: DEFAULT_MIX };
+const hard: DegreeSettings = { ...setupFor('progression', 'hard', own).degrees };
+const asked = makeRound(hard, random(3), 20), away = asked.filter((q) => q.target && !q.also), home = asked.filter((q) => !q.target && !q.also);
+const right = (q: Question): Answer => ({ degrees: q.accepted.map(([d]) => d), target: q.target });
+const bass = (q: Question, i: number) => q.phrase!.harmonies[i].voices[0];
+const failed = (q: Question, a: Answer) => judgeProgression(q, a, true, true).why.filter((x) => !x.ok).map((x) => x.id);
+
+describe('why an answer was wrong', () => {
+  it('finds nothing in a right answer', () => {
+    for (const q of asked) expect(failed(q, right(q))).toEqual([]);
+  });
+  it('right notes counted on in the old key are one mistake, not several', () => {
+    expect(away.length).toBeGreaterThan(5);
+    for (const q of away) for (const target of [0, q.target]) {
+      const a = { degrees: q.accepted.map(([d], i) => (i >= q.newFrom! ? noteDegree(q.phrase!.key, bass(q, i)) : d)), target }, j = judgeProgression(q, a, true, true);
+      expect(check(q, a, true).all).toBe(false);
+      expect(failed(q, a)).toEqual(['oldkey']);
+      expect(j.counts).toEqual(q.accepted.map((_, i) => i < q.newFrom!));
+      expect(j.said).toMatchObject({ id: 'oldkey', at: q.newFrom, to: q.accepted.slice(q.newFrom).map(([d]) => d) });
+      // the note that tells it does not belong to the old key
+      if (j.said!.sign) expect(j.said!.sign.at).toBeGreaterThanOrEqual(q.newFrom!);
+    }
+  });
+  it('tells a missed modulation, a wrong goal and one that is not there', () => {
+    for (const q of away) {
+      expect(failed(q, { ...right(q), target: 0 })).toEqual(['missed']);
+      const other = q.target === 5 ? 4 : 5, minor = (t: number) => relatedKey(q.phrase!.key, t - 1).minor;
+      expect(failed(q, { ...right(q), target: other })).toEqual([minor(other) === minor(q.target) ? 'wronggoal' : 'quality']);
+    }
+    for (const q of home) expect(failed(q, { ...right(q), target: 5 })).toContain('staying');
+  });
+  it('sees a line that is right but shifted, and a lost accidental', () => {
+    const up = (d: number) => (d % 10) % 7 + 1;
+    const q = makeRound({ ...hard, modulation: false, leaps: false, length: 5 }, random(8), 1)[0], a = { degrees: q.accepted.map(([d]) => up(d)), target: null };
+    const j = judgeProgression(q, a, false, false);
+    expect(j.why.filter((x) => !x.ok).map((x) => x.id)).toEqual(['shifted']);
+    expect(j.said).toMatchObject({ at: 0, by: 1 });
+    const x = home.find((y) => y.accepted.some(([d]) => d > 10))!, i = x.accepted.findIndex(([d]) => d > 10), b = right(x);
+    b.degrees[i] = x.accepted[i][0] % 10;
+    expect(failed(x, b)).toEqual(['sign']);
+  });
+  it('sees another note of the chord in the place of the bass', () => {
+    const q = makeRound({ ...hard, modulation: false, leaps: false, sevenths: false }, random(5), 20).find((x) => x.chordDegrees!.some((c) => c.shape === 'sixth'))!, i = q.chordDegrees!.findIndex((c) => c.shape === 'sixth');
+    const a = right(q);
+    a.degrees[i] = q.chordDegrees![i].degrees[0];
+    expect(judgeProgression(q, a, false, false).why.filter((x) => !x.ok)).toEqual([{ id: 'chordtone', ok: false, given: `${q.accepted[i][0]}>${a.degrees[i]}` }]);
+  });
+  it('does the same where a passage stops', () => {
+    const list = whereRound({ ...DEFAULT_PHRASES, form: 'solo' }, 'both', random(4), 12), gone = list.filter((q) => q.away && !q.also);
+    expect(gone.length).toBeGreaterThan(2);
+    for (const q of gone) {
+      const d = noteDegree(q.phrase.key, q.phrase.harmonies[q.stop].voices[0]);
+      const j = judgeWhere(q, { degree: d % 10, target: 0 }, true, false);
+      expect(j.why.filter((x) => !x.ok).map((x) => x.id)).toEqual(['oldkey']);
+      expect(j.counts).toEqual([false]);
+      expect(judgeWhere(q, { degree: q.degree, target: q.target }, true, false).why.every((x) => x.ok)).toBe(true);
+    }
+  });
+});
+
+let n = 0;
+const round = (kind: HearingRound['kind'], day: number, over: Partial<HearingRound> = {}): HearingRound => {
+  const at = `2026-12-${String(day).padStart(2, '0')}T10:00:00.000Z`;
+  return { id: `r${n++}`, kind, level: 'medium', startedAt: at, endedAt: at, updatedAt: at, of: 10, n: 10, ok: 5, items: [], ...over };
+};
+const times = <T>(k: number, x: T): T[] => Array(k).fill(x);
+
+describe('what to practise next', () => {
+  it('reads causes from rounds that were stored before', () => {
+    const goal = round('goal', 1, { items: tally([...times(3, { id: 'major-2', ok: false, given: 'home' }), { id: 'major-2', ok: false, given: 'major-6' }, { id: 'major-5', ok: false, given: 'major-6' }, ...times(2, { id: 'home', ok: true })]) });
+    expect(Object.fromEntries(whyOf(goal).map((x) => [x.id, [x.ok, x.n]]))).toEqual({ missed: [2, 5], wronggoal: [1, 2], quality: [1, 2], staying: [2, 2] });
+    const model = round('model', 1, { items: tally([...times(2, { id: 'monte', ok: false, given: 'up56' }), { id: 'monte', ok: false, given: 'fifths7' }, { id: 'thirds6', ok: false, given: 'fifths7' }, { id: 'up56', ok: true }]) });
+    expect(Object.fromEntries(whyOf(model).map((x) => [x.id, [x.ok, x.n]]))).toEqual({ way: [4, 5], name: [3, 4], variant: [1, 3] });
+  });
+  it('puts what goes wrong most first, once, and knows what was confused', () => {
+    const list = [round('progression', 2, { why: tally([...times(3, { id: 'oldkey', ok: false, given: 'major-2>home' }), { id: 'oldkey', ok: true }, ...times(9, { id: 'chordtone', ok: true })]) }),
+      round('bass', 1, { items: tally([...times(4, { id: 4, ok: false, given: 6 }), ...times(4, { id: 4, ok: true })]) })];
+    const p = plan(list);
+    expect(p.map((x) => x.drill.id)).toEqual(['oldkey', '4']);
+    expect(p[0]).toMatchObject({ wrong: 3, n: 4, drill: { kind: 'progression', pairs: [['major-2', 'home']] } });
+    expect(p[1].drill.pairs).toEqual([['4', '6']]);
+    expect(mainCause(list[0])!.drill.id).toBe('oldkey');
+    expect(mainCause(round('bass', 1))).toBe(null);
+  });
+  it('sees what has become better, and leaves rounds on one mistake out of the standing', () => {
+    const why = (ok: number, bad: number) => tally([...times(ok, { id: 'missed', ok: true }), ...times(bad, { id: 'missed', ok: false })]);
+    const list = [round('progression', 1, { why: why(1, 4) }), round('progression', 2, { why: why(5, 0), ok: 9 }), round('progression', 3, { why: why(1, 0), ok: 1, drill: 'missed' })];
+    expect(better(list)).toMatchObject([{ id: 'missed' }]);
+    expect(standings(list)).toMatchObject([{ kind: 'progression', share: 0.7, state: 'shaky', trend: null }]);
+  });
+});
+
+describe('rounds on one mistake', () => {
+  const build = (d: Drill) => drillSetup(d, DEFAULT_LEVELS, own);
+  const D = (id: string, kind: Drill['kind'], pairs: Drill['pairs'] = [], level: Drill['level'] = 'hard'): Drill => ({ id, kind, level, pairs });
+  it('counting in the new key: first told, then heard, with others that stay', () => {
+    const { kind, setup } = build(D('oldkey', 'progression', [['major-2', 'home']])), list = drillRound(setup.drill!, setup.degrees, random(2));
+    expect(kind).toBe('progression');
+    expect(list.map((q) => !!q.told)).toEqual([...times(PLAIN, true), ...times(PLAIN, false)]);
+    expect(list.slice(0, PLAIN).every((q) => q.target > 0)).toBe(true);
+    expect(list.slice(PLAIN).filter((q) => !q.target).length).toBe(1);
+    expect(list.every((q) => !q.key.minor)).toBe(true);
+    expect(list.filter((q) => q.target === 2).length).toBeGreaterThan(2);
+  });
+  it('a missed modulation: half stay, half leave; confused goals only among themselves', () => {
+    const a = build(D('missed', 'where')), one = drillRound(a.setup.drill!, a.setup.degrees, random(1));
+    expect(a.kind).toBe('goal');
+    expect(one.filter((q) => q.target).length).toBe(DRILL / 2);
+    const b = build(D('wronggoal', 'goal', [['major-2', 'major-6']])), two = drillRound(b.setup.drill!, b.setup.degrees, random(1));
+    expect(new Set(two.map((q) => q.target))).toEqual(new Set([0, 2, 6]));
+  });
+  it('contains what went wrong', () => {
+    for (let s = 0; s < 4; s++) {
+      const sign = build(D('sign', 'progression', [['14', '4']])), tone = build(D('chordtone', 'progression', [], 'easy')), deg = build(D('4', 'progression', [['4', '6']]));
+      expect(drillRound(sign.setup.drill!, sign.setup.degrees, random(s)).filter((q) => q.accepted.some(([d]) => d > 10)).length).toBeGreaterThanOrEqual(6);
+      expect(drillRound(tone.setup.drill!, tone.setup.degrees, random(s)).filter((q) => q.chordDegrees!.some((c) => c.shape !== 'root')).length).toBeGreaterThanOrEqual(7);
+      expect(drillRound(deg.setup.drill!, deg.setup.degrees, random(s)).filter((q) => q.accepted.some(([d]) => d === 4)).length).toBeGreaterThanOrEqual(6);
+    }
+    const chord = build(D('related', 'chord', [['4', '2']])), list = drillRound(chord.setup.drill!, chord.setup.degrees, random(1));
+    expect(new Set(list.map((q) => q.accepted[0][0]))).toEqual(new Set([2, 4]));
+  });
+  it('Satzmodelle: only those that are confused', () => {
+    const ids = (d: Drill) => new Set(drillModels(build(d).setup, random(3)).map((x) => x.model));
+    expect(ids(D('name', 'speed', [['fifths7', 'thirds6']]))).toEqual(new Set(['fifths7', 'thirds6']));
+    expect([...ids(D('variant', 'model', [['monte', 'up56']]))].every((m) => ['up56', 'monte'].includes(m))).toBe(true);
+    expect(build(D('way', 'model', [['down', 'falling']])).setup.models).toMatchObject({ family: true });
+  });
+  it('has an exercise and a level for every cause', () => {
+    for (const id of CAUSES) for (const level of ['easy', 'expert', 'own'] as const) {
+      const d = D(id, 'progression', [], level), { kind, setup } = build(d);
+      expect(kind).toBe(kindOf(d));
+      if (['bass', 'chord', 'progression', 'goal'].includes(kind)) expect(drillRound(d, setup.degrees, random(1)).length).toBe(DRILL);
+      else if (kind === 'model') expect(drillModels(setup, random(1)).length).toBe(DRILL);
+    }
+  });
+});

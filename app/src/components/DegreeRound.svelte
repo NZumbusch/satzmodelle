@@ -5,17 +5,20 @@
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
+  import WhySaid from './WhySaid.svelte';
   import type { Sound } from '../lib/cadence';
   import { ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, measured, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { drillRound } from '../lib/drills';
   import { keyName } from '../lib/keys';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, silence, sound } from '../lib/listening.svelte';
+  import { judgeProgression } from '../lib/mistakes';
   import { beatIn } from '../lib/metre';
   import { arrange, bassInFront } from '../lib/mix';
   import { spelled } from '../lib/models';
   import { comeBack } from '../lib/need';
   import { noteOf, withBass } from '../lib/ownbass';
-  import { excerpt, spelledKeyName } from '../lib/phrases';
+  import { excerpt, goalId, spelledKeyName } from '../lib/phrases';
   import { tally, type HearingRound } from '../lib/rounds';
   import type { Run } from '../lib/running';
   import { lib, saveSettings, settings, t } from '../lib/state.svelte';
@@ -57,7 +60,7 @@
 
   const played = (x: Question): Question => (x.phrase ? { ...x, phrase: { ...x.phrase, lines: arrange(x.phrase, setup.mix, u.decoration ?? 'none', settings.synthVoice === 'ensemble') } } : x);
   function start() {
-    const list = makeRound($state.snapshot(u), Math.random, ROUND, settings.focus ? needs(lib.rounds, kind) : undefined).map(played);
+    const list = (setup.drill ? drillRound(setup.drill, $state.snapshot(u)) : makeRound($state.snapshot(u), Math.random, ROUND, settings.focus ? needs(lib.rounds, kind) : undefined)).map(played);
     round.begin(list, list.map(emptyAnswer));
   }
   /** Five more with what was missed: the degree and what it was taken for, or progressions with the missed degrees or a modulation. */
@@ -84,6 +87,9 @@
     })), beat });
   }
 
+  const judged = (x: Question, y: Answer) => judgeProgression(x, y, modulation, !!u.leaps);
+  const said = $derived(kind === 'progression' && checked && q && a ? judged(q, a).said : undefined);
+
   function solve() {
     if (!q || !a) return;
     round.checked = true;
@@ -91,7 +97,7 @@
       const ok = check(x, round.answers[i], modulation).all, inverted = x.chords[0][0] % 12 !== degreePc(x.key, x.accepted[0][0]);
       return [{ id: x.key.minor ? 'minor' : 'major', ok }, ...(x.kind === 'chord' ? [{ id: inverted ? 'inverted' : 'root', ok }] : [])];
     }));
-    round.save({ ok: right, items: $state.snapshot(items) as HearingRound['items'], by });
+    round.save({ ok: right, items: $state.snapshot(items) as HearingRound['items'], by, ...(kind === 'progression' ? { why: tally(round.list.slice(0, round.done).flatMap((x, i) => judged(x, round.answers[i]).why)) } : {}) });
     if (settings.focus && kind !== 'progression' && !check(q, a, modulation).all) {
       const i = comeBack(round.list.map((x) => x.accepted[0][0]), round.at, round.back), x = again(q, $state.snapshot(u));
       if (i !== null) round.replace(i, x, emptyAnswer(x));
@@ -114,7 +120,10 @@
   const right = $derived(round.list.slice(0, round.done).filter((x, i) => check(x, round.answers[i], modulation).all).length);
   const items = $derived(tally(round.list.slice(0, round.done).flatMap((x, i) => {
     const ok = check(x, round.answers[i], modulation).degrees;
-    return measured(x, round.answers[i]).accepted.map(([d], k) => ({ id: d, ok: ok[k], given: round.answers[i].degrees[k] }));
+    // a right note counted in the wrong key says nothing against the ear for degrees
+    const y = round.answers[i], m = measured(x, y), counts = x.phrase ? judged(x, y).counts : ok.map(() => true), goal = (d: number | null) => (d ? goalId(x.key.minor, d - 1) : 'home');
+    return [...m.accepted.flatMap(([d], k): Parameters<typeof tally>[0] => (counts[k] ? [{ id: d, ok: ok[k], given: y.degrees[k] }] : [])),
+      ...(modulation && !x.told ? [{ id: m.target ? 'away' : 'home', ok: !!y.target === !!m.target, given: m.target ? 'home' : goal(y.target) }, ...(m.target ? [{ id: goal(m.target), ok: y.target === m.target, given: goal(y.target) }] : [])] : [])];
   })));
   const secure = $derived(right >= round.list.length * 0.9);
   const more = $derived(secure && level === 'own' ? nextDegree(settings.degrees.degrees) : undefined);
@@ -131,6 +140,7 @@
     <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
 
     <h2>{t(`deg.ask.${q.kind}`)}</h2>
+    {#if q.told && !checked}<p class="told">{t('deg.told', { d: ROMAN[q.target], key: spelledKeyName(q.phrase!.end) })}</p>{/if}
     {#if q.kind === 'progression'}
       <div class="slots">
         {#each a.degrees as d, i}
@@ -143,7 +153,7 @@
     {#if !(checked && q.kind === 'progression')}
       {#key round.at}<DegreeKeys degrees={choices} {name} signs={q.kind === 'progression' && !!u.leaps} given={checked ? a.degrees[0] : null} good={checked ? q.accepted[0][0] : undefined} onchoose={choose} />{/key}
     {/if}
-    {#if modulation && !checked}
+    {#if modulation && !q.told && !checked}
       <div role="group" aria-label={t('deg.mod.ask')}>
         <span class="muted small">{t('deg.mod.ask')}</span>
         <div class="row">
@@ -160,6 +170,7 @@
           {result.all ? t('deg.right') : q.kind === 'progression' ? t('deg.wrong.progression') : t('deg.wrong', { d: name(q.accepted[0][0]) })}
         </strong>
         {#if q.kind === 'progression'}
+          {#if said}<WhySaid {said} home={q.phrase!.key} to={measured(q, a).target ? measured(q, a).target - 1 : 0} />{/if}
           <span>{t('deg.solution', { list: listed(q.accepted) })}</span>
           {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('=')).join(' – ') })}</span>{/if}
           {#if modulation}
@@ -192,4 +203,5 @@
 
 <style>
   h3 { margin: 0; font-size: 16px; }
+  .told { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--accent); }
 </style>
