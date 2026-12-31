@@ -75,7 +75,9 @@ backup imported twice give the same attempts.
 | `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
 | `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
 | `phrases.ts` | passages: opening, sequence (or a whole ritornello with one or two sequences, now and then a half close, and repeats) or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
-| `diminution.ts` | motifs of figures (short strings, notation explained in the file) for all three voices; of several the one that fits most chords, with checks for parallels and clashes (pure, tested) |
+| `diminution.ts` | motifs of up to two bars for all three voices (short strings, notation explained in the file), a theme that returns in sequences; another contour of the same rhythm where one does not fit, checks for parallels and clashes (pure, tested) |
+| `figures.ts` | the rhythms of half a bar, their contours and what follows what, counted in Vivaldi's opp. 6 and 8 (generated, tested) |
+| `critic.ts`, `critic-weights.ts` | which of several versions of a passage is most like Vivaldi, by 18 things one hears in four bars; the weights are learned (pure, tested) |
 | `mix.ts` | balance of bass, middle and top, dynamics and articulation, and the chords of the keyboard, as marks on the notes (pure, tested) |
 | `score.ts`, `glyphs.ts` | layout of the small score with ties, beams, figures and marked dissonances (pure, tested); outlines of the signs from Bravura (SIL OFL 1.1) |
 | `ensemble.ts` | who plays what: string sections per voice; baroque ensemble: cellos with violone (one cello in a solo) and harpsichord, lute or small organ, figured-bass realisation, strings, flute, recorder, bassoon, violins or a solo violin on top |

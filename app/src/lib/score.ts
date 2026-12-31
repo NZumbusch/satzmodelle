@@ -76,10 +76,12 @@ export interface Piece { note: LineNote; start: number; dur: number; /** tied to
 /** Notes as they are written: upper voices are cut where the bass moves, so that a suspension shows its tie. */
 export function pieces(notes: LineNote[], times: number[]): Piece[] {
   const basses = notes.filter((n) => n.role === 'bass').map((n) => n.start).filter((x) => times.some((t) => same(t, x)));
+  // a harmony that begins while every voice holds its note still needs a place: the bass shows it with a tie
+  const quiet = times.filter((t) => !notes.some((n) => same(n.start, t)));
   const out: Piece[] = [];
   for (const note of notes) {
     const end = note.start + note.dur;
-    const cuts = note.role === 'bass' ? [] : basses.filter((x) => x > note.start + EPS && x < end - EPS).sort((a, b) => a - b);
+    const cuts = (note.role === 'bass' ? quiet : basses).filter((x) => x > note.start + EPS && x < end - EPS).sort((a, b) => a - b);
     [note.start, ...cuts].forEach((from, i, all) => {
       let left = (all[i + 1] ?? end) - from, at = from;
       while (left > EPS) {

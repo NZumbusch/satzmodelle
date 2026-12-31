@@ -93,6 +93,15 @@ follow from that and from feedback while using it on a tablet.
   lengthened. Sequences may start on either half, which is good practice; the harmonic rhythm is not shaped further.
 - **A sequence enters only where it is prepared.** No parallel fifths or octaves, dissonances are prepared and
   resolved. Diminutions come in levels and can be taken away afterwards.
+- **Rhythms, contours and their order are counted, not invented.** Half bars of 24 fast movements of opp. 6 and 8 give the
+  rhythms, what follows what, how two bars are built (ABAB, AABC …) and the shapes relative to the chord. Only rhythms that
+  occur in at least two movements are used, and only shapes of half a bar: no phrase of a piece is in the app. Notes may
+  reach over the half bar.
+- **A passage has a theme.** The opening states it, sequences often take up its beginning or its end, other parts contrast.
+- **Of six versions the most Vivaldi-like is played** (`critic.ts`). A classifier that tells passages of the app from
+  movements of Vivaldi scored 0.89 (tutti) and 0.86 (solo) before, and about 0.69 for both now; 0.5 would mean that it cannot tell.
+  The rules of voice leading always come first.
+- **Cadences in 3/4 may be hemiolas**: three harmonies of two crotchets, with the fourth and sixth on the dominant.
 - **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
   or accompanies, and tuttis and solos have their own: repeated notes and broken chords, octaves in the bass; in solos
   bariolage, waves of scales and repeated quavers, now and then syncopated. Figures and their weights follow a count of

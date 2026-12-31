@@ -39,5 +39,5 @@ export default defineConfig({
   },
   build: { target: 'es2022', sourcemap: false },
   // some tests go through hundreds of generated passages
-  test: { testTimeout: 20000, environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { testTimeout: 20000, environment: 'node', setupFiles: ['src/test-setup.ts'], include: ['src/**/*.test.ts'] },
 });
