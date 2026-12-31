@@ -4,7 +4,7 @@
 import type { LineNote } from './models';
 import { WEIGHTS } from './critic-weights';
 
-export const FEATURES = ['repeats', 'steps', 'leaps', 'octaves', 'range', 'density', 'rhythms', 'silence', 'across', 'late', 'spans', 'turning', 'again', 'together', 'bassRepeats', 'bassSteps', 'bassDensity', 'drive'] as const;
+export const FEATURES = ['repeats', 'steps', 'leaps', 'octaves', 'range', 'density', 'rhythms', 'silence', 'across', 'late', 'spans', 'turning', 'again', 'together', 'bassRepeats', 'bassSteps', 'bassDensity', 'drive', 'kept', 'seam'] as const;
 
 /** What the ear notices in some bars, from `from` to `to` in minims; null if hardly anything happens there. */
 export function heard(lines: LineNote[], from: number, to: number): number[] | null {
@@ -23,6 +23,14 @@ export function heard(lines: LineNote[], from: number, to: number): number[] | n
     drive += Math.sign(second - (h.length - second));
   }
   const spans = halves.filter((h) => h.length > 2).map((h) => Math.max(...h.map((n) => n.l)) - Math.min(...h.map((n) => n.l)));
+  // a rhythm that comes back within a bar: does its contour come with it; and how far apart are the notes where the rhythm changes
+  const way = halves.map((h) => h.slice(1).map((n, i) => Math.sign(n.l - h[i].l)).join());
+  let back = 0, kept = 0, seams = 0, seam = 0;
+  for (let i = 1; i < halves.length; i++) {
+    const h = halves[i], j = [i - 1, i - 2].find((x) => x >= 0 && h.length > 2 && rhythm[x] === rhythm[i]);
+    if (j !== undefined) { back++; if (way[j] === way[i]) kept++; }
+    if (rhythm[i] !== rhythm[i - 1] && h.length && halves[i - 1].length) { seams++; seam += Math.min(7, Math.abs(h[0].l - halves[i - 1].at(-1)!.l)); }
+  }
   const s = starts(top), a = starts(alto), both = [...s].filter((x) => a.has(x)).length;
   return [
     share(m, (x) => x === 0), share(m, (x) => Math.abs(x) === 1), share(m, (x) => Math.abs(x) >= 3), share(m, (x) => Math.abs(x) >= 7),
@@ -30,7 +38,7 @@ export function heard(lines: LineNote[], from: number, to: number): number[] | n
     1 - Math.min(1, top.reduce((n, x) => n + x.dur, 0) / size), across / halves.length, late / halves.length,
     spans.reduce((n, x) => n + x, 0) / Math.max(1, spans.length), m.filter((x, i) => i > 0 && x * m[i - 1] < 0).length / Math.max(1, m.length),
     rhythm.filter((x, i) => i > 1 && x === rhythm[i - 2] && x !== rhythm[i - 1]).length / rhythm.length,
-    both / Math.max(1, s.size + a.size - both), share(b, (x) => x === 0), share(b, (x) => Math.abs(x) === 1), bass.length / size, drive / halves.length,
+    both / Math.max(1, s.size + a.size - both), share(b, (x) => x === 0), share(b, (x) => Math.abs(x) === 1), bass.length / size, drive / halves.length, back ? kept / back : 0.65, seams ? seam / seams : 2,
   ];
 }
 

@@ -29,7 +29,8 @@ type Figure = { p: Pitch | null; n: number; tie?: boolean }[];
  */
 type Shape = string;
 /** How many notes a figure has. */
-const notesIn = (x: Shape) => x.replace(/\|.*|[^a-zA-Z+-]/g, '').length;
+const notesIn = (x: Shape) => { let n = counts.get(x); if (n === undefined) counts.set(x, (n = x.replace(/\|.*|[^a-zA-Z+-]/g, '').length)); return n; };
+const counts = new Map<Shape, number>();
 const HOLD = '~', REPEAT = '2tttt', BROKEN = 'tklktklk', SUSPEND = '2~lkt', QUICK = ['tdefedtu', 'tdtuvuvw', 'tbabtbab', 'tdtuPQRS'], STEPS = ['2tuvu', '2t1de2dt', '2tdtS'];
 /** A motif is one to four figures in turn. */
 interface Motif { figures: Shape[]; weight: number }
@@ -89,14 +90,18 @@ interface Group { rhythm: string; weight: number; contours: Shape[] }
 type Table = 'topTutti' | 'topSolo' | 'bassTutti' | 'bassSolo';
 const rhythmOf = (x: Shape) => x.replace(/\|.*/, '').replace(/[a-wyzA-Z+-]/g, 't');
 /** Rhythms that reach over the half bar only work where the next note belongs to the chord, so they are tried more often. */
-const ACROSS = 2;
+const ACROSS = 4;
+/** The same for rhythms that begin after a rest, like an upbeat. */
+const LATER = 2.5;
+/** Quick figures fit less often than plain ones, so they are tried more often; the bass of a solo is calmer. */
+const PACE: Record<Table, number> = { topTutti: 0.5, topSolo: 0.35, bassTutti: 0, bassSolo: -0.9 };
 /** The counted rhythms and those of the lists above, which add contours, triplets and demisemiquavers. */
 const VOCABULARY = Object.fromEntries((Object.keys(COUNTED) as Table[]).map((name) => {
   const groups = new Map<string, Group>();
   for (const line of COUNTED[name]) {
     const [often, contours] = line.split('|');
     // very frequent rhythms leave some room for the others
-    groups.set(rhythmOf(contours.split(' ')[0]), { rhythm: rhythmOf(contours.split(' ')[0]), weight: Number(often) ** 0.85 * (contours.includes('x') ? ACROSS : 1), contours: contours.split(' ') });
+    groups.set(rhythmOf(contours.split(' ')[0]), { rhythm: rhythmOf(contours.split(' ')[0]), weight: Number(often) ** 0.85 * (contours.includes('x') ? ACROSS : 1) * (/^\d?\./.test(contours) ? LATER : 1) * Math.max(1, notesIn(contours.split(' ')[0])) ** PACE[name], contours: contours.split(' ') });
   }
   const form = name.endsWith('Tutti') ? 'tutti' : 'solo';
   for (const m of name.startsWith('top') ? TOP[form] : BASS[form]) m.figures.forEach((x, i) => {
@@ -110,18 +115,30 @@ const FOLLOWING = Object.fromEntries(Object.entries(FOLLOWS).map(([name, x]) => 
   const words = to.split(' ');
   return [from, words.flatMap((w, i) => (i % 2 ? [] : [{ rhythm: w, weight: Number(words[i + 1]) }]))];
 }))])) as Record<Table, Map<string, { rhythm: string; weight: number }[]>>;
-/** How two bars are built from half bars, and how often in a hundred. */
+/** How two bars are built from half bars, and about how often in a hundred: set so that neighbouring bars relate as they do in the scores. */
 const PLANS: Record<Form, [string, number][]> = {
-  tutti: [['ABCD', 18], ['ABAB', 16], ['AAAA', 10], ['ABCC', 9], ['AABC', 8], ['ABCB', 7], ['ABCA', 6], ['AAAB', 6], ['ABAC', 8], ['ABBB', 4], ['AABA', 3], ['ABAA', 2]],
-  solo: [['AAAA', 28], ['ABCD', 12], ['AABC', 9], ['ABBB', 6], ['AAAB', 9], ['ABAB', 9], ['ABCC', 5], ['ABBC', 4], ['ABCB', 4], ['ABAC', 5], ['AABA', 4]],
+  tutti: [['ABCD', 26], ['ABAB', 9], ['AAAA', 10], ['ABCC', 10], ['AABC', 10], ['ABCB', 10], ['ABCA', 10], ['AAAB', 2], ['ABAC', 3], ['ABBB', 4], ['AABA', 4], ['ABBA', 4]],
+  solo: [['AAAA', 24], ['ABCD', 18], ['AABC', 11], ['ABBB', 7], ['AAAB', 3], ['ABAB', 5], ['ABCC', 8], ['ABBC', 6], ['ABCB', 6], ['ABAC', 2], ['AABA', 5], ['ABBA', 4]],
 };
 /** In a sequence every step is alike: one figure, or two in turn. */
 const STEPWISE: Record<Form, number> = { tutti: 0.35, solo: 0.6 };
 /** How often a later part takes up the theme. */
 const THEME: Record<Form, number> = { tutti: 0.45, solo: 0.35 };
-const TRIES = 24;
+/**
+ * How a new motif relates to the one before, counted where the rhythm of a bar changes: it keeps the end, the beginning
+ * or both halves in turn, else it contrasts.
+ */
+const RELATED: Record<Form, [Relation, number][]> = {
+  tutti: [['end', 18], ['beginning', 15], ['turned', 12], ['contrast', 55]],
+  solo: [['end', 18], ['beginning', 18], ['turned', 11], ['contrast', 53]],
+};
+type Relation = 'end' | 'beginning' | 'turned' | 'contrast';
+/** In a solo a part often ends with a breath before the next motif begins. */
+const BREATHS = motifs('2 2tktt', '3 4tk', '2 4t.', '3 4tt', '2 2tde.', '1 8t'), BREATH: Record<Form, number> = { tutti: 0.12, solo: 0.25 };
+const TRIES = 22;
 /** Of so many motifs that fit, the one that flows best is taken. */
-const GOOD = 2;
+const GOOD = 4;
+const STRAY = 0.8;
 /** How low and how high the figures of the voices go. */
 const LIMITS: [number, number][] = [[36, 64], [50, 84], [55, 89]];
 
@@ -284,19 +301,45 @@ function harsh(voices: Figure[], h: Harmony): boolean {
   return false;
 }
 
-/** How badly a voice gets from one figure into the next, on average: by step it flows, a fourth or more breaks it off. */
-function joins(list: (Figure | null | undefined)[], form: Form): number {
+/**
+ * How badly a voice gets from one figure into the next, on average: by step it flows, a fourth or more breaks it off.
+ * Most of all where another motif begins (`fresh`): there Vivaldi leads on by step, while a motif that is repeated may leap.
+ */
+function joins(list: (Figure | null | undefined)[], form: Form, fresh: (i: number) => boolean): number {
   let sum = 0, n = 0;
   list.forEach((f, i) => {
+    const w = fresh(i + 1) ? 2 : 0.6;
     const a = f?.at(-1), b = list[i + 1]?.[0];
     if (!a?.p || !b?.p || f!.length < 3) return;
     const size = Math.abs(a.p.l - b.p.l), before = f!.at(-2)?.p;
     // straight on in the same direction has the most drive
     const on = before && size === 1 && (a.p.l - before.l) * (b.p.l - a.p.l) > 0;
-    sum += size === 0 ? 0.3 : size === 1 ? (on ? 0 : 0.1) : size === 2 ? 0.6 : form === 'solo' || size < 7 ? 1.2 : 0.6;
-    n++;
+    sum += w * (size === 0 ? 0.3 : size === 1 ? (on ? 0 : 0.1) : size === 2 ? 0.6 : form === 'solo' || size < 7 ? 1.2 : 0.6);
+    n += w;
   });
   return n ? sum / n : 0.6;
+}
+/** How often a figure that comes back has another contour than the first time: a motif is known by its shape, not by its rhythm alone. */
+function strays(list: (Figure | null | undefined)[], names: Shape[]): number {
+  const seen = new Map<Shape, string>();
+  let off = 0, n = 0;
+  list.forEach((f, i) => {
+    if (!f || f.length < 3) return;
+    const way = f.slice(1).map((x, j) => (x.p && f[j].p ? Math.sign(x.p.l - f[j].p!.l) : 9)).join(), first = seen.get(names[i]);
+    if (first === undefined) seen.set(names[i], way);
+    else { n++; if (first !== way) off++; }
+  });
+  return n ? off / n : 0;
+}
+/** How much smaller the figures are than in the scores, where a figure of half a bar spans a fourth to a fifth, in solos a sixth. */
+function narrow(list: (Figure | null | undefined)[], form: Form): number {
+  const spans = list.flatMap((f) => { const l = (f ?? []).flatMap((x) => (x.p ? [x.p.l] : [])); return l.length > 2 ? [Math.max(...l) - Math.min(...l)] : []; });
+  return spans.length ? Math.max(0, (form === 'solo' ? 4.6 : 3.6) - spans.reduce((n, x) => n + x, 0) / spans.length) : 0;
+}
+/** What easy motifs lack, since they always fit: notes that reach over the half bar, beginnings after a rest, quick notes. */
+function lively(list: (Figure | null | undefined)[], names: Shape[]): number {
+  const over = names.filter((x) => /x(\||$)/.test(x) || /^\d?\./.test(x)).length;
+  return (0.7 * over + 0.04 * list.reduce((n, f) => n + (f?.length ?? 0), 0)) / names.length;
 }
 /** How much of a line stays on one note. Plain motifs always fit, so without this they would win too often. */
 function still(list: (Figure | null | undefined)[]): number {
@@ -350,6 +393,19 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     for (const y of plan) if (!(y in letters)) letters[y] = contour((last = after(last)));
     return { figures: [...plan].map((y) => letters[y]), weight: 1 };
   };
+  /** Another motif after `m`: it keeps a part of it or contrasts. */
+  const following = (name: Table, steady: boolean, m: Motif): Motif => {
+    let x = r() * RELATED[form].reduce((n, y) => n + y[1], 0);
+    const how = RELATED[form].find((y) => (x -= y[1]) < 0)![0], f = m.figures;
+    let other = invent(name, steady, f[0]);
+    if (how === 'contrast') { for (let i = 0; i < 3 && !contrast(other, m); i++) other = invent(name, steady, f[0]); return other; }
+    if (f[0][0] === '*' || other.figures[0][0] === '*') return other;
+    const [a, b] = [f[0], f[1] ?? f[0]], c = other.figures[0];
+    // a bar of the new motif, and for two bars once more with something new
+    const bar = how === 'end' ? [c, b] : how === 'beginning' ? [a, c] : a === b ? [b, c] : [b, a];
+    const more = other.figures.find((y) => y !== c) ?? c;
+    return { figures: steady || r() < 0.5 ? bar : [...bar, ...(r() < 0.4 ? [bar[0], more] : [more, bar[1]])], weight: 1 };
+  };
   /** Other contours for the same rhythm, the most similar first. */
   const others = (name: Table, x: Shape) => (x === HOLD || x === REPEAT ? [] : kept(name + x, () => [...(VOCABULARY[name].get(rhythmOf(x))?.contours ?? [])].filter((y) => y !== x).map((y) => ({ y, d: unlike(x, y) })).sort((a, b) => a.d - b.d).slice(0, OTHERS).map((z) => z.y)
     // where the next note cannot come early, one of this chord fills its place
@@ -394,7 +450,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     };
     const upwards = (): Motif => {
       if (closing) {
-        if (r() < 0.5) return theme && r() < 0.4 ? theme : invent(tables.top, false, above?.figures[0]);
+        if (r() < 0.5) return theme && r() < 0.4 ? theme : above ? following(tables.top, false, above) : invent(tables.top, false);
         const m = pick(CADENCE[form]);
         return r() < 0.4 ? { ...m, figures: [...m.figures, pick(CADENCE[form]).figures[0]] } : m;
       }
@@ -404,7 +460,7 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
         const f = theme.figures, from = steady && f.length > 2 && r() < 0.4 ? f.length - 2 : 0;
         return steady ? { ...theme, figures: f.slice(from, from + (r() < 0.4 ? 1 : 2)) } : theme;
       }
-      return invent(tables.top, steady, above?.figures[0]);
+      return above ? following(tables.top, steady, above) : invent(tables.top, steady);
     };
     const hold: Motif = { figures: [HOLD], weight: 1 };
     const simple = (...x: Shape[]) => x.every((y) => y === HOLD || y === REPEAT);
@@ -430,12 +486,13 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
     });
     /** Which voices reach the next cell early and stay there. */
     const early = (c: Cell, shapes: Triple, f: Figure[]) => f.map((x, v) => (/x(\||$)/.test(shapes[v]) && c.n === 8 && x.at(-1)!.p?.m === c.next.voices[v].m && x.length > 1 ? '1' : '0')).join('');
-    const wanted = (c: Cell, m: { bass: Motif; alto: Motif; top: Motif; close: Shape | null }): Triple => {
+    const wanted = (c: Cell, m: { bass: Motif; alto: Motif; top: Motif; close: Shape | null; breath: Shape | null }): Triple => {
       if (c.n > whole || !h[index(c) + 1]) return [HOLD, HOLD, HOLD];
       // a bass note that is held over as a dissonance is not left
       const fixed = low && (c.h.bassDissonant || c.next.bassDissonant), close = c.last && m.close && (c.n === 4 ? '3t1x' : m.close);
       const turn = ({ figures: f }: Motif) => f[c.k % f.length];
-      return [fixed ? REPEAT : turn(m.bass), close ? REPEAT : turn(m.alto), close || turn(m.top)];
+      const end = m.breath && c.k === cells.length - 1 && c.n === whole ? m.breath : null;
+      return [fixed ? REPEAT : turn(m.bass), close ? REPEAT : turn(m.alto), close || end || turn(m.top)];
     };
 
     /** The figures of a motif for all cells; where a contour does not fit, others with its rhythm are tried, first those that helped before. */
@@ -459,15 +516,18 @@ export function decorate(h: Harmony[], parts: Part[], what: Decoration, form: Fo
       return { list, cost };
     };
 
+    /** The last notes of the part before. */
+    const last: Figure = lines.filter((x) => x.role === 'top').slice(-3).map((x) => ({ p: { l: x.l, m: x.midi }, n: x.dur * GRID }));
     const run = low && upper && !closing && r() < EXCHANGE[form];
     let best: Solved[] = [], motif = null as Parameters<typeof wanted>[1] | null, least = Infinity;
     for (let i = 0, good = 0; i < TRIES && good < GOOD; i++) {
       const go = beneath && r() < 0.5, top = upper ? run ? pick(CALM) : upwards() : hold;
-      const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : closing && form === 'tutti' && r() < 0.6 ? pick(BASS.cadence) : invent(tables.bass, steady) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 ? pick(CLOSES).figures[0] : null };
+      const m = { bass: low ? run ? pick(RUNS) : go ? beneath! : closing && form === 'tutti' && r() < 0.6 ? pick(BASS.cadence) : invent(tables.bass, steady) : hold, top, alto: upper ? under(top) : hold, close: upper && closing && r() < 0.6 ? pick(CLOSES).figures[0] : null, breath: upper && !closing && !steady && cells.length > 3 && r() < BREATH[form] ? pick(BREATHS).figures[0] : null };
       const { list: all, cost: misfit } = solve(m, least);
       if (all.length < cells.length) continue;
       if (misfit < 0.7) good++;
-      const cost = misfit + joins(all.map((x) => x?.figures[2]), form) * (form === 'solo' ? 0.8 : 0.4) + (upper && !run ? still(all.map((x) => x?.figures[2])) * (form === 'solo' ? 1.2 : 1) : 0) + (upper && above && !closing && !contrast(m.top, above) ? 0.3 : 0);
+      const names = cells.map((c) => wanted(c, m)[2]), line = all.map((x) => x?.figures[2]);
+      const cost = misfit + joins([last, ...line], form, (j) => j <= 1 || (j <= names.length && names[j - 1] !== names[j - 2])) * (form === 'solo' ? 1 : 0.9) + (upper && !run ? strays(line, names) * STRAY - lively(line, names) : 0) + (upper && !run ? still(line) * (form === 'solo' ? 1 : 1.5) + narrow(line, form) * 0.25 : 0) + (upper && above && !closing && !contrast(m.top, above) ? 0.3 : 0);
       if (cost < least) [best, motif, least] = [all, m, cost];
     }
     [above, beneath] = [motif!.top, run ? null : motif!.bass];
