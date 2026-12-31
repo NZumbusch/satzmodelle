@@ -1,19 +1,16 @@
 declare module 'soundtouchjs' {
+  interface Samples {
+    readonly frameCount: number;
+    putSamples(samples: Float32Array, position: number, numFrames: number): void;
+    receiveSamples(output: Float32Array, numFrames: number): void;
+  }
   export class SoundTouch {
     tempo: number;
-    rate: number;
-    pitch: number;
     pitchSemitones: number;
-    clear(): void;
-  }
-  export class WebAudioBufferSource {
-    constructor(buffer: AudioBuffer);
-    extract(target: Float32Array, numFrames: number, position: number): number;
-  }
-  export class SimpleFilter {
-    constructor(source: WebAudioBufferSource, pipe: SoundTouch, onEnd?: () => void);
-    sourcePosition: number;
-    extract(target: Float32Array, numFrames: number): number;
+    readonly inputBuffer: Samples;
+    readonly outputBuffer: Samples;
+    readonly stretch: { quickSeek: boolean; /** milliseconds; 0 = by the tempo */ setParameters(sampleRate: number, sequence: number, seekWindow: number, overlap: number): void };
+    process(): void;
     clear(): void;
   }
 }

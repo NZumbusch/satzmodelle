@@ -109,7 +109,7 @@ function wave(ctx: BaseAudioContext, set: SampleSet) {
 /** What a player does with a note, see LineNote; `seat`: sits with these players. */
 export interface How { slur?: boolean; force?: number; ring?: boolean; seat?: SampleSet }
 /** One note of an instrument with a single sample set; level 1 = a single melody note. */
-export function playNote(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, at: number, seconds: number, level = 1, how: How = {}) {
+function playNote(ctx: BaseAudioContext, out: Stage, inst: Instrument, midi: number, at: number, seconds: number, level = 1, how: How = {}) {
   const part = inst.parts[inst.voice as SampleSet];
   if (part) playPart(ctx, out, part, midi, at, seconds, level, how);
 }
@@ -130,7 +130,7 @@ export function playInRole(ctx: BaseAudioContext, out: Stage, inst: Instrument, 
 }
 
 /** How loud a note is when the bass is to stand out. */
-export const inFront = (midi: number, notes: number[]) => (midi === Math.min(...notes) ? 1.4 : 0.35);
+const inFront = (midi: number, notes: number[]) => (midi === Math.min(...notes) ? 1.4 : 0.35);
 
 /** A chord; `front`: the bass stands out; `hand` is what this returned for the chord before (the ensemble's harpsichord moves little). */
 export function playChord(ctx: BaseAudioContext, out: Stage, inst: Instrument, notes: number[], at: number, seconds: number, hand: number[] = [], front = false): number[] {

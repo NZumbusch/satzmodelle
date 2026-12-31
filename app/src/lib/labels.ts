@@ -8,7 +8,7 @@ import type { HearingKind } from './levels';
 import { meanTime, mixedUp, type RoundItem } from './rounds';
 
 /** Label for an audio variant. Never contains the key unless showKey (the key is a hint). */
-export function audioLabel(a: AudioEntry, opts: { showRole?: boolean; showKey?: boolean } = {}): string {
+function audioLabel(a: AudioEntry, opts: { showRole?: boolean; showKey?: boolean } = {}): string {
   const parts: string[] = [];
   if (opts.showRole) parts.push(t(`role.${a.role}` as I18nKey));
   const tempo = tempoOf(a);
@@ -19,7 +19,7 @@ export function audioLabel(a: AudioEntry, opts: { showRole?: boolean; showKey?: 
   return parts.join(' · ');
 }
 
-export function scoreLabel(x: ScoreEntry, opts: { showRole?: boolean } = {}): string {
+function scoreLabel(x: ScoreEntry, opts: { showRole?: boolean } = {}): string {
   const parts: string[] = [];
   if (opts.showRole) parts.push(t(`role.${x.role === 'solution' || x.role === 'reference' ? 'other' : x.role}` as I18nKey));
   parts.push(t('player.generated'));

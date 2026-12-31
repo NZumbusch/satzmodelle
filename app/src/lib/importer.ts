@@ -21,16 +21,9 @@ export interface ImportProgress {
   current?: string;
 }
 
-/** A source of files: path + a function producing its bytes. */
-export interface SourceEntry {
-  path: string;
-  size: number;
-  read: () => Promise<Uint8Array | Blob>;
-}
-
 const IGNORE = /(^|\/)(__MACOSX|\.DS_Store|\._[^/]*|Thumbs\.db|desktop\.ini)(\/|$)/;
 
-export function shouldIgnore(path: string): boolean {
+function shouldIgnore(path: string): boolean {
   return IGNORE.test(path) || path.endsWith('/');
 }
 
@@ -55,7 +48,7 @@ export function findRoot(paths: string[]): string {
   return common.join('/');
 }
 
-export function relativeTo(root: string, path: string): string | null {
+function relativeTo(root: string, path: string): string | null {
   if (!root) return path;
   return path.startsWith(root + '/') ? path.slice(root.length + 1) : null;
 }
@@ -78,7 +71,7 @@ function newPackId() {
  * mode 'replace' removes the existing models or concerts, whichever the new library brings
  * (progress and overrides stay; they key on the id).
  */
-export async function importEntries(
+async function importEntries(
   entries: AsyncIterable<{ path: string; data: Blob }>,
   root: string,
   opts: ImportOpts & { total?: number },
@@ -115,7 +108,7 @@ export async function importEntries(
   }
 }
 
-export interface ImportOpts {
+interface ImportOpts {
   name: string;
   mode: 'replace' | 'add';
   onProgress?: (p: ImportProgress) => void;
@@ -179,7 +172,7 @@ async function register(packId: string, c: Collected, opts: ImportOpts): Promise
   return { pack, models: models.length, concerts: concerts.size, replaced: opts.mode === 'replace' ? 0 : replaced, warnings: c.warnings };
 }
 
-export function parseCategories(libraryJson: unknown, models: StoredModel[]): Category[] {
+function parseCategories(libraryJson: unknown, models: StoredModel[]): Category[] {
   const out = new Map<string, Category>();
   const cats = (libraryJson as { categories?: unknown })?.categories;
   if (Array.isArray(cats)) {

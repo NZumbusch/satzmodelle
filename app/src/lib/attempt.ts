@@ -9,7 +9,7 @@ export const NO_CONDITIONS: Conditions = { plays: 0, timerMin: 0, timerAllow: 'n
 /** What a hint costs, in points of 100: the skeleton gives away far more than the opening. */
 export const HINT_POINTS: Record<HintId, number> = { start: 5, degrees: 10, skeleton: 15 };
 
-export function newAttemptId(now = new Date()) {
+function newAttemptId(now = new Date()) {
   return `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 

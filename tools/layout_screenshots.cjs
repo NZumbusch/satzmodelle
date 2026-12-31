@@ -92,9 +92,9 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.getByLabel('Manche Folgen modulieren').check();
     await shot('9degrees-setup');
     await p.getByRole('button', { name: '10 Aufgaben starten' }).click();
-    for (const d of ['I', 'IV', 'V']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
+    for (const d of ['1', '4', '5']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
     await shot('9degrees');
-    for (const d of ['V', 'I']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
+    for (const d of ['5', '1']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
     await p.getByRole('button', { name: 'nach V', exact: true }).click();
     await p.getByRole('button', { name: 'Prüfen' }).click();
     await shot('9degrees-answer');
@@ -105,7 +105,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await shot('9models-setup');
     await p.getByRole('button', { name: '10 Aufgaben starten' }).click();
     await p.getByRole('button', { name: 'Parallelismus', exact: true }).click();
-    for (const d of '156341451') await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
+    for (const d of '156341451'.slice(0, await p.locator('.slot').count())) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
     await shot('9models');
     await p.getByRole('button', { name: 'Prüfen' }).click();
     await shot('9models-answer');

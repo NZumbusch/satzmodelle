@@ -11,7 +11,7 @@ export function noteOf(k: SpelledKey, degree: number, leading: boolean): Pitch {
 }
 
 /** One place of the bass: when it begins and ends, and the note that was given; null: the answer was right. */
-export interface Place { from: number; to: number; given: Pitch | null }
+interface Place { from: number; to: number; given: Pitch | null }
 
 /** Puts the given notes into the bass, each in the octave nearest to the right note and below the other voices. */
 export function withBass(lines: LineNote[], places: Place[]): LineNote[] {

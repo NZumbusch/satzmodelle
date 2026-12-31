@@ -6,7 +6,7 @@ import { mod, pitch, type SpelledKey } from './sequences';
 import { needOf, pickBy, type Need } from './need';
 
 /** One way to hear the chord on which a passage stops. */
-export interface Reading { /** in the key that is reached, 1–7 or with an accidental as in degrees.ts */ degree: number; away: boolean; key: SpelledKey; /** the key reached as a step of the home key, 0 = still at home */ target: number }
+interface Reading { /** in the key that is reached, 1–7 or with an accidental as in degrees.ts */ degree: number; away: boolean; key: SpelledKey; /** the key reached as a step of the home key, 0 = still at home */ target: number }
 export interface WhereQuestion extends Reading { phrase: Phrase; /** harmony on which it stops */ stop: number; /** a second reading that is just as right */ also?: Reading }
 export const ROUND = 10;
 /** The last chord is held this long, in half notes. */
@@ -55,7 +55,7 @@ export function alsoRight(p: Phrase, stop: number): Reading | undefined {
 }
 
 /** On an applied dominant the key it belongs to is just as right. */
-export function dominantOf(p: Phrase, stop: number): Reading | undefined {
+function dominantOf(p: Phrase, stop: number): Reading | undefined {
   const h = p.harmonies[stop], key = relatedKey(h.key, h.root + 3), target = targetOf(p.key, key);
   if (!applied(h) || target === undefined || same(key, h.key) || !h.voices.some((v) => mod(v.m - key.pc, 12) === 11)) return;
   return { degree: noteDegree(key, h.voices[0]), away: target !== 0, key, target };

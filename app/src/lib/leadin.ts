@@ -70,7 +70,7 @@ function cost(a: Step, b: Step, minor: boolean): number {
 }
 
 /** Sets a lead-in so that it runs into the first chord of the model. */
-export function setLead(chords: Harmony[], first: Step, minor: boolean): Step[] {
+function setLead(chords: Harmony[], first: Step, minor: boolean): Step[] {
   // from the model backwards: the best way from each setting to it
   let ways: { list: Step[]; sum: number }[] = [{ list: [first], sum: 0 }];
   for (const x of [...chords].reverse()) {

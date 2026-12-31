@@ -3,7 +3,7 @@
 // synced: the state both sides had after this device's last successful sync.
 
 export interface RemoteUnit { updatedAt: string; deleted: boolean; fileId: string }
-export type Action =
+type Action =
   | { type: 'upload'; key: string }
   | { type: 'download'; key: string }
   | { type: 'deleteLocal'; key: string }

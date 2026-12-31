@@ -6,7 +6,7 @@ import { deleteLocalUnit, exportUnit, importUnit, listLocalUnits, parseKey } fro
 
 export interface FullSyncProgress { done: number; total: number; current: string; bytes: number }
 
-export interface FullSyncResult { uploaded: number; downloaded: number; deleted: number; synced: Record<string, string> }
+interface FullSyncResult { uploaded: number; downloaded: number; deleted: number; synced: Record<string, string> }
 
 export async function fullSync(
   f: Fetch, token: string, opts: { recordings: boolean; synced: Record<string, string>; onProgress?: (p: FullSyncProgress) => void },

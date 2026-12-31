@@ -5,12 +5,12 @@ import { shuffle } from './need';
 import type { Attempt } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
-export const START_EASE = 2.5;
-export const MIN_EASE = 1.3;
+const START_EASE = 2.5;
+const MIN_EASE = 1.3;
 /** new pieces mixed into a repetition session */
 export const NEW_PER_SESSION = 5;
 
-export interface Schedule {
+interface Schedule {
   reps: number; // successful reviews in a row
   ease: number;
   intervalDays: number;
@@ -65,7 +65,7 @@ function overdueRatio(s: Schedule, now: Date) {
   return (now.getTime() - s.due!.getTime()) / DAY / Math.max(1, s.intervalDays);
 }
 
-export interface Item { id: string; difficulty: number; order: number; /** its Satzmodell */ category?: string }
+interface Item { id: string; difficulty: number; order: number; /** its Satzmodell */ category?: string }
 
 export interface SrsPlan {
   due: string[]; // most overdue first

@@ -18,8 +18,8 @@ export const DEFAULT_PHRASES: PhraseSettings = {
   form: 'tutti', models: ['fifths7', 'risingFifths', 'up56chrom', 'thirds65'], decoration: 'none', ordinary: true,
 };
 
-export type OpeningId = 'pendulum' | 'pedal' | 'prolongation';
-export type PartId = OpeningId | SequenceId | 'chords' | 'half' | 'cadence' | 'confirm';
+type OpeningId = 'pendulum' | 'pedal' | 'prolongation';
+type PartId = OpeningId | SequenceId | 'chords' | 'half' | 'cadence' | 'confirm';
 export interface Part { id: PartId; key: SpelledKey; /** chords from, to (exclusive) */ from: number; to: number; /** the same notes as the part before */ again?: boolean }
 /** A harmony with its voices: bass, alto, top. */
 export interface Harmony extends Chord { key: SpelledKey; voices: [Pitch, Pitch, Pitch]; /** the fourth voice, if there is one */ viola?: Pitch | null; at: number }
@@ -582,6 +582,12 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
   }
   return null;
 }
+
+/** The bar lines, counted from a time in the passage. */
+export const barLines = (p: Phrase, from: number): number[] => {
+  const long = p.triple ? 1.5 : 2;
+  return Array.from({ length: Math.ceil(p.beats / long) + 1 }, (_, i) => i * long - from);
+};
 
 /** The lines between two chords, starting at 0. */
 export function excerpt(p: Phrase, from: number, to: number, decorated: boolean): LineNote[] {

@@ -14,7 +14,7 @@ export interface Take {
   blob: Blob;
 }
 
-export type MicState = 'idle' | 'requesting' | 'recording' | 'denied' | 'unsupported' | 'failed';
+type MicState = 'idle' | 'requesting' | 'recording' | 'denied' | 'unsupported' | 'failed';
 
 /** While true nothing may play: it would end up in the recording. Read by the players. */
 export const mic = $state({ busy: false });

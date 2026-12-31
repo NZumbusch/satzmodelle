@@ -6,7 +6,7 @@ import type { AudioEntry, NotationEntry, ScoreEntry, StoredModel } from './types
 export const OWN_PACK = 'user';
 export const OWN_CATEGORY = 'U';
 
-export function newOwnId(now = new Date()) {
+function newOwnId(now = new Date()) {
   const d = now.toISOString().slice(0, 10).replace(/-/g, '');
   return `U${d}-${Math.random().toString(36).slice(2, 6)}`;
 }

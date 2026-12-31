@@ -92,7 +92,8 @@
       const buf = await bufferFor(track.source, semis, settings.synthVoice);
       if (token !== loadToken) return;
       bakedSemis = semis;
-      const e = new Engine(buf);
+      const e = await Engine.open(buf);
+      if (token !== loadToken) { e.dispose(); return; }
       e.speed = speed;
       e.semitones = track.source.kind === 'blob' ? 0 : semitones - bakedSemis;
       e.volume = volume;

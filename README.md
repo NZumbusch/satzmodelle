@@ -38,6 +38,8 @@ Dorico, MuseScore or Sibelius.
   diminutions) and compare them with a score of all voices.
 - **Where am I?**: a passage stops, and you name the bass degree and, if it has modulated, the new key. **Against the clock**:
   one play per model, with your reaction time.
+- **After a mistake**: hear your own answer next to the right one, or get five similar questions. The number of plays can be
+  limited, and a round you left continues where it was.
 - **Levels**: easy, medium, hard or your own choice, down to single degrees, sequences, bass balance and continuo.
 - **History**: every listening round, dictation and piece in one list; pieces with recording, hints and outcome; timed exercises you did not
   submit stay hidden until their time is over.

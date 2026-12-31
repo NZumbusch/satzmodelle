@@ -6,7 +6,7 @@
 // the same attempts and never duplicates.
 import type { Attempt, HintId, PieceInfo, Rating, Recording } from './types';
 
-export interface LegacyRating { at: string; rating: Rating; hintsUsed?: number }
+interface LegacyRating { at: string; rating: Rating; hintsUsed?: number }
 export interface LegacyProgress { id: string; info?: PieceInfo; attempts: LegacyRating[] }
 export interface LegacyHistory {
   id: string; modelId: string; info?: PieceInfo; startedAt: string; endedAt?: string;

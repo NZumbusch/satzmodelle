@@ -124,9 +124,9 @@ export function written(notes: LineNote[]): LineNote[] {
   return out;
 }
 
-export interface Sign { glyph: Glyph; x: number; y: number; marked?: boolean; faded?: boolean }
-export interface Line { x1: number; y1: number; x2: number; y2: number; w: number; faded?: boolean }
-export interface System {
+interface Sign { glyph: Glyph; x: number; y: number; marked?: boolean; faded?: boolean }
+interface Line { x1: number; y1: number; x2: number; y2: number; w: number; faded?: boolean }
+interface System {
   width: number; height: number;
   signs: Sign[]; lines: Line[]; ties: { d: string; faded: boolean }[]; dots: { x: number; y: number; faded: boolean }[];
   texts: { x: number; y: number; text: string; faded: boolean; /** a trill */ trill?: boolean }[];
@@ -139,8 +139,8 @@ const ACC: Record<number, Glyph> = { [-2]: 'doubleFlat', [-1]: 'flat', 0: 'natur
 /** Where the signs of a signature stand on the treble staff; the bass staff is two octaves lower. */
 const PLACE: Record<number, number[]> = { 1: [42, 43, 44, 45, 46, 40, 41], [-1]: [42, 43, 44, 38, 39, 40, 41] };
 
-/** `ends`: from here on the notes belong to the next part and are drawn pale. `begins`: so are those before. `inner`: a viola is written on the lower staff, not under the violins. */
-export function layout(played: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false, begins = 0): System[] {
+/** `ends`: from here on the notes belong to the next part and are drawn pale. `begins`: so are those before. `inner`: a viola is written on the lower staff, not under the violins. `bars`: the times of bar lines. */
+export function layout(played: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false, begins = 0, bars: number[] = []): System[] {
   const notes = written(played);
   const split = inner && notes.some((n) => n.role === 'tenor');
   /** on the lower staff; there the viola's stems go up and those of the bass down */
@@ -192,11 +192,16 @@ export function layout(played: LineNote[], times: number[], k: SpelledKey, room:
   const left = 30 + sig.length * 8 + 14;
   // a quaver between the notes of a triplet takes no room of its own
   const fast = (t: number) => all.some((p) => p.note.role === 'top' && Math.abs(p.start - t) < 1e-5);
+  /** A second or a unison of the violins needs two heads side by side. */
+  const beside = (p: Piece, o: Piece | undefined) => p.note.role === 'alto' && !!o && (Math.abs(o.note.l - p.note.l) === 1 || (o.note.l === p.note.l && o.dur !== p.dur));
+  const partner = (p: Piece, role: string) => all.find((o) => o.note.role === role && same(o.start, p.start));
+  const isBar = (t: number | undefined) => t !== undefined && bars.some((b) => same(b, t));
   const widths = starts.map((s, i) => {
+    const wide = all.some((p) => same(p.start, s) && beside(p, partner(p, 'top'))) ? HEAD : 0;
     const gap = (starts[i + 1] ?? total) - s;
     const next = all.filter((p) => same(p.start, starts[i + 1] ?? -1) && accidentals.has(p)).length;
     const moved = !split && all.some((p) => same(p.start, starts[i + 1] ?? -1) && p.note.role === 'tenor' && all.some((q) => q.note.role === 'alto' && same(q.start, p.start) && q.note.l - p.note.l === 1));
-    return (moved ? HEAD : 0) + (gap < 0.1 && !(fast(s) && fast(s + gap)) ? 8 : gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
+    return wide + (isBar(starts[i + 1]) ? 10 : 0) + (moved ? HEAD : 0) + (gap < 0.1 && !(fast(s) && fast(s + gap)) ? 8 : gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
   });
   const groups: number[][] = [];
   starts.forEach((s, i) => { if (!i || same(s * 2, Math.round(s * 2))) groups.push([i]); else groups.at(-1)!.push(i); });
@@ -229,6 +234,12 @@ export function layout(played: LineNote[], times: number[], k: SpelledKey, room:
     const xAt = (t: number) => { for (const [k0, x] of xs) if (same(k0, t)) return x; return undefined; };
     for (const base of [top, middle]) for (let i = 0; i < 5; i++) s.lines.push({ x1: 1, x2: width, y1: base + i * 8, y2: base + i * 8, w: 0.8 });
     s.lines.push({ x1: 1, x2: 1, y1: top, y2: middle + 32, w: 1.2 });
+    for (const i of row) {
+      if (i === row[0] || !isBar(starts[i])) continue;
+      const signs = all.some((p) => same(p.start, starts[i]) && accidentals.has(p)), bx = xs.get(starts[i])! - (signs ? 19 : 8);
+      s.lines.push({ x1: bx, x2: bx, y1: top, y2: middle + 32, w: 1, faded: starts[i] > ends + EPS });
+    }
+    if (isBar(to)) s.lines.push({ x1: width - 0.5, x2: width - 0.5, y1: top, y2: middle + 32, w: 1 });
     s.signs.push({ glyph: 'treble', x: 5, y: top + 24 }, { glyph: 'bass', x: 5, y: middle + 8 });
     sig.forEach(({ letter, alter }, i) => {
       const l = PLACE[Math.sign(alter)][letter];
@@ -241,7 +252,7 @@ export function layout(played: LineNote[], times: number[], k: SpelledKey, room:
       const others = mine.filter((q) => q !== p && same(q.start, p.start) && q.note.role !== 'bass');
       const topNote = others.find((q) => q.note.role === 'top'), alto = others.find((q) => q.note.role === 'alto');
       let shift = 0;
-      if (p.note.role === 'alto' && topNote && (topNote.note.l - p.note.l === 1 || (topNote.note.l === p.note.l && topNote.dur !== p.dur))) shift = HEAD;
+      if (beside(p, topNote)) shift = HEAD;
       const bass = split && p.note.role === 'tenor' && mine.find((q) => q.note.role === 'bass' && same(q.start, p.start));
       if (bass && (p.note.l - bass.note.l === 1 || (p.note.l === bass.note.l && p.dur !== bass.dur))) shift = HEAD;
       if (!split && p.note.role === 'tenor' && alto && alto.note.l - p.note.l === 1) shift = -HEAD;

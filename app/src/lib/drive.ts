@@ -28,7 +28,7 @@ async function call(f: Fetch, token: string, url: string, init: RequestInit = {}
   return r;
 }
 
-export async function findFiles(f: Fetch, token: string, name: string): Promise<string[]> {
+async function findFiles(f: Fetch, token: string, name: string): Promise<string[]> {
   const q = encodeURIComponent(`name='${name}' and trashed=false`);
   const r = await call(f, token, `${API}/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`);
   const j = (await r.json()) as { files?: { id: string }[] };
@@ -79,7 +79,7 @@ async function upload(f: Fetch, token: string, id: string | null, name: string, 
 const same = (a: AttemptFile, b: AttemptFile) =>
   a.resetAt === b.resetAt && a.attempts.length === b.attempts.length && a.attempts.every((x, i) => sameAttempt(x, b.attempts[i]));
 
-export interface SyncResult { attempts: Attempt[]; resetAt?: string; uploaded: boolean; converted: boolean }
+interface SyncResult { attempts: Attempt[]; resetAt?: string; uploaded: boolean; converted: boolean }
 
 /** One sync round: download, merge with local, upload if anything changed. Returns the merged attempts. */
 export async function syncAttempts(f: Fetch, token: string, local: Attempt[], resetAt?: string): Promise<SyncResult> {

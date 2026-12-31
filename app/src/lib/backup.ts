@@ -26,7 +26,7 @@ export interface BackupMeta {
   settings: Record<string, unknown>;
 }
 
-export interface BackupProgress { done: number; total: number; current: string }
+interface BackupProgress { done: number; total: number; current: string }
 
 const unitPath = (key: string) => `units/${encodeURIComponent(key)}.zip`;
 

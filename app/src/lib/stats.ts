@@ -4,7 +4,7 @@ import { effectiveDifficulty, isPracticable } from './library';
 import { confidence, level, type Level } from './mastery';
 import type { Attempt, Category, StoredModel } from './types';
 
-export interface PieceStat {
+interface PieceStat {
   id: string;
   title: string;
   composer?: string;
@@ -17,7 +17,7 @@ export interface PieceStat {
   lastAt?: string;
 }
 
-export interface CategoryStat {
+interface CategoryStat {
   id: string;
   title: string;
   pieces: number;
@@ -31,7 +31,7 @@ export interface CategoryStat {
   levels: Record<Level, number>;
 }
 
-export interface Stats {
+interface Stats {
   pieces: number;
   practised: number;
   attempts: number;

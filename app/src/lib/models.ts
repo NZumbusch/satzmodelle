@@ -5,7 +5,7 @@ import type { Key } from './keys';
 import type { Phrase } from './phrases';
 import { leadIn, type Step } from './leadin';
 import { share, shuffle, type Need, type Random } from './need';
-import { NATURAL, type SpelledKey } from './sequences';
+import { NATURAL, SCALES, type SpelledKey } from './sequences';
 
 /** From simple to hard; in this order further models are suggested. */
 export const MODELS = ['fifths7', 'parallel', 'fauxbourdon', 'up56', 'fifths65', 'down76', 'monte', 'parallelSus', 'fifths2'] as const;
@@ -44,8 +44,6 @@ function letter(key: Key, step: number, bass: boolean): number {
   const k = spelled(key), tonic = midi(key, 0);
   return k.l + 7 * Math.round((tonic - NATURAL[k.l]) / 12) + (bass ? Math.floor(step) : Math.ceil(step));
 }
-
-const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
 
 function midi(key: Key, step: number, dominant = false): number {
   const whole = Math.floor(step), n = ((whole % 7) + 7) % 7;

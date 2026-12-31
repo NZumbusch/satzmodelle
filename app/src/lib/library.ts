@@ -5,10 +5,7 @@ import type {
 import { ratedOnly } from './attempt';
 import { levelOf } from './mastery';
 
-export const SUPPORTED_SCHEMA = 2;
-export const SCORE_EXT = /\.(musicxml|xml|mxl)$/i;
-export const AUDIO_EXT = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i;
-export const IMAGE_EXT = /\.(webp|png|jpe?g|gif|svg)$/i;
+const SUPPORTED_SCHEMA = 2;
 
 /* ---------------------------------------------------------------- manifests */
 
@@ -114,7 +111,7 @@ export function taskIsOriginal(m: ModelManifest): boolean {
   return !m.audio.some((a) => a.role === 'task') && !scoresOf(m, 'task').length;
 }
 
-export function scoresOf(m: ModelManifest, ...roles: ScoreEntry['role'][]): ScoreEntry[] {
+function scoresOf(m: ModelManifest, ...roles: ScoreEntry['role'][]): ScoreEntry[] {
   return (m.scores ?? []).filter((x) => roles.includes(x.role));
 }
 
@@ -158,7 +155,7 @@ export function pickVariant(list: AudioEntry[], tempo: Tempo | 'any'): number {
   return n >= 0 ? n : 0;
 }
 
-export function modelTempos(m: ModelManifest): Set<Tempo> {
+function modelTempos(m: ModelManifest): Set<Tempo> {
   const t = new Set(taskAudio(m).map(tempoOf));
   // a score can be played at any tempo
   if (scoresOf(m, 'task').length) for (const x of ['slow', 'normal', 'fast'] as Tempo[]) t.add(x);
@@ -230,9 +227,9 @@ export interface Material {
   /** scores to render; 'start' shows only the first measures */
   scores: { entry: ScoreEntry; mode: 'start' | 'full'; play: boolean }[];
 }
-export interface Hint extends Material { id: HintId }
+interface Hint extends Material { id: HintId }
 
-export const ALL_HINTS: HintId[] = ['start', 'degrees', 'skeleton'];
+const ALL_HINTS: HintId[] = ['start', 'degrees', 'skeleton'];
 
 /** Which hints are offered, and the recommended order. They can be opened in any order. */
 export interface HintConfig {

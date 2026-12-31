@@ -6,7 +6,7 @@ export interface Pitch { l: number; m: number }
 export interface SpelledKey { /** letter of the tonic, 0 = C */ l: number; pc: number; minor: boolean }
 
 export const NATURAL = [0, 2, 4, 5, 7, 9, 11];
-const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+export const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
 export const mod = (n: number, by: number) => ((n % by) + by) % by;
 export const up = (p: Pitch, letters: number, semitones: number): Pitch => ({ l: p.l + letters, m: p.m + semitones });
 

@@ -4,8 +4,8 @@ import type { HearingRound } from './rounds';
 import type { Attempt } from './types';
 
 export const AREAS = ['hearing', 'concerts', 'replay'] as const;
-export type Area = (typeof AREAS)[number];
-export type Entry = { startedAt: string; id: string } & (
+type Area = (typeof AREAS)[number];
+type Entry = { startedAt: string; id: string } & (
   | { area: 'replay'; item: Attempt } | { area: 'hearing'; item: HearingRound } | { area: 'concerts'; item: Dictation });
 
 /** Newest first. */
@@ -15,7 +15,7 @@ export function activity(attempts: Attempt[], rounds: HearingRound[], dictations
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
-export interface ConcertProgress { id: string; title: string; /** finished dictations, oldest first: plays of the whole and of all sections */ done: { at: string; full: number; parts: number; mistakes?: Mistakes }[] }
+interface ConcertProgress { id: string; title: string; /** finished dictations, oldest first: plays of the whole and of all sections */ done: { at: string; full: number; parts: number; mistakes?: Mistakes }[] }
 
 /** Finished dictations per concert, the last written first. */
 export function concertProgress(dictations: Dictation[], concerts: StoredConcert[]): ConcertProgress[] {

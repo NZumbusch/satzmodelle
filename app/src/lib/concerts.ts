@@ -1,10 +1,10 @@
 // Concerts: a recording in sections for dictation on paper, with a limited number of plays (pure, tested).
 import { ManifestError, cleanRel } from './library';
 
-export interface ConcertPart { label: string; file: string }
+interface ConcertPart { label: string; file: string }
 
 /** concert.json, see docs/library-format.md */
-export interface ConcertManifest {
+interface ConcertManifest {
   schema: number;
   id: string;
   title: string;

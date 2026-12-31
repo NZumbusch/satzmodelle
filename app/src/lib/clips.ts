@@ -58,7 +58,7 @@ export function split(list: Event[]): { at: number; seconds: number; events: Eve
   return [...parts].sort((a, b) => a[0] - b[0]).map(([i, x]) => ({ at: i * PART, seconds: Math.max(...x.map((e) => e.end)) - i * PART + TAIL, events: x }));
 }
 
-export interface Clip { parts: { at: number; sound: Promise<AudioBuffer> }[]; /** computing time for a second of music */ cost: () => number }
+interface Clip { parts: { at: number; sound: Promise<AudioBuffer> }[]; /** computing time for a second of music */ cost: () => number }
 
 const clips = new Map<string, Clip>();
 /** So few notes, like a chord that was tapped, are no work and sound at once. */

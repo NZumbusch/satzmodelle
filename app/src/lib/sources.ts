@@ -5,7 +5,7 @@ import { musicXmlText, parseMusicXml, type Score } from './musicxml';
 import type { Voice } from './sampler';
 import { renderScore } from './synth';
 
-export type TrackSource = { kind: 'file'; path: string } | { kind: 'blob'; blob: Blob } | { kind: 'score'; path: string };
+type TrackSource = { kind: 'file'; path: string } | { kind: 'blob'; blob: Blob } | { kind: 'score'; path: string };
 /** id: stable per model (relative file), used to remember markers */
 export interface Track { label: string; source: TrackSource; id?: string }
 
@@ -13,7 +13,7 @@ export class MissingFile extends Error {}
 
 const scoreCache = new Map<string, Promise<Score>>();
 
-export function loadScore(path: string): Promise<Score> {
+function loadScore(path: string): Promise<Score> {
   let p = scoreCache.get(path);
   if (!p) {
     p = getFile(path).then(async (b) => {

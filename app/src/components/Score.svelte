@@ -6,13 +6,13 @@
   import type { SpelledKey } from '../lib/sequences';
   import { t } from '../lib/state.svelte';
 
-  let { notes, times, key, ends, begins, split = false, now = null, onplay }: {
-    notes: LineNote[]; times: number[]; key: SpelledKey; /** the notes from here on belong to the next part */ ends?: number; /** and those before this one to what came before */ begins?: number; /** the viola on the lower staff */ split?: boolean; /** the time that sounds now */ now?: number | null; onplay: (i: number) => void;
+  let { notes, times, key, ends, begins, split = false, bars, now = null, onplay }: {
+    notes: LineNote[]; times: number[]; key: SpelledKey; /** the notes from here on belong to the next part */ ends?: number; /** and those before this one to what came before */ begins?: number; /** the viola on the lower staff */ split?: boolean; /** times of bar lines */ bars?: number[]; /** the time that sounds now */ now?: number | null; onplay: (i: number) => void;
   } = $props();
   /** the chord that sounds now */
   const sounding = $derived(now === null || now < 0 || now >= Math.max(...notes.map((n) => n.start + n.dur)) ? -1 : times.findLastIndex((x) => x <= now! + 1e-3));
   let width = $state(0);
-  const systems = $derived(width ? layout(notes, times, key, width, ends, split, begins) : []);
+  const systems = $derived(width ? layout(notes, times, key, width, ends, split, begins, bars) : []);
 </script>
 
 <div class="score" bind:clientWidth={width}>

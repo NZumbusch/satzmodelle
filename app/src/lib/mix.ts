@@ -44,7 +44,7 @@ export function mix(lines: LineNote[], s: Pick<MixSettings, 'bass' | 'dynamics'>
 }
 
 export const CONTINUOS = ['harpsichord', 'lute', 'positive', 'viola', 'mixed'] as const;
-export type ContinuoChoice = (typeof CONTINUOS)[number];
+type ContinuoChoice = (typeof CONTINUOS)[number];
 
 const VIOLA_FROM = 48, HIGHEST = 93;
 /** How far bass and upper voices move up so that violas can play the bass; null if they would cross or go too high. */
@@ -96,7 +96,7 @@ const BASSOON = [36, 76], CELLO_FROM = 36;
  * an octave too. In parts named in `high` violas and violins accompany alone, with the bass an octave higher, so the
  * bassoon plays around or below it. Null if there is no room or the solo leaves the range.
  */
-export function soloBassoon(lines: LineNote[], parts: number[], high: boolean[] = []): LineNote[] | null {
+function soloBassoon(lines: LineNote[], parts: number[], high: boolean[] = []): LineNote[] | null {
   const heard = (n: LineNote) => n.midi + (n.shift ?? 0), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
   const ups = parts.map((_, i) => {
     const mine = lines.filter((n) => n.role !== 'top' && n.role !== 'tenor' && part(n) === i), up = high[i] ? raised(mine) : null;

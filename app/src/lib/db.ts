@@ -255,7 +255,7 @@ export async function deleteRecording(id: string) {
 }
 
 /** Delete all files with a given pack prefix. */
-export async function deletePackFiles(packId: string) {
+async function deletePackFiles(packId: string) {
   const d = await db();
   const range = IDBKeyRange.bound(`${packId}/`, `${packId}/￿`);
   const tx = d.transaction('files', 'readwrite');

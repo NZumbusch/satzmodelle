@@ -1,9 +1,9 @@
 // Library format, schema 2 (see docs/library-format.md)
 
 export type AudioRole = 'task' | 'skeleton' | 'original' | 'sample' | 'other';
-export type NotationRole = 'start' | 'task_sheet' | 'degrees' | 'degrees_keyed' | 'solution' | 'reference';
+type NotationRole = 'start' | 'task_sheet' | 'degrees' | 'degrees_keyed' | 'solution' | 'reference';
 export type Tempo = 'slow' | 'normal' | 'fast';
-export type Status = 'complete' | 'original-only' | 'skeleton-only' | 'notation-only' | 'sources-only';
+type Status = 'complete' | 'original-only' | 'skeleton-only' | 'notation-only' | 'sources-only';
 export type Kind = 'model' | 'warmup' | 'overview';
 
 export interface AudioEntry {
@@ -25,7 +25,7 @@ export interface NotationEntry {
   src?: string;
 }
 
-export type ScoreRole = 'task' | 'skeleton' | 'solution' | 'reference';
+type ScoreRole = 'task' | 'skeleton' | 'solution' | 'reference';
 
 /** MusicXML (.musicxml/.xml/.mxl). Rendered as notation and synthesised as audio (schema 2). */
 export interface ScoreEntry {
@@ -36,7 +36,7 @@ export interface ScoreEntry {
   start_measures?: number;
 }
 
-export interface ExtraEntry {
+interface ExtraEntry {
   file: string;
   kind: string;
 }
@@ -74,13 +74,6 @@ export interface Category {
   difficulty_default: number | null;
 }
 
-export interface LibraryIndex {
-  schema: number;
-  importedAt: string;
-  categories: Category[];
-  fileCount: number;
-  bytes: number;
-}
 
 /** User edits that live outside the imported data and survive re-imports. */
 /** A user-placed marker in a recording/score, in seconds of the original (speed 1). */
@@ -128,7 +121,7 @@ export interface Conditions {
  * practising -> submitted (recording handed in, or given up) -> rated
  *            -> skipped | abandoned
  */
-export type AttemptState = 'practising' | 'submitted' | 'rated' | 'skipped' | 'abandoned';
+type AttemptState = 'practising' | 'submitted' | 'rated' | 'skipped' | 'abandoned';
 
 /** One opened exercise, from start to rating: the single record behind history, statistics and repetition. */
 export interface Attempt {

@@ -7,7 +7,7 @@ import { needOf, pickBy, share, shuffle, type Need, type Random } from './need';
 import { goalId, homeKey, relatedKey, setChords, type Phrase, type Shape } from './phrases';
 import { pitch, type Pitch, type SpelledKey } from './sequences';
 
-export type DegreeKind = 'bass' | 'chord' | 'progression';
+type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
   /** model = Satzmodelle, see models.ts, speed = the same against the clock; where = a passage stops, see where.ts; goal = only the key a progression leads to; phrase = passages like in a concerto, see phrases.ts */
   kind: DegreeKind | 'model' | 'speed' | 'phrase' | 'where' | 'goal';
@@ -65,7 +65,7 @@ const ORDER = [1, 5, 4, 6, 2, 3, 7];
 export const nextDegree = (have: number[]) => ORDER.find((d) => !have.includes(d));
 
 export const MIN_MODULATING = 5;
-export const TARGETS = { major: [2, 3, 4, 5, 6], minor: [3, 4, 5, 6] };
+const TARGETS = { major: [2, 3, 4, 5, 6], minor: [3, 4, 5, 6] };
 export const targets = (k: Key) => (k.minor ? TARGETS.minor : TARGETS.major);
 
 const pick = <T>(list: T[], r: Random): T => list[Math.floor(r() * list.length)];
@@ -225,7 +225,7 @@ function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulates: boo
 }
 
 /* ---- questions */
-export const playsMinor = (s: DegreeSettings, r: Random) => s.mode === 'minor' || (s.mode === 'both' && r() < 0.5);
+const playsMinor = (s: DegreeSettings, r: Random) => s.mode === 'minor' || (s.mode === 'both' && r() < 0.5);
 
 /** The same degree again, in another octave, position or key. */
 export function again(q: Question, s: DegreeSettings, r: Random = Math.random): Question {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MODELS, modelQuestion, spelled } from './models';
-import { DEFAULT_PHRASES, makePhrase } from './phrases';
+import { DEFAULT_PHRASES, barLines, excerpt, makePhrase } from './phrases';
 import { alteration, dissonances, figures, layout, pieces, rests, signature, written } from './score';
 import { DEFAULT_MIX, arrange } from './mix';
 import { SEQUENCES } from './sequences';
@@ -99,5 +99,21 @@ describe('score', () => {
       trills += own;
     }
     expect(trills).toBeGreaterThan(5);
+  });
+  it('has bar lines clear of the notes, and room for two heads side by side', () => {
+    let lines = 0;
+    for (let i = 0; i < 40; i++) {
+      const p = makePhrase({ ...DEFAULT_PHRASES, decoration: 'both' }, i % 2 ? 'solo' : 'tutti', false)!, n = 4;
+      const h = p.harmonies.slice(0, n), notes = excerpt(p, 0, n, true);
+      for (const s of layout(notes, h.map((x) => x.at), p.key, 340, undefined, true, 0, barLines(p, 0))) {
+        const heads = s.signs.filter((g) => ['black', 'half', 'whole'].includes(g.glyph));
+        for (const l of s.lines.filter((x) => x.w === 1 && x.x1 === x.x2 && x.y2 - x.y1 > 90 && x.x1 > 1 && s.lines.some((y) => y.y1 === x.y1 && y.y2 === y.y1 && y.x1 === 1) && x.x1 < s.width - 1)) {
+          if (!s.lines.some((y) => y.x1 === 1 && y.x2 === 1 && y.y1 === l.y1 && y.y2 === l.y2)) continue;
+          lines++;
+          for (const g of heads) expect(g.x > l.x1 + 4 || g.x + 9.4 < l.x1 + 1).toBe(true);
+        }
+      }
+    }
+    expect(lines).toBeGreaterThan(20);
   });
 });

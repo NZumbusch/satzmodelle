@@ -12,7 +12,7 @@ const CRC_TABLE = (() => {
   return t;
 })();
 
-export function crc32Update(crc: number, data: Uint8Array): number {
+function crc32Update(crc: number, data: Uint8Array): number {
   let c = crc ^ 0xffffffff;
   for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;

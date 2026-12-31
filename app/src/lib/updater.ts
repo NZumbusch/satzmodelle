@@ -1,6 +1,6 @@
 // Pure helpers for the self-update manifest (version.json published by CI). Never throw.
 
-export interface UpdateChange { versionCode: number; subject: string }
+interface UpdateChange { versionCode: number; subject: string }
 export interface UpdateManifest {
   versionCode: number;
   versionName: string;

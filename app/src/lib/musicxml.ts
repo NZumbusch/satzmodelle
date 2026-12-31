@@ -3,7 +3,7 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import { keyFromFifths } from './keys';
 
-export interface NoteEvent { start: number; dur: number; midi: number; part: number }
+interface NoteEvent { start: number; dur: number; midi: number; part: number }
 export interface Score {
   title?: string;
   composer?: string;

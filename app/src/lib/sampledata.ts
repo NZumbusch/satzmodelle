@@ -1,6 +1,6 @@
 // Which samples exist in public/samples/<voice>/<midi>.mp3: [midi] or [midi, loop start, loop end] in seconds.
 // See public/samples/README.md for sources and licences.
-export type SampleEntry = [midi: number, loopStart?: number, loopEnd?: number];
+type SampleEntry = [midi: number, loopStart?: number, loopEnd?: number];
 export type SampleSet = 'piano' | 'organ' | 'harpsichord' | 'lute' | 'flute' | 'bassoon' | 'violin1' | 'violin2' | 'viola' | 'cello' | 'violone' | 'solo' | 'solocello' | 'recorder' | 'italian' | 'positive';
 export const SAMPLES: Record<SampleSet, SampleEntry[]> = {
   piano: [

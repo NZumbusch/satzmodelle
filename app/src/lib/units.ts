@@ -9,8 +9,8 @@ import { BlobZip } from './zipwriter';
 import { OWN_PACK, deleteOwn } from './own';
 import type { ModelOverride, StoredModel } from './types';
 
-export type UnitKind = 'pack' | 'own' | 'ovr' | 'rec';
-export interface UnitInfo {
+type UnitKind = 'pack' | 'own' | 'ovr' | 'rec';
+interface UnitInfo {
   key: string; // kind:id
   kind: UnitKind;
   id: string;
@@ -18,7 +18,7 @@ export interface UnitInfo {
   updatedAt: string;
 }
 
-export const unitKey = (kind: UnitKind, id: string) => `${kind}:${id}`;
+const unitKey = (kind: UnitKind, id: string) => `${kind}:${id}`;
 export function parseKey(key: string): { kind: UnitKind; id: string } {
   const i = key.indexOf(':');
   return { kind: key.slice(0, i) as UnitKind, id: key.slice(i + 1) };

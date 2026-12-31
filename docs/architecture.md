@@ -14,10 +14,13 @@ app/
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
 │   │   ├── StatsScreen         progress per exercise (HearingStats, ConcertStats; plain CSS bar charts, tap readouts)
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
-│   │   ├── DegreesScreen       listening: exercise and level, then bass notes, chords or progressions after a cadence
+│   │   ├── DegreesScreen       listening: exercise, level and settings, or the round that was left
+│   │   ├── DegreeRound         bass notes, chords or progressions after a cadence
 │   │   ├── ModelRound          hearing Satzmodelle: name the model and its bass
 │   │   ├── PhraseRound         passages like in a concerto, written on paper, then the solution
 │   │   ├── WhereRound          a passage stops: degree of the bass, home or new key
+│   │   ├── GoalRound           where a progression goes
+│   │   ├── PlayBar, RoundEnd   the same controls and the same end for every listening round
 │   │   ├── Score               the voices on two staves, tap a chord to hear it
 │   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, Settings, UpdateCard, …
 │   └── lib/                    logic, mostly framework-free and unit-tested
@@ -66,7 +69,11 @@ backup imported twice give the same attempts.
 | `rounds.ts`, `rounds.svelte.ts` | results of rounds, merging rounds and dictations for sync and backup (pure, tested); rounds in memory and database |
 | `activity.ts` | one history of all exercises, plays per concert (pure, tested) |
 | `degrees.ts`, `cadence.ts` | questions, voicing, modulations and answers for hearing degrees (pure, tested); cadence, and playing what `clips.ts` has calculated |
-| `player.ts` | audio engine: decoded buffer → SoundTouch (tempo, pitch) → gain; seek, section loop, count-in |
+| `listening.svelte.ts` | one round for all listening exercises: questions, plays and their limit, answers, saving, what sounds now, the next question calculated ahead |
+| `running.ts` | the round that is going on, kept in localStorage, so that it continues after the app was closed |
+| `ownbass.ts` | the bass that was answered as notes, to hear it instead of the right one (pure, tested) |
+| `player.ts` | audio engine for recordings and rendered scores: position, section loop, count-in; the sound itself comes from the audio thread |
+| `tape.ts`, `tape.worklet.ts` | that audio thread: SoundTouch (tempo, pitch), jumps and loops without a click (pure, tested) and its AudioWorklet |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed and blown notes are short strokes, or begin with one (`SHORT`, never the same recording twice in a row); instruments are loaded when some music needs them and let go when memory is short; synthesised fallback |
@@ -112,8 +119,8 @@ backup imported twice give the same attempts.
 
 ## Audio
 
-Recordings are decoded once and played through SoundTouch in a ScriptProcessor, which gives speed
-without pitch change and pitch shifting in one place. Scores are rendered to an AudioBuffer with an
+Recordings are decoded once and played in an AudioWorklet: untouched at their own tempo and pitch, otherwise
+through SoundTouch, which gives speed without pitch change and pitch shifting in one place. Scores are rendered to an AudioBuffer with an
 OfflineAudioContext; a transposition re-renders them exactly instead of pitch-shifting. Positions are
 kept in seconds of the original, so markers stay valid at any speed.
 

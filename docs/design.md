@@ -174,7 +174,12 @@ follow from that and from feedback while using it on a tablet.
 - **Ordinary chords may come before a Satzmodell**, as an option and at the hard level: two to five that end on the dominant,
   some of them the beginning of another model that breaks off; about every fifth model still starts at once. Only the model
   is asked. The time runs from its first chord, and a tap before that counts as a mistake.
-- **Satzmodelle auf Zeit**: one play, a tap as soon as the model is recognised. Only right answers enter the average.
+- **Every listening exercise has the same controls**: play with or without the cadence, stop, how far it is, how often it was
+  heard. How often one may listen can be limited, as in a dictation. A round that was left continues with the plays that remain.
+- **Your own answer can be heard** after a mistake: the same passage with the bass that was answered. **"Five similar
+  questions"** are put next in the round, on what was wrong; after a concerto the missed model or the modulation starts such a round.
+- **The solution is read while it sounds**: the score has bar lines, and the place that is played is marked.
+- **Satzmodelle auf Zeit** is a switch of the Satzmodelle: one play, a tap as soon as the model is recognised. Only right answers enter the average.
 - **Easy, medium, hard, own choice.** One tap starts a round; degrees, sequences, bass and continuo only show under
   *eigene Wahl*, which no level ever changes. After nine of ten right the next level is suggested.
 - Rounds are stored after every answer. History and progress show them, with what was mistaken for what; they do

@@ -3,9 +3,8 @@ export type Lang = 'de' | 'en';
 
 const de = {
   'deg.kind.speed': 'Satzmodelle auf Zeit',
-  'deg.group.notes': 'Töne und Akkorde',
-  'deg.group.models': 'Satzmodelle',
-  'deg.group.passages': 'Abschnitte',
+  'deg.group.basics': 'Grundlagen',
+  'deg.group.context': 'Im Zusammenhang',
   'speed.switch': 'Auf Zeit: nur einmal hören, sofort tippen',
   'play.limit': 'Wie oft darfst du hören?',
   'play.progress': 'Wiedergabe',
@@ -838,9 +837,8 @@ type Key = keyof typeof de;
 
 const en: Record<Key, string> = {
   'deg.kind.speed': 'Satzmodelle against the clock',
-  'deg.group.notes': 'Notes and chords',
-  'deg.group.models': 'Satzmodelle',
-  'deg.group.passages': 'Passages',
+  'deg.group.basics': 'Basics',
+  'deg.group.context': 'In context',
   'speed.switch': 'Against the clock: one play, tap at once',
   'play.limit': 'How often may you listen?',
   'play.progress': 'Playback',
@@ -1669,7 +1667,7 @@ const en: Record<Key, string> = {
   'import.doneConcerts': '{n} concertos imported.',
 };
 
-export const STRINGS: Record<Lang, Record<Key, string>> = { de, en };
+const STRINGS: Record<Lang, Record<Key, string>> = { de, en };
 export type I18nKey = Key;
 
 export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>): string {

@@ -1,8 +1,8 @@
-// Audio engine: decoded buffer -> SoundTouch (tempo without pitch change, pitch in semitones)
-// -> gain -> speakers. Supports seek, A-B loop with repeat count, count-in clicks.
-import { SimpleFilter, SoundTouch, WebAudioBufferSource } from 'soundtouchjs';
+// Audio engine: decoded recording -> tape.ts on the audio thread (tempo without pitch change, pitch in
+// semitones, A-B loop) -> gain -> speakers; count-in clicks.
+import type { TapeOrder, TapeReport } from './tape.worklet';
+import tapeUrl from './tape.worklet.ts?worker&url';
 
-const BUFFER = 4096;
 let sharedCtx: AudioContext | null = null;
 
 export function audioContext(): AudioContext {
@@ -30,7 +30,15 @@ export function decode(blob: Blob): Promise<AudioBuffer> {
   return p;
 }
 
-export type PlayState = 'stopped' | 'counting' | 'playing';
+type PlayState = 'stopped' | 'counting' | 'playing';
+
+/** The player's processor, loaded once. */
+let ready: Promise<void> | undefined;
+const processor = (): Promise<void> => {
+  ready ??= audioContext().audioWorklet.addModule(tapeUrl);
+  ready.catch(() => { ready = undefined; });
+  return ready;
+};
 
 export class Engine {
   readonly duration: number;
@@ -38,74 +46,78 @@ export class Engine {
   /** loop points in seconds; null = none */
   loopA: number | null = null;
   loopB: number | null = null;
-  /** 0 = endless */
-  repeats = 0;
-  loopsDone = 0;
   countIn = 0; // number of clicks before playing
   countInInterval = 0.6; // seconds between clicks
   onChange: () => void = () => {};
-  /** called when playback stops by itself (end of file or last loop repetition) */
-  onEnded: () => void = () => {};
-  /** called each time the A-B loop jumps back */
-  onLoop: () => void = () => {};
 
   private ctx = audioContext();
-  private st = new SoundTouch();
-  private filter: SimpleFilter;
-  private node: ScriptProcessorNode;
+  private node: AudioWorkletNode;
   private gain: GainNode;
-  private samples = new Float32Array(BUFFER * 2);
-  private base = 0; // position (s) at last rebase
-  private outFrames = 0; // output frames since last rebase
+  private base = 0; // the position (s) last known ...
+  private since = 0; // ... and when it was heard, in the context's time
   private _speed = 1;
   private _semitones = 0;
+  private id = 0;
   private countTimer: number | undefined;
 
-  private buffer: AudioBuffer;
+  static async open(buffer: AudioBuffer): Promise<Engine> {
+    await processor();
+    return new Engine(buffer);
+  }
 
-  constructor(original: AudioBuffer) {
-    this.duration = original.duration;
-    // soundtouchjs only processes full 16k-frame blocks and reads past the end of the buffer:
-    // pad with silence so the tail is played and nothing undefined is read.
-    this.buffer = padBuffer(this.ctx, original, 1.5);
-    this.filter = new SimpleFilter(new WebAudioBufferSource(this.buffer), this.st);
+  private constructor(buffer: AudioBuffer) {
+    this.duration = buffer.duration;
     this.gain = this.ctx.createGain();
     this.gain.connect(this.ctx.destination);
-    this.node = this.ctx.createScriptProcessor(BUFFER, 2, 2);
-    this.node.onaudioprocess = (ev) => this.process(ev);
+    // a copy goes to the audio thread, the original stays in the cache
+    const channels = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => buffer.getChannelData(i).slice());
+    this.node = new AudioWorkletNode(this.ctx, 'tape', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { channels } });
+    this.node.port.onmessage = (ev: MessageEvent<TapeReport>) => this.report(ev.data);
+    this.node.connect(this.gain);
+  }
+
+  private order(o: Omit<TapeOrder, 'id'>) {
+    this.node.port.postMessage({ ...o, id: ++this.id } satisfies TapeOrder);
+  }
+
+  private report(r: TapeReport) {
+    // from before the last order, or after a pause
+    if (r.id !== this.id || this.state !== 'playing') return;
+    this.set(r.at, r.time);
+    if (!r.ended) return;
+    this.state = 'stopped';
+    this.seek(this.loopA ?? 0);
+  }
+
+  private set(at: number, time = this.ctx.currentTime) {
+    this.base = at;
+    this.since = time;
   }
 
   get position(): number {
-    return Math.min(this.duration, this.base + (this.outFrames * this._speed) / this.ctx.sampleRate);
+    const gone = this.state === 'playing' ? Math.max(0, this.ctx.currentTime - this.since) * this._speed : 0;
+    return Math.min(this.duration, this.base + gone);
   }
 
   get speed() { return this._speed; }
   set speed(v: number) {
-    this.rebase();
+    this.set(this.position);
     this._speed = v;
-    this.st.tempo = v;
+    this.order({ tempo: v });
   }
 
   get semitones() { return this._semitones; }
   set semitones(v: number) {
     this._semitones = v;
-    this.st.pitchSemitones = v;
+    this.order({ semitones: v });
   }
 
   get volume() { return this.gain.gain.value; }
   set volume(v: number) { this.gain.gain.value = v; }
 
-  private rebase() {
-    this.base = this.position;
-    this.outFrames = 0;
-  }
-
   seek(seconds: number) {
-    const s = Math.max(0, Math.min(this.duration, seconds));
-    this.filter.sourcePosition = Math.floor(s * this.buffer.sampleRate);
-    this.st.clear();
-    this.base = s;
-    this.outFrames = 0;
+    this.set(Math.max(0, Math.min(this.duration, seconds)));
+    this.order({ seek: this.base });
     this.onChange();
   }
 
@@ -113,7 +125,6 @@ export class Engine {
     if (this.state !== 'stopped') return;
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     if (this.position >= this.duration - 0.05) this.seek(this.loopA ?? 0);
-    this.loopsDone = 0;
     if (this.countIn > 0) {
       this.state = 'counting';
       this.onChange();
@@ -124,19 +135,18 @@ export class Engine {
   }
 
   private start() {
+    this.set(this.base);
     this.state = 'playing';
-    this.node.connect(this.gain);
+    // from exactly where the display is
+    this.order({ seek: this.base, play: true });
     this.onChange();
   }
 
   pause() {
     clearTimeout(this.countTimer);
-    if (this.state === 'playing') {
-      this.node.disconnect();
-      // drop what SoundTouch buffered so resuming starts exactly where the display is
-      this.seek(this.position);
-    }
+    this.set(this.position);
     this.state = 'stopped';
+    this.order({ play: false });
     this.onChange();
   }
 
@@ -150,7 +160,8 @@ export class Engine {
     if (a !== null && b !== null && b - a < 0.2) b = Math.min(this.duration, a + 0.2);
     this.loopA = a;
     this.loopB = b;
-    this.loopsDone = 0;
+    this.set(this.position);
+    this.order({ loop: a !== null && b !== null ? [a, b] : null });
     this.onChange();
   }
 
@@ -166,45 +177,13 @@ export class Engine {
     o.stop(at + 0.08);
   }
 
-  private process(ev: AudioProcessingEvent) {
-    const l = ev.outputBuffer.getChannelData(0);
-    const r = ev.outputBuffer.getChannelData(1);
-    if (this.state !== 'playing') { l.fill(0); r.fill(0); return; }
-    const n = this.filter.extract(this.samples, BUFFER);
-    for (let i = 0; i < n; i++) { l[i] = this.samples[2 * i]; r[i] = this.samples[2 * i + 1]; }
-    l.fill(0, n); r.fill(0, n);
-    this.outFrames += n;
-    const pos = this.position;
-    const loopOn = this.loopA !== null && this.loopB !== null;
-    if (loopOn && pos >= this.loopB! && (this.repeats === 0 || this.loopsDone < this.repeats - 1)) {
-      this.loopsDone++;
-      this.seek(this.loopA!);
-      this.onLoop();
-    } else if (loopOn && pos >= this.loopB! && this.repeats > 0) {
-      // last repetition finished: stop at B, ready to repeat
-      this.pause();
-      this.seek(this.loopA!);
-      this.onEnded();
-    } else if (n === 0 || pos >= this.duration - 0.01) {
-      this.pause();
-      this.seek(loopOn ? this.loopA! : 0);
-      this.onEnded();
-    }
-  }
-
   dispose() {
     clearTimeout(this.countTimer);
-    this.node.onaudioprocess = null;
-    try { this.node.disconnect(); } catch { /* not connected */ }
+    this.order({ close: true });
+    this.node.port.onmessage = null;
+    this.node.disconnect();
     this.gain.disconnect();
   }
-}
-
-function padBuffer(ctx: BaseAudioContext, b: AudioBuffer, seconds: number): AudioBuffer {
-  const extra = Math.ceil(seconds * b.sampleRate);
-  const out = ctx.createBuffer(Math.min(2, b.numberOfChannels), b.length + extra, b.sampleRate);
-  for (let c = 0; c < out.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c), c);
-  return out;
 }
 
 /** Peak envelope for drawing a waveform. */
