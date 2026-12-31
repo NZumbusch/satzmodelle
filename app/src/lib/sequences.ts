@@ -96,7 +96,7 @@ interface Kind {
 
 const KINDS: Record<SequenceId, Kind> = {
   // I7 IV7 | VII7 III7 | … each seventh is held over and falls
-  fifths7: { starts: { major: [7, 8, 5], minor: [7, 8, 5] }, shift: -1, cells: [2, 4], pace: [[0.5, 0.38]], stops: [1], applied: 0.35, cell: (k, s) => {
+  fifths7: { starts: { major: [7, 8, 5], minor: [7, 8, 5] }, shift: -1, cells: [2, 4], pace: [[0.5, 0.45]], stops: [1], applied: 0.35, cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 13)], dur: 1, root: mod(s, 7) }, { bass: n(s - 4), upper: [n(s + 9), n(s + 12)], dur: 1, root: mod(s - 4, 7) }];
   } },

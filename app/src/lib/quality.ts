@@ -8,15 +8,18 @@ export type QualityChoice = (typeof QUALITIES)[number];
 
 /** Computing time of the levels, compared with the full one. */
 const WORK: Record<Quality, number> = { full: 1, medium: 0.5, light: 0.45 };
-/** Seconds of computing for a second of music that a level may take, so that the next passages are ready in time and the phone stays cool. */
-const MOST = 0.3;
+/**
+ * Seconds of computing for a second of music that a level may take: little where somebody waits for it, much more for what is
+ * prepared while the passage before is heard and answered. Below 1 it is always ready in time, even if that is skipped.
+ */
+const MOST = { waited: 0.3, prepared: 0.7 };
 const KEY = 'satzmodelle.speed.v1';
 
 /** The level for a device that needs `cost` seconds for a second of music at full quality; null: not measured yet. */
-export function levelFor(choice: QualityChoice, cost: number | null): Quality {
+export function levelFor(choice: QualityChoice, cost: number | null, most = MOST.waited): Quality {
   if (choice !== 'auto') return choice;
   if (cost === null) return 'medium';
-  return (['full', 'medium'] as const).find((q) => cost * WORK[q] <= MOST) ?? 'light';
+  return (['full', 'medium'] as const).find((q) => cost * WORK[q] <= most) ?? 'light';
 }
 
 /** Mixes a new measurement into the old one; a device that suddenly gets slow (hot, saving battery) counts at once. */
@@ -34,7 +37,8 @@ function read() {
 }
 
 export const chooseQuality = (c: QualityChoice) => { choice = c; };
-export const quality = (): Quality => levelFor(choice, cost);
+/** `prepared`: calculated before anybody waits for it; a battery that runs low gets no more to do than before. */
+export const quality = (prepared = false): Quality => levelFor(choice, cost, prepared && !low() ? MOST.prepared : MOST.waited);
 /** Tells how long some music took. */
 export function measured(perSecond: number, at: Quality) {
   cost = learned(cost, perSecond, at);
@@ -43,9 +47,10 @@ export function measured(perSecond: number, at: Quality) {
 
 const nav = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { deviceMemory?: number; getBattery?: () => Promise<{ level: number; charging: boolean }> });
 void nav?.getBattery?.().then((b) => (battery = b)).catch(() => {});
+const low = () => !!battery && !battery.charging && battery.level < 0.2;
 const roomy = () => (nav?.deviceMemory ?? 4) >= 4;
 /** How many of the next exercises are calculated ahead. */
-export const ahead = () => (quality() === 'light' || (battery && !battery.charging && battery.level < 0.2) ? 1 : 2);
+export const ahead = () => (quality(true) === 'light' || low() ? 1 : 2);
 /** How many finished passages are kept; half a minute takes about 12 MB. */
 export const kept = () => (roomy() ? 5 : 3);
 /** Bytes of recordings that may stay in memory although nobody plays them now. */

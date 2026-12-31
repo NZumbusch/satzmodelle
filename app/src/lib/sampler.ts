@@ -273,6 +273,8 @@ function rustle(ctx: BaseAudioContext, seat: AudioNode, at: number, seconds: num
   n.start(at, (by(11) + 1) * 1.4);
   n.stop(at + seconds + 0.35);
 }
+/** Notes up to so many seconds are single strokes: by this share they become softer, the low instruments more, so that the bass stays clear in the hall. */
+const STROKES = 0.9, EASE = { low: 0.6, others: 0.45, seconds: 0.18 }, LOW: SampleSet[] = ['cello', 'solocello', 'violone', 'bassoon'];
 /** Long notes grow by so much towards their middle and give it back; the last ones take so many seconds to end. */
 const SWELL = 0.16, RING = 0.4;
 
@@ -322,12 +324,14 @@ function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short
       g.gain.linearRampToValueAtTime(loud * 1.15, at + 0.02);
       g.gain.setTargetAtTime(loud, at + 0.02, 0.04);
     } else g.gain.setValueAtTime(loud, at);
-    if (bowed && seconds > 0.9) {
+    // a stroke of middle length speaks and then lets go
+    if (!keys && !slur && seconds > 0.17 && seconds <= STROKES) g.gain.setTargetAtTime(loud * (1 - (LOW.includes(set) ? EASE.low : EASE.others)), at + 0.03 + (struck ? (STROKE[set] ?? 0.3) * 0.43 : 0.03), EASE.seconds);
+    if (bowed && seconds > STROKES) {
       const calm = at + 0.3;
       g.gain.setTargetAtTime(loud * (1 + SWELL), calm, seconds * 0.18);
       g.gain.setTargetAtTime(loud * (1 - SWELL / 2), at + seconds * 0.6, seconds * 0.18);
     }
-    const release = ring && !keys ? RING : bowed ? Math.min(RELEASE[set], Math.max(0.04, seconds * 0.35)) : RELEASE[set];
+    const release = ring && !keys ? RING : bowed ? Math.min(RELEASE[set] * (seconds > STROKES ? 1 : 0.5), Math.max(0.04, seconds * 0.35)) : RELEASE[set];
     g.gain.setTargetAtTime(0, end - 0.02, release);
     if (!keys && seconds > 0.2) n.playbackRate.setValueCurveAtTime(wander(set, seconds + 0.3, by).map((c) => n.playbackRate.value * 2 ** (c / 1200)), at, seconds + 0.3);
     n.connect(g);

@@ -77,18 +77,19 @@ function chord(k: SpelledKey, degree: number, shape: Shape, dur: number, natural
 /** The diminished seventh on the leading note, for the dominant in minor. */
 const diminished = (k: SpelledKey, dur: number): Chord => ({ bass: pitch(k, 6, 1), pairs: [[pitch(k, 3), pitch(k, 5)], [pitch(k, 1), pitch(k, 5)]], dur, root: 6, dominant: true });
 
-function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
+function opening(id: OpeningId, k: SpelledKey, r: Random, quick = false): Chord[] {
   const I = (dur = 2) => chord(k, 0, 'root', dur), seven = pitch(k, 6, k.minor ? 1 : 0), n = (s: number) => pitch(k, s);
   if (id === 'pendulum') {
     const V = (dur: number) => k.minor && r() < 0.25 ? diminished(k, dur) : chord(k, 4, r() < 0.5 ? 'root' : 'sixth', dur), IV = () => chord(k, 3, r() < 0.7 ? 'root' : 'sixth', 1);
     // most tuttis go to and fro several times, to the dominant or to the fourth degree
-    return pick([() => [I(), V(2), I()], () => [I(1), V(1), I(1), V(1), I()], () => [I(1), IV(), I(1), V(1), I()], () => [I(1), IV(), I(1), IV(), I()]], r)();
+    const swing = pick([() => [I(), V(2), I()], () => [I(1), V(1), I(1), V(1), I()], () => [I(1), IV(), I(1), V(1), I()], () => [I(1), IV(), I(1), IV(), I()]], r)();
+    return quick && swing.length === 5 && r() < QUICK ? swing.map((c) => (c.dur === 1 ? { ...c, dur: 0.5 } : c)) : swing;
   }
   if (id === 'pedal') {
     const over = (a: Pitch, b: Pitch, root: number): Chord => ({ bass: n(0), pairs: [[a, b]], dur: 1, root, pedal: true });
     return [I(), over(n(3), n(5), 3), over(seven, n(3), 4), I()];
   }
-  return pick([
+  const held = pick([
     () => [I(), chord(k, 4, 'sixfive', 1), I(1)],
     () => [I(), chord(k, 0, 'sixth', 1), chord(k, 4, 'sixth', 1), I()],
     () => [I(3), chord(k, 4, 'root', 1), I()],
@@ -97,21 +98,25 @@ function opening(id: OpeningId, k: SpelledKey, r: Random): Chord[] {
     // the bass climbs to the third and comes back over the leading note
     (): Chord[] => [I(), { bass: n(1), pairs: [[seven, n(3)]], dur: 1, root: 6, dominant: true }, chord(k, 0, 'sixth', 1), chord(k, 4, 'sixfive', 1), I(1)],
   ], r)();
+  // the first tonic and what follows share a bar
+  return quick && held.length === 4 && held[3].dur === 2 && held[1].dur === 1 && held[2].dur === 1 && r() < QUICK ? [{ ...held[0], dur: 1 }, { ...held[1], dur: 0.5 }, { ...held[2], dur: 0.5 }, held[3]] : held;
 }
 
 const NEXT: Record<number, number[]> = { 0: [3, 4, 5, 1], 1: [4], 3: [4, 1, 0, 0], 4: [0, 0, 5], 5: [3, 1, 4] };
-function ordinary(k: SpelledKey, r: Random): Chord[] {
+/** Seldom enough to be a change: chords that are not a sequence move in crotchets, as in about every fifth bar of Vivaldi's common time. Only with figures, so not at the easy level. */
+const QUICK = 0.7;
+function ordinary(k: SpelledKey, r: Random, quick = false): Chord[] {
   const out: number[] = [];
   let at = 0;
-  const length = 4 + Math.floor(r() * 3);
+  const fast = quick && r() < QUICK ? 4 : 0, length = 4 + Math.floor(r() * 3) + fast / 2;
   while (out.length < length) out.push((at = pick(NEXT[at], r)));
   // the cadence follows best after I, IV or VI
   while (![0, 3, 5].includes(out.at(-1)!)) out.push((at = pick(NEXT[at], r)));
-  return out.map((d) => chord(k, d, d !== 5 && r() < 0.35 ? (d === 4 && r() < 0.5 ? 'sixfive' : 'sixth') : 'root', 1));
+  return out.map((d, i) => chord(k, d, d !== 5 && r() < 0.35 ? (d === 4 && r() < 0.5 ? 'sixfive' : 'sixth') : 'root', i < fast ? 0.5 : 1));
 }
 
 /** The way from the last root (a step of `k`) through the dominant to the tonic; null if it would step back. */
-function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[] | null {
+function cadence(k: SpelledKey, last: number, r: Random, sixth = false, fast = false): Chord[] | null {
   // now and then a major key borrows the chords before the dominant from its minor
   const m = { ...k, minor: k.minor || r() < 0.15 };
   const n = (s: number, a = 0) => pitch(k, s, a), seven = n(6, k.minor ? 1 : 0);
@@ -127,10 +132,10 @@ function cadence(k: SpelledKey, last: number, r: Random, sixth = false): Chord[]
   // 3 – 4 – 5 – 1 in the bass, the usual close of a ritornello
   const quick = (): Chord[] => [chord(k, 0, 'sixth', 0.5), pick([chord(m, 3, 'root', 0.5), chord(m, 1, 'sixth', 0.5)], r)];
   // 4 – 1 – 5 – 1 in the bass
-  if ([0, 5].includes(last) && r() < 0.25) return [chord(m, 3, 'root', 0.5), chord(k, 0, 'root', 0.5), ...V(), I];
+  if ([0, 5].includes(last) && r() < (fast ? 0.5 : 0.25)) return [chord(m, 3, 'root', 0.5), chord(k, 0, 'root', 0.5), ...V(), I];
   // the Neapolitan sixth goes straight to the leading note
   if (k.minor && [0, 5].includes(last) && r() < 0.15) return [{ bass: n(3), pairs: [[n(5), n(1, -1)]], dur: 1, root: 1 }, { bass: n(4), pairs: [[n(4), seven]], dur: 1, root: 4, dominant: true }, I];
-  if (((last === 4 && !sixth) || last === 5) && r() < 0.35) return [...quick(), ...V(), I];
+  if (((last === 4 && !sixth) || last === 5) && r() < (fast ? 0.6 : 0.35)) return [...quick(), ...V(), I];
   if (last === 4 && !sixth) return [chord(k, 0, r() < 0.5 ? 'sixth' : 'root', 1), pre(), ...V(), I];
   if ([1, 3].includes(last)) return [...(r() < 0.3 && last === 3 ? [chord(m, 1, 'sixth', 1)] : []), ...V(), I];
   if ([0, 5].includes(last)) return [pre(), ...V(), I];
@@ -416,9 +421,9 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
     }
     return true;
   };
-  add(...((): [PartId, SpelledKey, Chord[]] => { const o = pick<OpeningId>(form === 'solo' ? ['prolongation', 'pendulum'] : ['pendulum', 'pedal', 'prolongation'], r); return [o, home, opening(o, home, r)]; })());
+  add(...((): [PartId, SpelledKey, Chord[]] => { const o = pick<OpeningId>(form === 'solo' ? ['prolongation', 'pendulum'] : ['pendulum', 'pedal', 'prolongation'], r); return [o, home, opening(o, home, r, free)]; })());
   if (form === 'tutti') {
-    const go = (x: SequenceId | null, final: boolean) => { if (x) return run(x, final); add('chords', key, ordinary(key, r)); return true; };
+    const go = (x: SequenceId | null, final: boolean) => { if (x) return run(x, final); add('chords', key, ordinary(key, r, free)); return true; };
     // about every fourth ritornello stops on the dominant; most go on at once with something new, some have one sequence only
     const x = whole ? r() : 1, stop = x < 0.25, more = x < 0.85;
     if (!go(id, !more)) return null;
@@ -428,7 +433,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
       add('half', key, half);
     }
     if (more && !go(second, true)) return null;
-    const close = cadence(key, list.at(-1)!.chord.root, r), end = close && land(close, length(), r);
+    const close = cadence(key, list.at(-1)!.chord.root, r, false, free), end = close && land(close, length(), r);
     if (!end) return null;
     add('cadence', key, hurried(end, key, r));
     if (r() < (whole ? 0.75 : 0.3)) add('confirm', key, epilogue(key, r));
@@ -442,12 +447,12 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   const goal = pick(goals, r);
   key = goal.k;
   if (second && !run(second, true)) return null;
-  const close = cadence(key, second ? list.at(-1)!.chord.root : goal.root!, r), end = close && land(close, length(), r);
+  const close = cadence(key, second ? list.at(-1)!.chord.root : goal.root!, r, false, free), end = close && land(close, length(), r);
   if (!end) return null;
   add('cadence', key, hurried(end, key, r));
   // the new key is confirmed
   const how = r();
-  add('confirm', key, how < 0.35 ? dominantPedal(key) : how < 0.6 ? climb(key) : [chord(key, 4, 'sixfive', 1), chord(key, 0, 'root', 1), chord(key, 1, 'sixth', 1), chord(key, 4, 'root', 1), chord(key, 0, 'root', 2)]);
+  add('confirm', key, how < 0.35 ? dominantPedal(key) : how < 0.6 ? climb(key) : ((dur) => [chord(key, 4, 'sixfive', dur), chord(key, 0, 'root', dur), chord(key, 1, 'sixth', dur), chord(key, 4, 'root', dur), chord(key, 0, 'root', 2)])(free && r() < QUICK ? 0.5 : 1));
   return { list, parts, end: key };
 }
 

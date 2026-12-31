@@ -50,7 +50,7 @@ describe('where am I', () => {
   }, 20000);
   it('modulates about as often to each key as Vivaldi', () => {
     // per cent, see GOALS in phrases.ts
-    const often = { major: { 4: 31, 5: 31, 1: 19, 3: 10, 2: 9 }, minor: { 4: 29, 2: 26, 3: 19, 5: 16, 6: 10 } };
+    const often = { major: { 4: 34, 1: 24, 5: 22, 3: 10, 2: 10 }, minor: { 2: 33, 4: 30, 5: 19, 3: 12, 6: 6 } };
     for (const mode of ['major', 'minor'] as const) {
       const round = phraseRound({ ...all, form: 'solo' }, mode, Math.random, 300), to = round.map((p) => targetOf(p.key, p.end));
       for (const [step, share] of Object.entries(often[mode])) expect(Math.abs((to.filter((x) => x === Number(step)).length / round.length) * 100 - share), `${mode} ${step}`).toBeLessThan(12);

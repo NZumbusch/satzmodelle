@@ -132,6 +132,10 @@ function trilled(n: LineNote): LineNote[] {
   return [...quick, { ...own, start: n.start + pairs * 2 * size, dur: n.dur - pairs * 2 * size }];
 }
 
+/** The sounding share of a bass note that lasts so many minims; before leaps and repeated notes it is shorter. In recordings the low register comes and goes with the strokes. */
+const BOWED = (long: number, apart: boolean) => (long < 0.2 ? (apart ? 0.8 : 0.92) : long < 0.31 ? (apart ? 0.5 : 0.72) : long < 0.55 ? (apart ? 0.6 : 0.75) : long < 1.05 ? 0.82 : 0.9);
+/** How strongly the stresses below are played, 1 = as written. */
+const WEIGH = { bass: 1.5, others: 1.25 };
 /**
  * Articulation and stress: repeated and leaping crotchets and quavers are detached, as bows and quills do; semiquavers stay bound.
  * Bar lines weigh most, then the middle of the bar, then crotchets. The written lengths are kept.
@@ -141,12 +145,12 @@ export function phrased(lines: LineNote[], metre: Metre = '4/4'): LineNote[] {
   return all.map((n, i) => {
     // what is detached depends on the tempo of the metre
     const long = n.dur * pace, next = all.slice(i + 1).find((x) => x.role === n.role), apart = next && Math.abs(next.l - n.l) !== 1;
-    const gate = !apart || n.quick ? 1 : long < 0.2 ? 0.85 : long < 0.31 ? 0.58 : long > 0.45 && long < 0.55 ? 0.7 : 1;
+    const gate = n.quick ? 1 : n.role === 'bass' ? BOWED(long, !!apart) : !apart ? (long < 0.2 ? 1 : long < 0.55 ? 0.85 : 0.93) : long < 0.2 ? 0.85 : long < 0.31 ? 0.58 : long > 0.45 && long < 0.55 ? 0.7 : 1;
     const at = (t: number) => Math.abs(n.start / t - Math.round(n.start / t)) < 1e-6;
     const stress = beat === 6
       ? at(bar) ? (family === 'eight' ? 1.26 : 1.34) : at(0.75) ? 1.14 : at(0.25) ? 0.82 : 0.7
       : at(bar) ? 1.34 : family === 'common' && at(1) ? 1.16 : at(0.5) ? 1 : at(0.25) ? 0.79 : 0.7;
-    return { ...n, gate, level: (n.level ?? 1) * stress * LOUDER };
+    return { ...n, gate, level: (n.level ?? 1) * stress ** (n.role === 'bass' ? WEIGH.bass : WEIGH.others) * LOUDER };
   });
 }
 

@@ -31,7 +31,7 @@ export const beatIn = (p: { metre?: Metre; triple?: boolean } | undefined | null
  * set until the passages come out as in Vivaldi: 65 % in common time or 2/4, 17 in 3/4, 14 in 3/8, 2.5 in 12/8, 1 in 9/8
  * and 0.5 in 6/8, counted in 206 fast movements of opp. 6 and 8 and some 100 further concertos.
  */
-const WEIGHT: Record<Metre, number> = { '4/4': 50, '3/4': 20.5, '3/8': 50, '12/8': 1.9, '9/8': 3.5, '6/8': 0.5 };
+const WEIGHT: Record<Metre, number> = { '4/4': 50, '3/4': 16, '3/8': 95, '12/8': 1.5, '9/8': 7, '6/8': 0.8 };
 /** Harmonies of half a length become a bar of 3/8 of their own, and whole ones two, unless that takes too long. */
 const LONGEST = 14;
 /** A metre for a row of harmonies with these lengths, and how many minims a length of 1 has in it. `slow`: harmonies of a whole bar follow each other, too long for the metres where that takes two. */

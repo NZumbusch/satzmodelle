@@ -4,6 +4,8 @@ import { learned, levelFor } from './quality';
 describe('sound quality', () => {
   it('is chosen by the measured speed, and by the user if they want', () => {
     expect([null, 0.1, 0.4, 1].map((c) => levelFor('auto', c))).toEqual(['medium', 'full', 'medium', 'light']);
+    // what is prepared may take longer
+    expect([0.4, 0.7, 1, 2].map((c) => levelFor('auto', c, 0.7))).toEqual(['full', 'full', 'medium', 'light']);
     expect(levelFor('full', 5)).toBe('full');
     expect(levelFor('light', 0.01)).toBe('light');
   });

@@ -10,7 +10,7 @@ const every = 1e-6, whole = (x: number) => Math.abs(x - Math.round(x)) < every;
 
 describe('metres', () => {
   it('come only where the harmonies fill their bars', () => {
-    const can = (durs: number[]) => { const r = random(3), out = new Map<Metre, number>(); for (let i = 0; i < 600; i++) { const x = chooseMetre(durs, r); out.set(x.metre, x.long); } return out; };
+    const can = (durs: number[]) => { const r = random(3), out = new Map<Metre, number>(); for (let i = 0; i < 3000; i++) { const x = chooseMetre(durs, r); out.set(x.metre, x.long); } return out; };
     expect([...can([1, 1, 2]).keys()].sort()).toEqual(['12/8', '3/4', '3/8', '4/4', '6/8', '9/8']);
     // two in a bar: crotchets two and one; in 3/8 each has its own bar
     expect(can([1, 0.5, 0.5, 2]).get('3/8')).toBe(1.5);

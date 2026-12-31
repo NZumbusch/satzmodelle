@@ -22,7 +22,7 @@ export function playersOf(voice: Voice, { sounds, lines }: Pick<Music, 'sounds' 
       ...(voice === 'ensemble' && n.hand ? chordal(n.hand.notes, n.by ?? 'harpsichord') : []),
     ]),
   ];
-  return [...new Set(played.filter((p) => !p.extra || quality() !== 'light').map((p) => p.set))].sort();
+  return [...new Set(played.filter((p) => !p.extra || quality(true) !== 'light').map((p) => p.set))].sort();
 }
 
 /** Something to play: when it begins and ends, in seconds from the beginning. */
@@ -93,7 +93,7 @@ export function clip(inst: Instrument, music: Music, rate: number, now: boolean)
     clips.set(key, have);
     return have;
   }
-  const { list } = events(inst, music), level = quality();
+  const { list } = events(inst, music), level = quality(!now);
   let spent = 0, made = 0;
   const parts = split(list).map(({ at, seconds, events: own }) => ({ at, sound: new Promise<AudioBuffer>((resolve, reject) => {
     waiting.push({ key, run: async () => {

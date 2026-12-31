@@ -129,6 +129,12 @@ follow from that and from feedback while using it on a tablet.
 - **Strokes bite and rustle** (`coloured` and `rustle` in `sampler.ts`): compared with eleven recordings, the overtones of the samples stood
   too still. Of seven remedies tried singly only two helped: some noise of bow and breath, which clean samples lack, and an edge that is brighter at the
   beginning of each stroke than after it. Uneven loudness, more wandering pitch and a second set of body resonances made no difference.
+- **The bass speaks and lets go**: its notes are shorter before leaps and repeated notes, its stresses are stronger, and every stroke of middle
+  length eases after its beginning, the low instruments most. In recordings the low register comes and goes 2 to 16 times a second, samples held it.
+- **Left and right have less in common** (`floor` in `stage.ts`): one short set of reflections from close to the players, different for each ear.
+- **Chords outside sequences may move in crotchets** (`QUICK` in `phrases.ts`), with figures only: a bar of common time in six has a new harmony on each
+  crotchet; in Vivaldi it is one in five.
+- **What is prepared in the background may take longer** (`MOST` in `quality.ts`): up to 0.7 seconds for a second of music, against 0.3 where somebody waits.
 - **The balance follows the texture**: what moves most leads, the same rhythm goes along, repeated and held notes stay behind.
   The bass never steps back. Repeated quick notes differ slightly in recording, loudness and pitch; the tempo stays strict.
 - **Lines are shaped, the beat is not.** Parts swell by about 2.6 dB and come back, bar lines and

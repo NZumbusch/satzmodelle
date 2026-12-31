@@ -36,7 +36,7 @@ const APART = 0.15;
  * The tone of the whole, by comparison with eleven recorded concertos: the samples were recorded close, so they have less
  * body and more edge than an orchestra in a hall.
  */
-const TONE: [type: BiquadFilterType, hertz: number, db: number, q: number][] = [['lowshelf', 140, 1.5, 0.7], ['peaking', 300, 2.5, 0.8], ['peaking', 1400, -2.5, 0.7], ['highshelf', 5000, 3.5, 0.7]];
+const TONE: [type: BiquadFilterType, hertz: number, db: number, q: number][] = [['lowshelf', 180, 3, 0.7], ['peaking', 260, 2, 0.8], ['peaking', 750, -2, 1], ['peaking', 1400, -2.5, 0.7], ['highshelf', 5000, 3.5, 0.7]];
 /** Leaves room for the peaks of a whole orchestra. */
 const LEVEL = 0.6;
 
@@ -82,6 +82,31 @@ function short(ctx: BaseAudioContext, full: AudioBuffer): AudioBuffer {
   return b;
 }
 
+/**
+ * What the floor and the desks near the players throw back in the first 30 ms, different for each ear. Panned instruments
+ * alone reach both ears with the same sound; in recordings left and right have less in common. Only one for the whole stage.
+ */
+const NEAR = { much: 0.9, count: 24, from: 0.0015, to: 0.0285, fades: 0.012 }, floors = new Map<number, AudioBuffer>();
+function floor(ctx: BaseAudioContext): AudioBuffer {
+  const known = floors.get(ctx.sampleRate);
+  if (known) return known;
+  const b = ctx.createBuffer(2, Math.round(0.03 * ctx.sampleRate), ctx.sampleRate), whole = Math.sqrt(1 + NEAR.much ** 2);
+  let seed = 5;
+  const next = () => (seed = (seed * 16807) % 2147483647);
+  for (let c = 0; c < 2; c++) {
+    const x = b.getChannelData(c);
+    for (let i = 0; i < NEAR.count; i++) {
+      const t = NEAR.from + ((NEAR.to - NEAR.from) * (i + next() / 2147483647)) / NEAR.count;
+      x[Math.round(t * ctx.sampleRate)] += (next() % 2 ? 1 : -1) * Math.exp(-t / NEAR.fades);
+    }
+    const loud = Math.sqrt(x.reduce((a, y) => a + y * y, 0));
+    x.forEach((y, i) => { x[i] = (y * NEAR.much) / loud / whole; });
+    x[0] = 1 / whole;
+  }
+  floors.set(ctx.sampleRate, b);
+  return b;
+}
+
 /** Everybody in one place, for instruments that need no hall. */
 export const dry = (out: AudioNode): Stage => (_, desk = 0) => (desk ? null : out);
 
@@ -98,6 +123,12 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     f.Q.value = q;
     return from.connect(f);
   }, all).connect(out);
+  const direct = ctx.createConvolver();
+  direct.normalize = false;
+  direct.channelCount = 2;
+  direct.channelCountMode = 'explicit';
+  direct.buffer = floor(ctx);
+  direct.connect(all);
   const responses = ready.get(nameOf(ctx, where.hall)), { at: files, loud } = FILES[where.hall], { wet: much, wide } = HEARD[where.from], rooms = new Map<string, AudioNode>(), seats = new Map<string, AudioNode>();
   const room = (wanted: number): AudioNode | null => {
     const file = files[quality === 'full' ? wanted : MIDDLE.place];
@@ -118,7 +149,7 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     if (!seat) {
       const { pan, place, warm } = { ...(SEATS[set] ?? MIDDLE), ...(where.seats === 'together' ? TOGETHER[set] : {}) }, at = ctx.createStereoPanner(), hall = room(place);
       at.pan.value = Math.max(-1, Math.min(1, wide * pan + (desk % 2 ? 1 : -1) * Math.ceil(desk / 2) * APART));
-      at.connect(all);
+      at.connect(direct);
       if (hall) at.connect(hall);
       seat = at;
       if (warm) {
