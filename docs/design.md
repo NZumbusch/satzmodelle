@@ -164,9 +164,12 @@ follow from that and from feedback while using it on a tablet.
   from the last rounds, newer ones count more, and what something is mistaken for comes along. Secure things stay in the
   round. In single degrees, chords and Satzmodelle a mistake also comes back two to four questions later. *Fortschritt*
   lists the weakest spots, but only where there are enough answers.
-- **Solos modulate as often to each key as in the scores**: counted in the 36 fast movements of opp. 6 and 8, where about 85 % of
-  the changes of key go to a neighbour in the circle of fifths. From major V and VI lead, then II, IV and III; from minor V and
-  III, then IV, VI and VII.
+- **Solos modulate as often to each key as in the scores**: counted in 227 fast movements, where about 80 % of
+  the changes of key go to a neighbour in the circle of fifths. From major V, II and VI lead, then III and IV; from minor III and
+  V, then VI, IV and VII.
+- **Sequences come as often as in the scores, and move as fast** (`WEIGHT` and `pace` in `sequences.ts`): the same program found repeated
+  bars in those movements and in passages of the app. Falling fifths are more than a quarter of what can be told apart, four in ten in common
+  time change harmony on each crotchet; rising 5–6 mostly takes a whole bar for a step. The rarest models come a little more often than there, for practice.
 - **"Wo bin ich?"** stops a passage somewhere: name the degree in the bass, and in solos the key. The six keys
   offered are the neighbours in the circle of fifths, minor under its relative major. Noticing a modulation and naming its
   key are counted apart. It never stops on an applied dominant or while the key is still open, that is before the first dominant of the new key.

@@ -36,9 +36,9 @@ const HOMES: Record<'major' | 'minor', [number, number][]> = {
 export const homeKey = (minor: boolean, r: Random): SpelledKey => { const [l, pc] = pick(HOMES[minor ? 'minor' : 'major'], r); return { l, pc, minor }; };
 /** The key itself if concertos are written in it, else one that is easier to read. */
 export const usualKey = (k: SpelledKey, r: Random): SpelledKey => (HOMES[k.minor ? 'minor' : 'major'].some(([l, pc]) => l === k.l && pc === k.pc) ? k : homeKey(k.minor, r));
-/** The related keys a solo leads to, and how often: per cent of the changes between these keys in the fast movements of
- * opp. 6 and 8. They are about 85 % of all changes there; the rest mostly goes between major and minor of one tonic. */
-const GOALS: Record<'major' | 'minor', [number, number][]> = { major: [[4, 31], [5, 31], [1, 19], [3, 10], [2, 9]], minor: [[4, 29], [2, 26], [3, 19], [5, 16], [6, 10]] };
+/** The related keys a solo leads to, and how often: per cent of the changes between these keys in 227 fast
+ * movements. They are about 80 % of all changes there; the rest mostly goes between major and minor of one tonic. */
+const GOALS: Record<'major' | 'minor', [number, number][]> = { major: [[4, 34], [1, 24], [5, 22], [3, 10], [2, 10]], minor: [[2, 33], [4, 30], [5, 19], [3, 12], [6, 6]] };
 /** Name of a modulation in the statistics: from major or minor, to which degree. */
 export const goalId = (minor: boolean, step: number) => `${minor ? 'minor' : 'major'}-${step + 1}`;
 /** The keys a passage can be in, as steps of the home key (0 = home): neighbours in the circle of fifths, major above, their relative minors below. */
@@ -364,7 +364,7 @@ function rootIn(k: SpelledKey, c: Chord, from: SpelledKey): number | null {
 }
 
 function weighted(ids: SequenceId[], r: Random, need?: Need): SequenceId {
-  return pickBy(ids, (id) => (WEIGHT[id] ?? 1) * needOf(need, id), r);
+  return pickBy(ids, (id) => WEIGHT[id] * needOf(need, id), r);
 }
 /** In minor a dominant before the tonic has its leading note, also inside a sequence. */
 function lead(list: Chord[], k: SpelledKey, tonicFollows: boolean): Chord[] {
@@ -383,7 +383,7 @@ function lead(list: Chord[], k: SpelledKey, tonicFollows: boolean): Chord[] {
 /** The chord that prepares the first dissonance, where only one will do (in minor with the natural seventh). */
 const LEAD_IN: Partial<Record<SequenceId, [number, Shape]>> = { parallelSus: [4, 'root'] };
 
-function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: SequenceId | null, r: Random, whole = false, aim?: number): { list: Draft[]; parts: Part[]; end: SpelledKey } | null {
+function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: SequenceId | null, r: Random, whole = false, aim?: number, free = false): { list: Draft[]; parts: Part[]; end: SpelledKey } | null {
   const list: Draft[] = [], parts: Part[] = [];
   const add = (p: PartId, key: SpelledKey, chords: Chord[], block = -1) => {
     parts.push({ id: p, key, from: list.length, to: list.length + chords.length });
@@ -394,7 +394,7 @@ function draft(form: Form, home: SpelledKey, id: SequenceId | null, second: Sequ
   const run = (model: SequenceId, final: boolean): boolean => {
     const starts = startsOf(model, key.minor);
     if (!starts.length) return false;
-    const seq = sequence(model, key, pick(starts, r), r);
+    const seq = sequence(model, key, pick(starts, r), r, free);
     if (!seq) return false;
     // sometimes an ordinary chord leads in
     const last = list.at(-1)!.chord, tonic = pitch(key, 0);
@@ -513,7 +513,7 @@ export const craft = { versions: 6 };
 /** Voices, figures and viola for a row of chords; null where the rules allow no way. `bent`: better a broken rule than nothing. */
 function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'> & { leaps?: boolean }, r: Random, bent = false): Phrase | null {
   // the figures tell the metre
-  const { metre, long } = s.decoration === 'none' ? { metre: '4/4' as const, long: 1 } : chooseMetre(d.list.map((x) => x.chord.dur), r);
+  const { metre, long } = s.decoration === 'none' ? { metre: '4/4' as const, long: 1 } : chooseMetre(d.list.map((x) => x.chord.dur), r, d.list.some((x) => x.block >= 0 && x.chord.dur > 1));
   if (metre === '3/4' && r() < HEMIOLA) d = hemiola(d);
   const lively = s.decoration === 'upper' || s.decoration === 'both', lifts = lively ? arcs(d.list.length, r) : undefined;
   const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form, s.leaps ? r : undefined, lifts).map((x) => ({ ...x, four: true })) : slots(d.list, form, s.leaps ? r : undefined, lifts);
@@ -558,20 +558,24 @@ export function setChords(steps: Step[], form: Form, s: Pick<PhraseSettings, 'de
 }
 
 /** So many tries keep to the chosen key; with few sequences some keys cannot be reached. */
-const AIMED = 200;
+const AIMED = 200, KEPT = 50;
 export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Random = Math.random, wanted?: SequenceId | null, home?: SpelledKey): Phrase | null {
   const usable = (ids: SequenceId[], m: boolean) => ids.filter((x) => startsOf(x, m).length);
   // the new key is chosen first: not every sequence leads everywhere, and that must not decide how often a key comes
   const aim = form === 'solo' ? pickBy(GOALS[minor ? 'minor' : 'major'], ([g, often]) => often * needOf(s.need, goalId(minor, g)), r)[0] : undefined;
+  const whole = !!s.whole && form === 'tutti';
+  let id: SequenceId | null = null, second: SequenceId | null = null;
   for (let tries = 0; tries < 400; tries++) {
     const key = home ?? homeKey(minor, r);
     const ids = usable(s.models, minor);
     // the lament ends on the dominant of its own key: it cannot lead away
     const own = form === 'solo' ? ids.filter((x) => x !== 'lament') : ids;
-    const id = wanted === null ? null : wanted ?? (own.length ? weighted(own, r, s.need) : 'fifths7');
-    const whole = !!s.whole && form === 'tutti';
-    const second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r, s.need) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r, s.need) : null;
-    const d = draft(form, key, id, second, r, whole, tries < AIMED ? aim : undefined);
+    // the sequences are kept for a while too: those that fit less easily would come too seldom
+    if (tries % KEPT === 0) {
+      id = wanted === null ? null : wanted ?? (own.length ? weighted(own, r, s.need) : 'fifths7');
+      second = whole ? (ids.filter((x) => x !== id).length && r() < 0.8 ? weighted(ids.filter((x) => x !== id), r, s.need) : null) : form === 'solo' && s.models.length > 1 && r() < 0.5 ? weighted(s.models.filter((x) => x !== id), r, s.need) : null;
+    }
+    const d = draft(form, key, id, second, r, whole, tries < AIMED ? aim : undefined, s.decoration !== 'none');
     if (!d) continue;
     let phrase = compose(d, form, s, r);
     if (!phrase) continue;

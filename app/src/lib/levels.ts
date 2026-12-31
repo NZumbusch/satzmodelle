@@ -3,7 +3,7 @@ import type { DegreeSettings } from './degrees';
 import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_MODELS, MODELS, type ModelSettings, type Tempo } from './models';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
-import { SEQUENCES, WEIGHT } from './sequences';
+import { COMMON, SEQUENCES } from './sequences';
 
 export type HearingKind = DegreeSettings['kind'];
 export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'speed', 'goal', 'where', 'phrase'];
@@ -60,7 +60,7 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
     ),
     phrases: byLevel<HearingSetup['phrases']>(
       { ...DEFAULT_PHRASES, ordinary: false, tempo: 'slow' },
-      { form: 'both', models: SEQUENCES.filter((x) => WEIGHT[x]), decoration: 'upper', ordinary: true, tempo: 'medium' },
+      { form: 'both', models: [...COMMON], decoration: 'upper', ordinary: true, tempo: 'medium' },
       { form: 'both', models: [...SEQUENCES], decoration: 'both', ordinary: true, whole: true, foreign: true, tempo: 'fast' },
     ),
     // held chords are balanced as they always were; figures sound like a recording

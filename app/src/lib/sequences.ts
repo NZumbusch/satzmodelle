@@ -43,8 +43,16 @@ export const SEQUENCES = [
   'fifths2', 'parallel', 'parallelSus', 'fifthsUp', 'thirds65chrom', 'fifths2chrom', 'fifthsUpChrom', 'carousel',
 ] as const;
 export type SequenceId = (typeof SEQUENCES)[number];
-/** How often Vivaldi leads one to expect them; the rest counts 1. */
-export const WEIGHT: Partial<Record<SequenceId, number>> = { fifths7: 5, risingFifths: 3, up56chrom: 3, lament: 2, octaveRule: 3, thirds65: 2, thirds65chrom: 2 };
+/**
+ * How often they come: as in 227 fast movements of Vivaldi (opp. 6 and 8 and further concertos), where falling fifths are
+ * more than a quarter of what can be told apart. The rarest are asked a little more often than there, or one would never learn them.
+ */
+export const WEIGHT: Record<SequenceId, number> = {
+  fifths7: 8, octaveRule: 2, lament: 3, risingFifths: 2, up56chrom: 2, up56: 2, down76: 2, thirds65: 1.5, fauxbourdon: 1.5, thirds65chrom: 1,
+  fifths2: 0.5, parallel: 0.5, parallelSus: 0.5, fifthsUp: 0.5, fifths2chrom: 0.5, fifthsUpChrom: 0.5, carousel: 0.5,
+};
+/** Those of the medium level. */
+export const COMMON: SequenceId[] = ['fifths7', 'risingFifths', 'up56chrom', 'thirds65', 'lament', 'octaveRule', 'thirds65chrom'];
 
 const N = (k: SpelledKey) => (s: number, alter = 0) => pitch(k, s, alter);
 /** Triad on a step is diminished: no applied dominant leads there. */
@@ -78,6 +86,8 @@ interface Kind {
   /** chords per cell after which it may stop, besides the end of a cell */
   stops?: number[];
   cell?: (k: SpelledKey, s: number) => Chord[] | null;
+  /** how often its harmonies change twice as fast, half as fast or slower still, counted by the length of a cell; else as written */
+  pace?: [number, number][];
   /** how often its dominants are sharpened */
   applied?: number;
   /** not a repeated cell: the whole passage */
@@ -86,30 +96,30 @@ interface Kind {
 
 const KINDS: Record<SequenceId, Kind> = {
   // I7 IV7 | VII7 III7 | … each seventh is held over and falls
-  fifths7: { starts: { major: [7, 8, 5], minor: [7, 8, 5] }, shift: -1, cells: [2, 4], stops: [1], applied: 0.35, cell: (k, s) => {
+  fifths7: { starts: { major: [7, 8, 5], minor: [7, 8, 5] }, shift: -1, cells: [2, 4], pace: [[0.5, 0.38]], stops: [1], applied: 0.35, cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 13)], dur: 1, root: mod(s, 7) }, { bass: n(s - 4), upper: [n(s + 9), n(s + 12)], dur: 1, root: mod(s - 4, 7) }];
   } },
   // C–F, D–G, E–A
-  risingFifths: { starts: { major: [0, 1], minor: [2, 0] }, shift: 1, cells: [2, 3], applied: 0.45, cell: (k, s) => {
+  risingFifths: { starts: { major: [0, 1], minor: [2, 0] }, shift: 1, cells: [2, 3], pace: [[2, 0.2]], applied: 0.45, cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 11)], dur: 1, root: mod(s, 7) }, { bass: n(s + 3), upper: [n(s + 10), n(s + 12)], dur: 1, root: mod(s + 3, 7) }];
   } },
-  up56chrom: { starts: { major: [1, 3], minor: [3, 2] }, shift: 1, cells: [2, 4], cell: (k, s) => (diminished(k, s) ? null : applied(k, s)) },
-  thirds65: { starts: { major: [3, 6, 5], minor: [3, 6, 5] }, shift: -1, cells: [2, 4], cell: (k, s) => {
+  up56chrom: { starts: { major: [1, 3], minor: [3, 2] }, shift: 1, cells: [2, 4], pace: [[2, 0.25]], cell: (k, s) => (diminished(k, s) ? null : applied(k, s)) },
+  thirds65: { starts: { major: [3, 6, 5], minor: [3, 6, 5] }, shift: -1, cells: [2, 4], pace: [[0.5, 0.35]], cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 11), n(s + 12)], dur: 1, root: mod(s - 2, 7) }, { bass: n(s + 1), upper: [n(s + 10), n(s + 12)], dur: 1, root: mod(s + 1, 7) }];
   } },
-  thirds65chrom: { starts: { major: [5, 4], minor: [7, 6] }, shift: -1, cells: [2, 4], cell: (k, s) => (diminished(k, s) ? null : applied(k, s)) },
-  fauxbourdon: { starts: { major: [6, 5], minor: [6, 5] }, shift: -1, cells: [4, 6], cell: (k, s) => {
+  thirds65chrom: { starts: { major: [5, 4], minor: [7, 6] }, shift: -1, cells: [2, 4], pace: [[0.5, 0.1]], cell: (k, s) => (diminished(k, s) ? null : applied(k, s)) },
+  fauxbourdon: { starts: { major: [6, 5], minor: [6, 5] }, shift: -1, cells: [4, 6], pace: [[2, 0.3]], cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 12)], dur: 1, root: mod(s - 2, 7) }];
   } },
-  down76: { starts: { major: [6, 5, 3], minor: [6, 5, 3] }, shift: -1, cells: [3, 5], cell: (k, s) => {
+  down76: { starts: { major: [6, 5, 3], minor: [6, 5, 3] }, shift: -1, cells: [3, 5], pace: [[2, 0.3]], cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 13)], dur: 0.5, root: mod(s - 2, 7) }, { bass: n(s), upper: [n(s + 9), n(s + 12)], dur: 0.5, root: mod(s - 2, 7) }];
   } },
-  up56: { starts: { major: [0, 1], minor: [0, 2] }, shift: 1, cells: [3, 5], cell: (k, s) => {
+  up56: { starts: { major: [0, 1], minor: [0, 2] }, shift: 1, cells: [3, 5], pace: [[2, 0.65], [4, 0.2]], cell: (k, s) => {
     const n = N(k);
     return [{ bass: n(s), upper: [n(s + 9), n(s + 11)], dur: 0.5, root: mod(s, 7) }, { bass: n(s), upper: [n(s + 9), n(s + 12)], dur: 0.5, root: mod(s - 2, 7) }];
   } },
@@ -141,14 +151,14 @@ const KINDS: Record<SequenceId, Kind> = {
     ];
   } },
   // rising fifths with 4–3 suspensions that change between the voices
-  fifthsUp: { starts: { major: [4], minor: [4, 6] }, shift: 1, cells: [1, 2], stops: [2], cell: (k, s) => {
+  fifthsUp: { starts: { major: [4], minor: [4, 6] }, shift: 1, cells: [1, 2], pace: [[2, 0.4]], stops: [2], cell: (k, s) => {
     const n = N(k), a = mod(s, 7), b = mod(s - 3, 7);
     return [
       { bass: n(s), upper: [n(s + 10), n(s + 11)], dur: 0.5, root: a }, { bass: n(s), upper: [n(s + 9), n(s + 14)], dur: 0.5, root: a },
       { bass: n(s - 3), upper: [n(s + 8), n(s + 14)], dur: 0.5, root: b }, { bass: n(s - 3), upper: [n(s + 11), n(s + 13)], dur: 0.5, root: b },
     ];
   } },
-  fifthsUpChrom: { starts: { major: [4], minor: [6] }, shift: 1, cells: [1, 2], stops: [2], cell: (k, s) => {
+  fifthsUpChrom: { starts: { major: [4], minor: [6] }, shift: 1, cells: [1, 2], pace: [[2, 0.4]], stops: [2], cell: (k, s) => {
     const R = pitch(k, s), Q = pitch(k, s - 3), a = mod(s, 7), b = mod(s - 3, 7);
     if (diminished(k, s) || diminished(k, s - 3)) return null;
     return [
@@ -197,19 +207,26 @@ const KINDS: Record<SequenceId, Kind> = {
 
 export const startsOf = (id: SequenceId, minor: boolean) => KINDS[id].starts[minor ? 'minor' : 'major'];
 
-/** A sequence from a start step on; null where it does not exist (a diminished goal). */
-export function sequence(id: SequenceId, k: SpelledKey, start: number, r: () => number): Chord[] | null {
+/** A sequence from a start step on; null where it does not exist (a diminished goal). `free`: its harmonies may change faster or slower than usual. */
+export function sequence(id: SequenceId, k: SpelledKey, start: number, r: () => number, free = false): Chord[] | null {
   const kind = KINDS[id];
   if (kind.whole) return kind.whole(k, start, r);
-  const cells = kind.cells[0] + Math.floor(r() * (kind.cells[1] - kind.cells[0] + 1));
+  let x = r();
+  const pace = (free && kind.pace?.find(([, often]) => (x -= often) < 0)?.[0]) || 1;
+  // quick ones have a cell more, very slow ones no more than they need
+  const cells = (pace < 1 ? 1 : 0) + kind.cells[0] + Math.floor(r() * (kind.cells[1] - kind.cells[0] + 1) * (kind.cell!(k, start)?.some((c) => c.dur * pace > 1) ? 0 : 1));
   const out: Chord[] = [];
   let size = 0;
   for (let i = 0; i < cells; i++) {
     const cell = kind.cell!(k, start + i * kind.shift);
     if (!cell) { if (i < kind.cells[0]) return null; break; }
     size = cell.length;
-    out.push(...cell);
+    out.push(...cell.map((c) => ({ ...c, dur: c.dur * pace })));
   }
-  if (kind.stops && r() < 0.5) out.length -= size - kind.stops[0];
+  if (kind.stops && r() < 0.5) {
+    out.length -= size - kind.stops[0];
+    // the last one fills its half bar
+    if (pace < 1) out[out.length - 1].dur /= pace;
+  }
   return kind.applied && r() < kind.applied ? sharpened(k, out) : out;
 }
