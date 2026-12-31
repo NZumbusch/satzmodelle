@@ -2,12 +2,14 @@
   // A passage stops: which degree is in the bass, and is it still the home key?
   import { onDestroy, onMount } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
+  import Fold from './Fold.svelte';
   import Info from './Info.svelte';
   import KeyCircle from './KeyCircle.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
   import Score from './Score.svelte';
+  import Verdict from './Verdict.svelte';
   import WhySaid from './WhySaid.svelte';
   import { cadenceSounds } from '../lib/cadence';
   import { slim } from '../lib/examples';
@@ -135,12 +137,8 @@
   }
 </script>
 
-{#if q && a && sol}
-  <section class="card round">
-    <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t('phr.starts', { key: spelledKeyName(q.phrase.key) })}</span>
-    <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
-
-    <Info about={t('where.ask')} text={modulating ? `${t('where.count')}${s.foreign ? ` ${t('where.foreign.note')}` : ''}` : undefined} first="where"><h2>{t('where.ask')}</h2></Info>
+{#snippet choices()}
+  {#if q && a && sol}
     {#key round.at}<DegreeKeys degrees={DEGREES} signs={!!s.foreign} given={a.degree} good={checked ? sol.degree : undefined} onchoose={choose} />{/key}
     {#if modulating}
       <div role="group" aria-label={t('where.askKey')}>
@@ -148,20 +146,26 @@
         <KeyCircle home={q.phrase.key} given={a.target} good={checked ? sol.target : undefined} onchoose={chooseKey} />
       </div>
     {/if}
+  {/if}
+{/snippet}
 
-    {#if checked}
-      <div class="feedback" role="status">
-        <Info about={t('mod.compare.about')} text={t(modulating ? 'where.compare.key' : 'where.compare')} first="where.compare"><strong class:goodText={right} class:badText={!right}>{t(right ? 'deg.right' : 'deg.wrong.progression')}</strong></Info>
+{#if q && a && sol}
+  <section class="card round">
+    <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t('phr.starts', { key: spelledKeyName(q.phrase.key) })}</span>
+    <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
+
+    {#if !checked}
+      <Info about={t('where.ask')} text={modulating ? `${t('where.count')}${s.foreign ? ` ${t('where.foreign.note')}` : ''}` : undefined} first="where"><h2>{t('where.ask')}</h2></Info>
+      {@render choices()}
+      {#if modulating}<div class="foot"><button class="btn primary big" disabled={a.degree === null || a.target === null} onclick={solve}>{t('deg.check')}</button></div>{/if}
+    {:else}
+      <Verdict {right} partly={modulating && (a.degree === sol.degree || a.target === sol.target)} title={t('where.solution', { d: degreeName(sol.degree), key: spelledKeyName(sol.key) })}
+        rows={[{ label: t('where.ask'), given: t('deg.degree', { d: a.degree ? degreeName(a.degree) : '–' }), good: t('deg.degree', { d: degreeName(sol.degree) }), ok: a.degree === sol.degree, hearGiven: () => compare(a.degree!), hearGood: () => compare(sol.degree) },
+          ...(modulating ? [{ label: t('where.askKey'), given: spelledKeyName(keyAt(a.target ?? 0)), good: spelledKeyName(sol.key), ok: a.target === sol.target, hearGiven: () => chooseKey(a.target ?? 0), hearGood: () => chooseKey(sol.target) }] : [])]}>
         {#if said}<WhySaid {said} home={q.phrase.key} to={sol.target} />{/if}
-        <span>{[sol, ...(other ? [other] : [])].map((r) => t('where.solution', { d: degreeName(r.degree), key: spelledKeyName(r.key) })).join(` ${t('where.or')} `)}</span>
-        {#if other}<span>{t('where.both')}</span>{/if}
-      </div>
-      {#if !right}
-        <div class="row">
-          {#if a.degree !== sol.degree}<button class="btn" onclick={playOwn}>{t('own.hear')}</button>{/if}
-          {#if round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
-        </div>
-      {/if}
+        {#if other}<p class="muted">{t('where.both', { other: t('where.solution', { d: degreeName(other.degree), key: spelledKeyName(other.key) }) })}</p>{/if}
+      </Verdict>
+      {#if a.degree !== sol.degree}<div class="row"><button class="btn" onclick={playOwn}>{t('own.hear')}</button></div>{/if}
       <div>
         {#if from > 0}<div class="row"><label class="chip pick"><input type="checkbox" bind:checked={whole} />{t('where.whole')}</label></div>{/if}
         {#if !whole}<strong>{t('where.last')}</strong>
@@ -170,9 +174,8 @@
           onplay={(i) => sound({ lines: excerpt(q.phrase, from + i, from + i + 1, false), beat: beatIn(q.phrase, beat), offset: q.phrase.harmonies[from + i].at })} />{/if}
       </div>
       {#if whole}<PhraseScore p={{ ...q.phrase, lines: q.lines }} decorated={s.decoration !== 'none'} beat={beatIn(q.phrase, beat)} until={q.stop} />{/if}
-      <div class="foot"><button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
-    {:else if modulating}
-      <div class="foot"><button class="btn primary big" disabled={a.degree === null || a.target === null} onclick={solve}>{t('deg.check')}</button></div>
+      <Fold title={t(modulating ? 'sol.other.both' : 'sol.other.degrees')}>{@render choices()}</Fold>
+      <div class="foot">{#if !right && round.mayFollow}<button class="btn big more" aria-label={t('more.like', { n: FOLLOWING })} onclick={follow}>{t('more.like.short', { n: FOLLOWING })}</button>{/if}<button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>

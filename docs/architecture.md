@@ -24,6 +24,7 @@ app/
 │   │   ├── Score               the voices on two staves, tap a chord to hear it
 │   │   ├── LibraryBrowser, ModelDetail, ExerciseEditor, UpdateCard, …
 │   │   ├── Settings, settings/  a list that says how everything is set, and one page for each line
+│   │   ├── Verdict, Steps      the solution of a listening question: verdict, answer beside solution, degrees in columns
 │   │   ├── Info, Toggle, Choice, Fold  the four building blocks of every form: explanation behind “?”, switch, one of a few, closed part with its value
 │   └── lib/                    logic, mostly framework-free and unit-tested
 └── android/                    Capacitor project; native plugins in app/src/main/java/…

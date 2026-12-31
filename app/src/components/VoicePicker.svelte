@@ -1,10 +1,11 @@
 <script lang="ts">
   // The instrument for scores, cadences and degrees; a tap plays a short cadence.
+  import { onDestroy } from 'svelte';
+  import Choice from './Choice.svelte';
   import { playCadence, stopCadence } from '../lib/cadence';
   import { pauseActive } from '../lib/playback';
   import { VOICES, type Voice } from '../lib/sampler';
   import { saveSettings, settings, t } from '../lib/state.svelte';
-  import { onDestroy } from 'svelte';
 
   let { label }: { label: string } = $props();
   onDestroy(stopCadence);
@@ -17,12 +18,4 @@
   }
 </script>
 
-<div class="row" role="group" aria-label={label}>
-  {#each VOICES as v}
-    <button class="chip" class:on={settings.synthVoice === v} aria-pressed={settings.synthVoice === v} onclick={() => choose(v)}>{t(`set.voice.${v}`)}</button>
-  {/each}
-</div>
-
-<style>
-  .row { display: flex; flex-wrap: wrap; gap: 8px; }
-</style>
+<Choice {label} hidden value={settings.synthVoice} options={VOICES.map((v) => ({ id: v, text: t(`set.voice.${v}`) }))} onpick={choose} />

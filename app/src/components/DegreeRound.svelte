@@ -1,11 +1,14 @@
 <script lang="ts">
   // A round of degrees: single bass notes, chords or progressions after a cadence.
   import { onDestroy, onMount } from 'svelte';
+  import Choice from './Choice.svelte';
   import DegreeKeys from './DegreeKeys.svelte';
   import Info from './Info.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
+  import Steps from './Steps.svelte';
+  import Verdict from './Verdict.svelte';
   import WhySaid from './WhySaid.svelte';
   import type { Sound } from '../lib/cadence';
   import { ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, measured, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
@@ -91,6 +94,12 @@
   const judged = (x: Question, y: Answer) => judgeProgression(x, y, modulation, !!u.leaps);
   const said = $derived(kind === 'progression' && checked && q && a ? judged(q, a).said : undefined);
 
+  /** the reading the answer is measured by, and the other one that is just as right */
+  const read = $derived(q && a ? measured(q, a) : undefined);
+  const other = $derived(q?.also ? (read === q ? { ...q, ...q.also } : q) : undefined);
+  const goalText = (x: Question) => (x.target ? t('deg.sol.mod', { d: ROMAN[x.target], key: x === q && x.phrase ? spelledKeyName(x.phrase.end) : keyName(targetKey(x.key, x.target)) }) : t('deg.sol.home', { key: x.phrase ? spelledKeyName(x.phrase.key) : keyName(x.key) }));
+  const chordName = (x: NonNullable<Question['chordDegrees']>[number]) => (x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('='));
+
   function solve() {
     if (!q || !a) return;
     round.checked = true;
@@ -141,62 +150,46 @@
   }
 </script>
 
+{#snippet keys()}
+  {#if q && a}{#key round.at}<DegreeKeys degrees={choices} {name} signs={q.kind === 'progression' && !!u.leaps} given={checked ? a.degrees[0] : null} good={checked ? q.accepted[0][0] : undefined} onchoose={choose} />{/key}{/if}
+{/snippet}
+
 {#if q && a}
   <section class="card round">
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })}</span>
     <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
 
-    <Info about={t(`deg.ask.${q.kind}`)} text={q.kind === 'progression' && u.leaps ? t('deg.leading') : undefined} first="leading"><h2>{t(`deg.ask.${q.kind}`)}</h2></Info>
-    {#if q.told && !checked}<p class="told">{t('deg.told', { d: ROMAN[q.target], key: spelledKeyName(q.phrase!.end) })}</p>{/if}
-    {#if q.kind === 'progression'}
-      <div class="slots">
-        {#each a.degrees as d, i}
-          <button class="slot" class:on={!checked && slot === i} class:good={checked && result?.degrees[i]} class:bad={checked && !result?.degrees[i]}
-            aria-label={checked ? t('deg.slot.play', { i: i + 1 }) : d ? t('deg.slot.of', { i: i + 1, d: name(d) }) : t('deg.slot', { i: i + 1 })}
-            onclick={() => (checked ? hearChord(q, i) : (slot = i))}>{d ? name(d) : '·'}</button>
-        {/each}
-      </div>
-    {/if}
-    {#if !(checked && q.kind === 'progression')}
-      {#key round.at}<DegreeKeys degrees={choices} {name} signs={q.kind === 'progression' && !!u.leaps} given={checked ? a.degrees[0] : null} good={checked ? q.accepted[0][0] : undefined} onchoose={choose} />{/key}
-    {/if}
-    {#if modulation && !q.told && !checked}
-      <div role="group" aria-label={t('deg.mod.ask')}>
-        <span class="muted small">{t('deg.mod.ask')}</span>
-        <div class="row">
-          {#each [0, ...targets(q.key)] as d}
-            <button class="chip" class:on={a.target === d} aria-pressed={a.target === d} onclick={() => (a.target = d)}>{d ? t('deg.mod.to', { d: ROMAN[d] }) : t('deg.mod.no')}</button>
+    {#if !checked}
+      <Info about={t(`deg.ask.${q.kind}`)} text={q.kind === 'progression' && u.leaps ? t('deg.leading') : undefined} first="leading"><h2>{t(`deg.ask.${q.kind}`)}</h2></Info>
+      {#if q.told}<p class="told">{t('deg.told', { d: ROMAN[q.target], key: spelledKeyName(q.phrase!.end) })}</p>{/if}
+      {#if q.kind === 'progression'}
+        <div class="slots" style:--n={a.degrees.length}>
+          {#each a.degrees as d, i}
+            <button class="slot" class:on={slot === i} aria-label={d ? t('deg.slot.of', { i: i + 1, d: name(d) }) : t('deg.slot', { i: i + 1 })} onclick={() => (slot = i)}>{d ? name(d) : '·'}</button>
           {/each}
         </div>
-      </div>
-    {/if}
-
-    {#if checked && result}
-      <div class="feedback" role="status">
-        <Info about={t('mod.compare.about')} text={t(q.kind === 'progression' ? 'deg.compare.progression' : 'deg.compare')} first="deg.compare"><strong class:goodText={result.all} class:badText={!result.all}>
-          {result.all ? t('deg.right') : q.kind === 'progression' ? t('deg.wrong.progression') : t('deg.wrong', { d: name(q.accepted[0][0]) })}
-        </strong></Info>
-        {#if q.kind === 'progression'}
-          {#if said}<WhySaid {said} home={q.phrase!.key} to={measured(q, a).target ? measured(q, a).target - 1 : 0} />{/if}
-          <span>{t('deg.solution', { list: listed(q.accepted) })}</span>
-          {#if q.chordDegrees}<span class="muted">{t('deg.sol.chords', { list: q.chordDegrees.map((x) => x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('=')).join(' – ') })}</span>{/if}
-          {#if modulation}
-            <span>{q.target ? t('deg.sol.mod', { d: ROMAN[q.target], key: q.phrase ? spelledKeyName(q.phrase.end) : keyName(targetKey(q.key, q.target)) }) : t('deg.sol.stay')}</span>
-            {#if q.also}<span>{t('deg.sol.also', { list: listed(q.also.accepted), d: ROMAN[q.also.target], key: keyName(targetKey(q.key, q.also.target)) })}</span>{/if}
-          {/if}
-        {/if}
-      </div>
-      {#if !result.all}
-        <div class="row">
-          {#if q.phrase && !result.degrees.every(Boolean)}<button class="btn" onclick={playOwn}>{t('own.hear')}</button>{/if}
-          {#if round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
-        </div>
       {/if}
+      {@render keys()}
+      {#if modulation && !q.told}
+        <Choice label={t('deg.mod.ask')} value={a.target} options={[0, ...targets(q.key)].map((d) => ({ id: d, text: d ? t('deg.mod.to', { d: ROMAN[d] }) : t('deg.mod.no') }))} onpick={(d) => (a.target = d)} />
+      {/if}
+      {#if q.kind === 'progression'}<div class="foot"><button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button></div>{/if}
+    {:else if result && read}
+      {#if q.kind === 'progression'}
+        <Verdict right={result.all} partly={result.degrees.filter(Boolean).length * 2 >= result.degrees.length || (modulation && !q.told && (a.target ?? 0) === read.target)} title={modulation ? goalText(read) : undefined}
+          rows={modulation && !q.told ? [{ label: t('deg.mod.ask'), given: a.target ? t('deg.mod.to', { d: ROMAN[a.target] }) : t('deg.sol.stay'), good: read.target ? t('deg.mod.to', { d: ROMAN[read.target] }) : t('deg.sol.stay'), ok: (a.target ?? 0) === read.target }] : []}>
+          <Steps good={read.accepted.map((x) => x.map(name).join('='))} given={a.degrees.map((d) => (d ? name(d) : '–'))} ok={result.degrees} chords={q.chordDegrees?.map(chordName)} say={(i) => t('deg.slot.play', { i: i + 1 })} onplay={(i) => hearChord(q, i)} />
+          {#if said}<WhySaid {said} home={q.phrase!.key} to={read.target ? read.target - 1 : 0} />{/if}
+          {#if other}<p class="muted">{t('deg.sol.also', { list: listed(other.accepted), d: ROMAN[other.target], key: keyName(targetKey(q.key, other.target)) })}</p>{/if}
+        </Verdict>
+      {:else}
+        <Verdict right={result.all} title={t('deg.degree', { d: name(q.accepted[0][0]) })} />
+        {@render keys()}
+      {/if}
+      {#if q.phrase && !result.degrees.every(Boolean)}<div class="row"><button class="btn" onclick={playOwn}>{t('own.hear')}</button></div>{/if}
       {#if q.phrase}<PhraseScore p={q.phrase} decorated={!!u.decoration && u.decoration !== 'none'} beat={beatIn(q.phrase, beat)} onswitch={() => round.hear(false)} bind:plain bind:front />
       {:else if q.kind === 'chord'}<div class="row"><label class="chip pick"><input type="checkbox" bind:checked={front} onchange={() => round.hear(false)} />{t('mix.front')}</label></div>{/if}
-      <div class="foot"><button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
-    {:else if q.kind === 'progression'}
-      <div class="foot"><button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button></div>
+      <div class="foot">{#if !result.all && round.mayFollow}<button class="btn big more" aria-label={t('more.like', { n: FOLLOWING })} onclick={follow}>{t('more.like.short', { n: FOLLOWING })}</button>{/if}<button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>

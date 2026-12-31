@@ -157,14 +157,11 @@ input[type='file']::file-selector-button {
 .round p { margin: 0; }
 section.round { max-width: 640px; margin: 0 auto 14px; display: flex; flex-direction: column; gap: 16px; }
 .round .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.round .feedback { display: flex; flex-direction: column; gap: 4px; }
-.round .goodText { color: var(--good); }
-.round .badText { color: var(--bad); }
 .round .muted { color: var(--muted); }
 .round .small { font-size: 13px; }
 .round .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .round .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
-.round .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 8px; }
+.round .slots { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
 .round .slot { font: inherit; font-size: 21px; font-weight: 600; color: var(--text); background: none; border: 2px solid var(--line); border-radius: 12px; min-height: 56px; min-width: 0; cursor: pointer; padding: 0; }
 .round .slot.on { border-color: var(--accent); }
 .round .good { border-color: var(--good); color: var(--good); }
@@ -174,6 +171,7 @@ section.round { max-width: 640px; margin: 0 auto 14px; display: flex; flex-direc
 /* the step that comes next stays in reach at the lower edge of a card */
 .foot { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px -16px; padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px); background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 14px 14px; display: flex; gap: 8px; }
 .foot > .btn { flex: 1; }
+.foot > .more { flex: none; }
 @media (max-height: 480px) { .foot { position: static; } }
 
 /* on or off */

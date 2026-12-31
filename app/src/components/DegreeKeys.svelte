@@ -24,7 +24,7 @@
   }
 </script>
 
-<div class="keys" class:small role="group" aria-label={t('deg.degrees')}>
+<div class="keys" style:--n={degrees.length} class:small role="group" aria-label={t('deg.degrees')}>
   {#each degrees as d (d)}
     {@const x = on(d)}
     <button class="key" class:on={good === undefined && x === given} class:good={x === good} class:bad={good !== undefined && x === given && x !== good}
@@ -45,7 +45,7 @@
 {/if}
 
 <style>
-  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+  .keys { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
   .signs { grid-template-columns: repeat(3, 1fr); padding: 8px; border: 1px solid var(--line); border-radius: 14px; }
   .key { font: inherit; font-size: 22px; font-weight: 600; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; min-height: 64px; cursor: pointer; padding: 0;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }

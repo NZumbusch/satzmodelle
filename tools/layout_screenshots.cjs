@@ -26,6 +26,8 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
       await p.screenshot({ path: `${OUT}/${n}-${sz}.png`, fullPage });
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 0) errs.push(`${n}: ${over} px too wide`);
+      const cut = await p.evaluate(() => [...document.querySelectorAll('.bar button')].filter((b) => b.checkVisibility() && (b.scrollWidth > b.clientWidth || (b.parentElement.children.length === 1 && [...b.closest('.bar').children].some((r) => r.children.length > 1)))).map((b) => b.textContent.trim()));
+      if (cut.length) errs.push(`${n}: answers cut off or alone in a row: ${cut.join(', ')}`);
     };
     await shot('1replay');
     await p.getByRole('radio', { name: /^Prüfung/ }).click();
@@ -151,7 +153,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     const phone = w < 860;
     for (const page of ['sound', 'replay', 'look', 'material', 'backup', 'about', 'erase']) {
       await p.locator(`[data-page=${page}]`).click();
-      if (page === 'sound') await p.getByRole('button', { name: 'Barockensemble', exact: true }).click();
+      if (page === 'sound') { await p.getByRole('button', { name: 'Barockensemble', exact: true }).click(); await p.locator('details.fold > summary').click(); }
       await shot(`6settings-${page}`);
       if (phone) await p.getByRole('button', { name: 'Zurück', exact: true }).click();
     }

@@ -2,11 +2,14 @@
   // A round of Satzmodelle by ear: say what the bass does, the name of the model, its variant and its degrees, then see what was mixed up.
   import { onDestroy, onMount } from 'svelte';
   import DegreeKeys from './DegreeKeys.svelte';
+  import Fold from './Fold.svelte';
   import Info from './Info.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
   import Score from './Score.svelte';
+  import Steps from './Steps.svelte';
+  import Verdict, { type AnswerRow } from './Verdict.svelte';
   import { heardSeconds } from '../lib/cadence';
   import { PLAIN, drillModels } from '../lib/drills';
   import { slim } from '../lib/examples';
@@ -170,6 +173,20 @@
     Object.assign(a, { ...x, family: familyOf(x.model), group: groupOf(x.model) });
     if (speed) solve();
   }
+  /** the answer beside the solution: what the bass does, the name, the variant */
+  const rows = $derived.by((): AnswerRow[] => {
+    if (!q || !a || !checked) return [];
+    const x = q, own: Option = { model: q.model, chromatic: !!q.chromatic }, family = familyGiven(a), group = groupGiven;
+    const taken = a.model ? { model: a.model, chromatic: !!a.chromatic } : group && family ? names(family).find((g) => g.id === group)?.options[0] : undefined;
+    const hearGiven = taken && (() => compare(taken)), hearGood = () => compare(own);
+    const first = familyOnly && family && family !== familyOf(x.model) ? names(family)[0].options[0] : undefined;
+    const out: AnswerRow[] = families.length > 1 ? [{ label: t('mod.ask.family'), given: family ? t(`mod.${family}`) : '–', good: t(`mod.${familyOf(x.model)}`), ok: family === familyOf(x.model), hearGiven: first && (() => compare(first)), hearGood: first && hearGood }] : [];
+    if (familyOnly) return out;
+    out.push({ label: t('mod.ask.name'), given: group ? t(`mod.g.${group}`) : '–', good: t(`mod.g.${groupOf(x.model)}`), ok: group === groupOf(x.model), hearGiven, hearGood });
+    const variant = (o: Option) => (o.chromatic && mayBeChromatic(o.model) ? t('mod.short.chromatic') : t(`mod.${o.model}.short` as I18nKey));
+    if (group === groupOf(x.model) && (openGroup?.options.length ?? 0) > 1) out.push({ label: t('mod.ask.variant'), given: a.model ? variant({ model: a.model, chromatic: !!a.chromatic }) : '–', good: variant(own), ok: !!a.model && same({ model: a.model, chromatic: !!a.chromatic }, x), hearGiven, hearGood });
+    return out;
+  });
   function chooseDegree(d: number) {
     if (!a) return;
     a.bass[slot] = d;
@@ -208,6 +225,40 @@
   }
 </script>
 
+{#snippet questions()}
+  {#if q && a}
+  {#if families.length > 1}
+    <Info about={t('mod.ask.family')} text={(s.lead || s.hidden) && !checked && !speed ? t('mod.lead.hint') : undefined} first="lead"><h2>{t('mod.ask.family')}</h2></Info>
+    <div class="choices" role="group" aria-label={t('mod.ask.family')}>
+      {#each families as f (f)}
+        <button class="choice" class:on={!checked && familyGiven(a) === f} class:good={checked && f === familyOf(q.model)} class:bad={checked && familyGiven(a) === f && f !== familyOf(q.model)}
+          class:open={checked && open === f} aria-pressed={checked ? open === f : familyGiven(a) === f} onclick={() => chooseFamily(f)}>
+          <svg viewBox="0 0 32 20" aria-hidden="true"><path d={SHAPES[f]} /></svg><strong>{t(`mod.${f}`)}</strong></button>
+      {/each}
+    </div>
+  {/if}
+  {#if open && !familyOnly}
+    <h2>{t('mod.ask.name')}</h2>
+    <div class="choices" role="group" aria-label={t('mod.ask.name')}>
+      {#each names(open) as g (g.id)}
+        <button class="choice" class:on={!checked && groupGiven === g.id} class:good={checked && open === familyOf(q.model) && g.id === groupOf(q.model)} class:bad={checked && open === familyGiven(a) && groupGiven === g.id && !result?.group}
+          class:open={checked && openGroup?.id === g.id} aria-label={t(`mod.g.${g.id}`)} aria-pressed={checked ? openGroup?.id === g.id : groupGiven === g.id} onclick={() => chooseGroup(g.id)}><strong class="name">{t(`mod.g.${g.id}`)}</strong><span>{t(`mod.g.${g.id}.does`)}</span></button>
+      {/each}
+    </div>
+  {/if}
+  {#if openGroup && openGroup.options.length > 1 && !familyOnly}
+    <h2>{t('mod.ask.variant')}</h2>
+    <div class="choices" role="group" aria-label={t('mod.ask.variant')}>
+      {#each openGroup.options as x (`${x.model} ${x.chromatic}`)}
+        {@const mine = !!a.model && same(x, { model: a.model, chromatic: a.chromatic })}
+        <button class="choice" class:on={!checked && mine} class:good={checked && same(x, q)} class:bad={checked && mine && !same(x, q)}
+          aria-label={modelName(x)} aria-pressed={mine} onclick={() => choose(x)}><strong>{x.chromatic ? t('mod.short.chromatic') : t(`mod.${x.model}.short` as I18nKey)}</strong><span>{modelName(x)}</span></button>
+      {/each}
+    </div>
+  {/if}
+  {/if}
+{/snippet}
+
 {#if q && a}
   <section class="card round">
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })}</span>
@@ -219,67 +270,28 @@
       </PlayBar>
     {/if}
 
-    {#if families.length > 1}
-      <Info about={t('mod.ask.family')} text={(s.lead || s.hidden) && !checked && !speed ? t('mod.lead.hint') : undefined} first="lead"><h2>{t('mod.ask.family')}</h2></Info>
-      <div class="choices" role="group" aria-label={t('mod.ask.family')}>
-        {#each families as f (f)}
-          <button class="choice" class:on={!checked && familyGiven(a) === f} class:good={checked && f === familyOf(q.model)} class:bad={checked && familyGiven(a) === f && f !== familyOf(q.model)}
-            class:open={checked && open === f} aria-pressed={checked ? open === f : familyGiven(a) === f} onclick={() => chooseFamily(f)}>
-            <svg viewBox="0 0 32 20" aria-hidden="true"><path d={SHAPES[f]} /></svg><strong>{t(`mod.${f}`)}</strong></button>
-        {/each}
-      </div>
-    {/if}
-    {#if open && !familyOnly}
-      <h2>{t('mod.ask.name')}</h2>
-      <div class="choices" role="group" aria-label={t('mod.ask.name')}>
-        {#each names(open) as g (g.id)}
-          <button class="choice" class:on={!checked && groupGiven === g.id} class:good={checked && open === familyOf(q.model) && g.id === groupOf(q.model)} class:bad={checked && open === familyGiven(a) && groupGiven === g.id && !result?.group}
-            class:open={checked && openGroup?.id === g.id} aria-label={t(`mod.g.${g.id}`)} aria-pressed={checked ? openGroup?.id === g.id : groupGiven === g.id} onclick={() => chooseGroup(g.id)}><strong class="name">{t(`mod.g.${g.id}`)}</strong><span>{t(`mod.g.${g.id}.does`)}</span></button>
-        {/each}
-      </div>
-    {/if}
-    {#if openGroup && openGroup.options.length > 1 && !familyOnly}
-      <h2>{t('mod.ask.variant')}</h2>
-      <div class="choices" role="group" aria-label={t('mod.ask.variant')}>
-        {#each openGroup.options as x (`${x.model} ${x.chromatic}`)}
-          {@const mine = !!a.model && same(x, { model: a.model, chromatic: a.chromatic })}
-          <button class="choice" class:on={!checked && mine} class:good={checked && same(x, q)} class:bad={checked && mine && !same(x, q)}
-            aria-label={modelName(x)} aria-pressed={mine} onclick={() => choose(x)}><strong>{x.chromatic ? t('mod.short.chromatic') : t(`mod.${x.model}.short` as I18nKey)}</strong><span>{modelName(x)}</span></button>
-        {/each}
-      </div>
+    {#if !checked}
+      {@render questions()}
     {/if}
 
-    {#if s.bass}
+    {#if s.bass && !checked}
       <h2>{t('mod.ask.bass')}</h2>
-      <div class="slots">
+      <div class="slots" style:--n={a.bass.length > 9 ? Math.ceil(a.bass.length / 2) : a.bass.length}>
         {#each a.bass as d, i}
-          <button class="slot" class:on={!checked && slot === i} class:good={checked && result?.bass[i]} class:bad={checked && !result?.bass[i]}
-            aria-label={checked ? t('mod.slot.play', { i: i + 1 }) : d ? t('mod.slot.of', { i: i + 1, d: degreeName(d) }) : t('mod.slot', { i: i + 1 })}
-            onclick={() => (checked ? play(overBass(q, i), q) : (slot = i))}>{d ? degreeName(d) : '·'}</button>
+          <button class="slot" class:on={slot === i} aria-label={d ? t('mod.slot.of', { i: i + 1, d: degreeName(d) }) : t('mod.slot', { i: i + 1 })} onclick={() => (slot = i)}>{d ? degreeName(d) : '·'}</button>
         {/each}
       </div>
-      {#if !checked}<DegreeKeys degrees={ALL} {signs} small onchoose={chooseDegree} />{/if}
+      <DegreeKeys degrees={ALL} {signs} small onchoose={chooseDegree} />
     {/if}
 
     {#if checked && result}
-      <div class="feedback" role="status">
-        <Info about={t('mod.compare.about')} text={t(s.bass ? 'mod.compare.bass' : 'mod.compare')} first="mod.compare"><strong class:goodText={result.all} class:badText={!result.all}>{result.all ? t('deg.right') : t('deg.wrong.progression')}</strong></Info>
-        {#if !result.all && !a.early}
-          {#if !result.family}<span>{t('mod.family.wrong', { family: t(`mod.${familyOf(q.model)}`) })}</span>
-          {:else if !familyOnly && !result.model}<span>{t(result.group ? 'mod.name.right' : 'mod.family.right')}</span>{/if}
-        {/if}
-        <Info about={modelName(q)} text={result.all ? t(`mod.${q.model}.hint`) : undefined}><span>{t('mod.solution', { model: familyOnly ? t('mod.family.of', { family: t(`mod.${familyOf(q.model)}`), model: modelName(q) }) : modelName(q), list: q.bass.map(degreeName).join(' – ') })}</span></Info>
-        {#if q.lead && !q.phrase}<span>{t('mod.lead.solution', { n: q.lead })}</span>{/if}
-        {#if a.early}<span>{t('mod.lead.early')}</span>{/if}
-        {#if a.seconds !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: a.seconds }]), i: Math.min(q.bass.length, Math.floor(a.seconds / (beatOf(q) * (q.phrase ? q.phrase.long : 1))) + 1), n: q.bass.length })}</span>{/if}
-        {#if !result.all}<span>{t(`mod.${q.model}.hint`)}</span>{/if}
-      </div>
-      {#if !result.all}
-        <div class="row">
-          {#if s.bass && !result.bass.every(Boolean)}<button class="btn" onclick={playOwn}>{t('own.hear')}</button>{/if}
-          {#if !(familyOnly ? result.family : result.model) && round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
-        </div>
-      {/if}
+      <Verdict right={result.all} partly={result.family || (!!s.bass && result.bass.filter(Boolean).length * 2 >= result.bass.length)} title={familyOnly ? t(`mod.${familyOf(q.model)}`) : modelName(q)} text={familyOnly ? modelName(q) : t(`mod.${q.model}.hint`)} {rows}>
+        {#if s.bass}<Steps good={q.bass.map(degreeName)} given={a.bass.map((d) => (d ? degreeName(d) : '–'))} ok={result.bass} say={(i) => t('mod.slot.play', { i: i + 1 })} onplay={(i) => play(overBass(q, i), q)} />{/if}
+        {#if q.lead && !q.phrase}<p class="muted">{t('mod.lead.solution', { n: q.lead })}</p>{/if}
+        {#if a.early}<p>{t('mod.lead.early')}</p>{/if}
+        {#if a.seconds !== null}<p class="muted">{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: a.seconds }]), i: Math.min(q.bass.length, Math.floor(a.seconds / (beatOf(q) * (q.phrase ? q.phrase.long : 1))) + 1), n: q.bass.length })}</p>{/if}
+      </Verdict>
+      {#if s.bass && !result.bass.every(Boolean)}<div class="row"><button class="btn" onclick={playOwn}>{t('own.hear')}</button></div>{/if}
       {#if q.phrase && !compared}
         <PhraseScore p={q.phrase} decorated beat={beatOf(q)} name={{ id: sameAs(q), text: modelName(q) }} bind:plain bind:front />
       {:else if shown}
@@ -289,7 +301,8 @@
           <Score notes={shown.lines} {times} begins={shown.lead} key={spelled(shown.key)} now={now.time} onplay={(i) => play(slice(shown.lines, times[i], times[i + 1] ?? times[i] + 2), shown, times[i])} />
         </div>
       {/if}
-      <div class="foot"><button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
+      <Fold title={t('sol.other.models')}>{@render questions()}</Fold>
+      <div class="foot">{#if !(familyOnly ? result.family : result.model) && round.mayFollow}<button class="btn big more" aria-label={t('more.like', { n: FOLLOWING })} onclick={follow}>{t('more.like.short', { n: FOLLOWING })}</button>{/if}<button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {:else if !speed}
       <div class="foot"><button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button></div>
     {/if}
@@ -305,7 +318,9 @@
 {/if}
 
 <style>
-  .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  /* in twos; a last one alone takes the whole row */
+  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .choice { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 12px; border: 2px solid transparent; border-radius: 12px;
     background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
   .choice strong { font-size: 15px; font-weight: 600; line-height: 1.25; }

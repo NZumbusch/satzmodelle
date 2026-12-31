@@ -71,6 +71,8 @@ async function lookBack(p, kind, n) {
 }
 /** one page of the settings */
 const setting = async (p, page) => { await button(p, 'Einstellungen').click(); await p.locator(`[data-page=${page}]`).click(); };
+/** the right degrees of the bass in a solution */
+const bassOf = (p) => p.locator('.steps [data-good]').evaluateAll((x) => x.map((e) => e.dataset.good));
 /** opens everything that is folded up on a screen */
 const unfold = async (p) => { const closed = p.locator('details.fold:not([open]) > summary'); while (await closed.count()) await closed.first().click(); };
 const area = async (p, id) => { await button(p, 'Start').click(); await p.locator(`[data-area=${id}]`).click(); };
@@ -386,7 +388,7 @@ const tests = {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
       await button(p, 'Stufe 5').click();
       const text = await p.getByRole('status').innerText();
-      assert.match(text, /Richtig|Es war Stufe [14]\./);
+      assert.match(text, /^(Richtig|Falsch)\s+Stufe [145]/);
       await button(p, 'Stufe 1').click(); // only plays now
       assert.equal(await p.getByRole('status').innerText(), text);
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
@@ -408,9 +410,11 @@ const tests = {
     assert.equal(await button(p, 'Prüfen').isDisabled(), true, 'the modulation is still open');
     await button(p, 'nach V').click();
     await button(p, 'Prüfen').click();
-    assert.match(await p.getByRole('status').innerText(), /Bass: [1-7].*Akkorde: [IV].*(keine Modulation|Modulation nach)/s);
+    assert.match(await p.getByRole('status').innerText(), /Bleibt in|Moduliert nach/);
+    assert.match((await bassOf(p)).join(), /^[1-7=,]+$/);
+    assert.match(await p.locator('.steps .cols .chord').first().innerText(), /^[IV]+/);
     await p.getByRole('checkbox', { name: 'Bass hervorheben' }).check();
-    await p.locator('.slot').first().click();
+    await p.locator('.steps button').first().click();
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
     await button(p, 'Weiter').click();
     await p.getByText('Aufgabe 2 von 10').waitFor();
@@ -436,7 +440,7 @@ const tests = {
       assert.equal(await p.locator('.score').count(), 1);
       await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
       await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).uncheck();
-      await p.locator('.slot').first().click();
+      await p.locator('.steps button').first().click();
       if (process.env.SHOT && i < 4) await p.screenshot({ path: process.env.SHOT.replace('.png', `${i}.png`), fullPage: true });
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
@@ -464,10 +468,11 @@ const tests = {
         assert.equal(await p.getByRole('group', { name: 'Vorzeichen' }).count(), 0);
       }
       await button(p, 'Prüfen').click();
-      const said = await p.getByRole('status').innerText();
-      if (/Bass: .*♯4 – 5/.test(said)) {
+      const at = (await bassOf(p)).findIndex((x, k, all) => x === '♯4' && all[k + 1] === '5');
+      if (at >= 0) {
         raised++;
-        assert.match(said, /\(V6(\/5)?\) – V/);
+        const chords = await p.locator('.steps .cols .chord').allInnerTexts();
+        assert.match(chords.slice(at, at + 2).join(' – '), /\(V6(\/5)?\) – V/);
         if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
       }
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
@@ -558,11 +563,12 @@ const tests = {
       for (const d of right.Parallelismus.slice(0, n)) await button(p, `Stufe ${d}`).click();
       await button(p, 'Prüfen').click();
       const text = await p.getByRole('status').innerText();
-      const [, name, list] = text.match(/\n(.+), Bass: ([\d –]+)/);
-      assert.equal(list.replace(/\D/g, ''), right[name]);
+      const name = await p.locator('.verdict h2').innerText();
+      assert.equal((await bassOf(p)).join(''), right[name]);
       assert.equal(/^Richtig/.test(text), name === 'Parallelismus');
       await button(p, 'Basston 2 hören').click();
       await button(p, 'Akkord 2 hören').click();
+      await unfold(p);
       await button(p, 'Schrittweise ab').click(); // only plays now
       await button(p, SIXTHS).click();
       assert.equal(await p.getByRole('status').innerText(), text);
@@ -691,7 +697,7 @@ const tests = {
       if (i === 1) {
         if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
         await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
-        await button(p, 'Schrittweise ab').click();
+        await unfold(p); await button(p, 'Schrittweise ab').click();
         await button(p, SIXTHS).click();
         await button(p, 'Fauxbourdon').click();
       }
@@ -793,7 +799,8 @@ const tests = {
       assert.equal(await p.locator('.tonality').count(), 6);
       await p.locator('.tonality', { hasText: 'Ausgangstonart' }).click();
       await button(p, 'Prüfen').click();
-      await p.getByRole('status').getByText(/Stufe [1-7] in .+-(Dur|Moll)/).waitFor();
+      await p.getByRole('status').getByText(/Stufe [1-7] in .+-(Dur|Moll)/).first().waitFor();
+      await unfold(p);
       await button(p, 'Stufe 1').click(); // only plays now
       await p.locator('.tonality').first().click();
       assert.equal(await p.locator('.tonality.good').count(), 1);
@@ -821,6 +828,7 @@ const tests = {
       await p.getByRole('status').getByText(/Schlussakkord: (Dur|Moll)|Die alte 1 ist am Ende/).waitFor();
       assert.equal(await p.locator('.tonality.good').count(), 1);
       if (process.env.SHOT && await p.locator('.tonality.bad').count()) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+      await unfold(p);
       await p.locator('.tonality').first().click(); // only plays now
       await button(p, 'Alte 1, dann der Schlussakkord').click();
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
@@ -843,7 +851,7 @@ const tests = {
       if (process.env.SHOT && i === 1) await p.screenshot({ path: process.env.SHOT.replace('.png', '1.png'), fullPage: true });
       await p.locator('.tonality').first().click();
       await button(p, 'Prüfen').click();
-      const said = await p.getByRole('status').getByText(/Stufe [♯♭]?[1-7] in .+-(Dur|Moll)/).innerText();
+      const said = await p.getByRole('status').getByText(/Stufe [♯♭]?[1-7] in .+-(Dur|Moll)/).first().innerText();
       if (process.env.SHOT && /[♯♭]/.test(said)) await p.screenshot({ path: process.env.SHOT, fullPage: true });
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }

@@ -30,6 +30,7 @@
   .row { flex-wrap: nowrap; }
   .with, .without { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
   .stop { flex: none; width: 54px; padding: 0; }
+  @media (max-width: 400px) { .row { gap: 6px; } .with, .without { padding: 0 6px; font-size: 15px; } .with { gap: 4px; } .stop { width: 46px; } }
   .btn svg { width: 24px; height: 24px; fill: currentColor; }
   .way { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
   .way i { display: block; height: 100%; background: var(--accent); }

@@ -260,6 +260,10 @@ follow from that and from feedback while using it on a tablet.
   itself the first time and never again. What changes with a choice, such as the note on a level, stays visible in one line.
 - **Settings are a list** that says how everything is set; each line opens its own page (on a tablet beside the list). Deleting has
   a page of its own.
+- **A solution reads from top to bottom**: right or not and what it was; the own answer beside the solution, only where they
+  differ; the degrees in columns, solution above the own ones; what went wrong; the score; then other answers to compare, folded up.
+  The question itself is gone by then. "Five similar ones" and "continue" stand together at the lower edge.
+- **No answer stands alone in a second row** (`Choice`): one row where all fit, otherwise rows of nearly equal length.
 - **What is seldom changed is folded up** and shows its value while closed. The next step (start, check, continue) stays in
   reach at the lower edge.
 
