@@ -6,12 +6,13 @@
   import PhraseScore from './PhraseScore.svelte';
   import Score from './Score.svelte';
   import { keySounds } from '../lib/cadence';
+  import { modelName } from '../lib/labels';
   import { now, silence, sound } from '../lib/listening.svelte';
   import { examplesOf } from '../lib/db';
   import type { Example } from '../lib/examples';
-  import { SAME } from '../lib/hidden';
+  import { sameAs } from '../lib/hidden';
   import type { Key } from '../lib/keys';
-  import { slice, spelled, type LineNote } from '../lib/models';
+  import { familyGiven, familyOf, slice, spelled, type LineNote } from '../lib/models';
   import { relatedKey, spelledKeyName } from '../lib/phrases';
   import { lib, settings, t } from '../lib/state.svelte';
 
@@ -23,10 +24,10 @@
   onDestroy(silence);
 
   const when = $derived(r ? new Date(r.startedAt).toLocaleString(settings.lang, { dateStyle: 'medium', timeStyle: 'short' }) : '');
-  const step = (d: number | null) => (d === null ? '·' : d === 4.5 ? '♯4' : degreeName(d));
+  const step = (d: number | null) => (d === null ? '·' : degreeName(d));
   const keyOf = (x: Example) => (x.kind === 'model' ? spelled(x.question.key) : x.phrase.key);
   function title(x: Example): string {
-    if (x.kind === 'model') return t(`mod.${x.question.model}`);
+    if (x.kind === 'model') return modelName(x.question);
     if (x.kind === 'goal') return t('goal.end', { key: spelledKeyName(x.phrase.end) });
     if (x.kind === 'where') return [x, ...(x.also ? [x.also] : [])].map((r) => t('where.solution', { d: degreeName(r.degree), key: spelledKeyName(r.key) })).join(` ${t('where.or')} `);
     return t(`phr.form.${x.phrase.form}`);
@@ -37,12 +38,17 @@
     if (target) { const k = relatedKey(x.phrase.key, target); return k.pc === x.key.pc && k.minor === x.key.minor ? '' : spelledKeyName(k); }
     return away === null || away === x.away ? '' : t(away ? 'where.away' : 'where.home');
   }
+  function modelGiven(x: Extract<Example, { kind: 'model' }>): string {
+    const { question: q, model } = x, family = familyGiven(x);
+    if (model) return model !== q.model || !!x.chromatic !== !!q.chromatic ? modelName({ model, chromatic: x.chromatic }) : '';
+    return family && family !== familyOf(q.model) ? t(`mod.${family}`) : '';
+  }
   function answer(x: Example): string {
     if (x.kind === 'phrase') return `${t('phr.grade.bass')} ${t(`phr.grade.${x.bass}`)} · ${t('phr.grade.models')} ${t(`phr.grade.${x.models}`)}`;
     if (x.right) return '';
     if (x.kind === 'goal') return t('round.given', { x: spelledKeyName(x.given ? relatedKey(x.phrase.key, x.given) : x.phrase.key) });
     const parts = x.kind === 'model'
-      ? [x.model && x.model !== x.question.model ? t(`mod.${x.model}`) : '', x.bass.length && x.bass.some((d, i) => d !== x.question.bass[i]) ? x.bass.map(step).join(' – ') : '']
+      ? [modelGiven(x), x.bass.length && x.bass.some((d, i) => d !== x.question.bass[i]) ? x.bass.map(step).join(' – ') : '']
       : [x.given.degree !== x.degree ? t('deg.degree', { d: step(x.given.degree) }) : '', keyGiven(x)];
     return t('round.given', { x: parts.filter(Boolean).join(', ') });
   }
@@ -70,11 +76,11 @@
             <div class="body round">
               <PlayBar onplay={(c) => play(x, lines, c ? (x.kind === 'model' ? x.question.key : x.phrase.key) : undefined)} />
               {#if x.kind === 'model' && x.question.phrase}
-                <PhraseScore p={x.question.phrase} decorated beat={x.beat} name={{ id: SAME[x.question.model], text: title(x) }} />
+                <PhraseScore p={x.question.phrase} decorated beat={x.beat} name={{ id: sameAs(x.question), text: title(x) }} />
               {:else if x.kind === 'model'}
                 {#if x.question.lead}<span class="muted">{t('mod.lead.solution', { n: x.question.lead })}</span>{/if}
                 {@const times = [...new Set(lines.map((n) => n.start))].sort((a, b) => a - b)}
-                <span>{t('mod.solution', { model: t(`mod.${x.question.model}`), list: x.question.bass.map(step).join(' – ') })}</span>
+                <span>{t('mod.solution', { model: title(x), list: x.question.bass.map(step).join(' – ') })}</span>
                 <Score notes={lines} {times} begins={x.question.lead} key={spelled(x.question.key)} now={now.time} onplay={(k) => play(x, slice(lines, times[k], times[k + 1] ?? times[k] + 2), undefined, times[k])} />
               {:else}
                 <PhraseScore p={x.phrase} decorated={x.decorated} beat={x.beat} until={x.kind === 'where' ? x.stop : undefined} />

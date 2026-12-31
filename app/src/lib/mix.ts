@@ -18,7 +18,8 @@ export const DEFAULT_MIX: MixSettings = { bass: 'clear', dynamics: false, contin
 /** Change of the voices in dB: bass, middle voices, top. */
 const VOICES: Record<'recording' | 'hard', Record<'tutti' | 'solo', [number, number, number]>> = {
   recording: { tutti: [-0.5, 0, 0], solo: [-1, -2, 0.5] },
-  hard: { tutti: [-5, 0, 1], solo: [-9, -5, 1] },
+  // like the recordings in which the bass is weakest
+  hard: { tutti: [-3.5, 0, 0.5], solo: [-4.5, -3, 0.5] },
 };
 const factor = (db: number) => 10 ** (db / 20);
 
@@ -34,7 +35,7 @@ export function mix(lines: LineNote[], s: Pick<MixSettings, 'bass' | 'dynamics'>
     base: !s.dynamics || i === 0 || i === parts.length - 1 ? 0 : [0, -5, -10][Math.floor(r() * 3)],
     swell: s.dynamics ? [-6, 0, 6][Math.floor(r() * 3)] : 0,
     // the bass also comes and goes from part to part
-    bass: kind === 'clear' ? 0 : -3 * r(),
+    bass: kind === 'clear' ? 0 : -2 * r(),
   }));
   return lines.map((n) => {
     const p = shapes.findLast((x) => x.from <= n.start + 1e-6) ?? shapes[0];

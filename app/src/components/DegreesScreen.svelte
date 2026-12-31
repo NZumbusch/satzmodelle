@@ -11,7 +11,7 @@
   import type { I18nKey } from '../lib/i18n';
   import { GROUPS, isModel, isPassage, levelsOf, setupFor, type HearingKind } from '../lib/levels';
   import { BALANCES, CONTINUOS } from '../lib/mix';
-  import { MODELS, TEMPI, type ModelId, type Tempo } from '../lib/models';
+  import { FAMILIES, FAMILY_IDS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { ROUND as PHRASES } from '../lib/phrases';
   import { readRun, runAhead, type Run } from '../lib/running';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
@@ -118,8 +118,19 @@
     {#if own}
     {#if isModel(s.kind)}
       <div>
-        {@render pick(t('mod.models'), MODELS.map((x) => ({ on: m.models.includes(x), text: t(`mod.${x}`), set: () => toggleModel(x) })))}
+        <span class="lbl">{t('mod.models')}</span>
+        <div class="families">
+          {#each FAMILY_IDS as f (f)}{@render pick(t(`mod.${f}`), FAMILIES[f].map((x) => ({ on: m.models.includes(x), text: t(`mod.${x}`), set: () => toggleModel(x) })))}{/each}
+        </div>
         <p class="note">{t(m.models.length === 2 ? 'mod.models.few' : 'mod.models.note')}</p>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" bind:checked={m.family} onchange={saveSettings} />{t('mod.family.only')}</label>
+        <p class="note">{t('mod.family.only.note')}</p>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" bind:checked={m.chromatic} onchange={saveSettings} />{t('mod.chromatic.also')}</label>
+        <p class="note">{t('mod.chromatic.note')}</p>
       </div>
       <div>
         <label class="check"><input type="checkbox" bind:checked={m.hidden} onchange={saveSettings} />{t('mod.hidden')}</label>
@@ -206,6 +217,7 @@
   .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .families { display: flex; flex-direction: column; gap: 10px; }
   .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .muted { color: var(--muted); }

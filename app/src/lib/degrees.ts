@@ -31,7 +31,7 @@ export interface DegreeSettings {
 }
 /** Degrees with an accidental, as answers beside 1–7: raised 11–17, lowered 21–27. (8 was the raised fourth in a few saved rounds.) */
 export const RAISED = 10, LOWERED = 20;
-export const degreeName = (d: number) => (d === 8 ? '♯4' : d > LOWERED ? `♭${d - LOWERED}` : d > RAISED ? `♯${d - RAISED}` : String(d));
+export const degreeName = (d: number) => (d === 8 || d === 4.5 ? '♯4' : d > LOWERED ? `♭${d - LOWERED}` : d > RAISED ? `♯${d - RAISED}` : String(d));
 /** A note as a degree of the key, counted from its signature: in minor the leading note is ♯7. */
 export function noteDegree(k: SpelledKey, p: Pitch): number {
   const step = mod7(p.l - k.l), alter = mod12(p.m - pitch(k, step).m + 6) - 6;

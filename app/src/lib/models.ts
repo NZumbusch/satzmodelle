@@ -4,17 +4,37 @@ import type { Room } from './room';
 import type { Continuo, Role, Player } from './ensemble';
 import type { Key } from './keys';
 import type { Phrase } from './phrases';
+import { LOWERED, RAISED } from './degrees';
 import { leadIn, type Step } from './leadin';
 import { share, shuffle, type Need, type Random } from './need';
 import { NATURAL, SCALES, type SpelledKey } from './sequences';
 
 /** From simple to hard; in this order further models are suggested. */
-export const MODELS = ['fifths7', 'parallel', 'fauxbourdon', 'up56', 'fifths65', 'down76', 'monte', 'parallelSus', 'fifths2'] as const;
+export const MODELS = [
+  'fifths7', 'parallel', 'fauxbourdon', 'up56', 'fifths65', 'down76', 'monte', 'parallelSus', 'fifths2',
+  'fifthsUp', 'risingFifths', 'carousel', 'octaveUp', 'octaveDown', 'lament', 'thirds6', 'thirds9', 'fourths6', 'scale',
+] as const;
 export type ModelId = (typeof MODELS)[number];
+/** Those of the first weeks of the course. */
+export const COURSE = MODELS.slice(0, 9);
+
+/** What the bass does as a whole: by step or in leaps, down or up. In this order they are shown. */
+export const FAMILIES = {
+  down: ['fauxbourdon', 'down76', 'fifths2', 'lament', 'octaveDown'],
+  up: ['up56', 'monte', 'octaveUp', 'scale'],
+  falling: ['fifths7', 'fifths65', 'thirds6', 'thirds9', 'parallel', 'parallelSus', 'fourths6', 'carousel'],
+  rising: ['fifthsUp', 'risingFifths'],
+} as const satisfies Record<string, readonly ModelId[]>;
+export type FamilyId = keyof typeof FAMILIES;
+export const FAMILY_IDS = Object.keys(FAMILIES) as FamilyId[];
+export const familyOf = (m: ModelId) => FAMILY_IDS.find((f) => (FAMILIES[f] as readonly ModelId[]).includes(m))!;
 export const TEMPI = { slow: 1.3, medium: 0.85, fast: 0.55 } as const;
 export type Tempo = keyof typeof TEMPI;
 
-/** Steps count from the tonic in the bass (0), 7 = an octave higher; .5 = the semitone between two steps: a raised step in the bass, a lowered one (the seventh of an applied dominant) above it. */
+/**
+ * Steps count from the tonic in the bass (0), 7 = an octave higher; .5 = the semitone between two steps: a raised step in the bass,
+ * a lowered one (the seventh of an applied dominant) above it. The other way round: .25 = raised above the bass, .75 = the next step lowered in the bass.
+ */
 interface Chord { bass: number; upper: number[]; /** the dominant: leading note in minor */ dominant?: boolean }
 const c = (bass: number, ...upper: number[]): Chord => ({ bass, upper });
 const V = (bass: number, ...upper: number[]): Chord => ({ bass, upper, dominant: true });
@@ -36,17 +56,47 @@ const CHORDS: Record<ModelId, Chord[]> = {
   monte: [c(0, 11, 14, 16), c(2, 11, 12.5, 14), c(3, 10, 12, 14), c(3.5, 8, 12, 14), c(4, 8, 11, 13), c(0, 9, 11, 14), c(3, 10, 12, 14), V(4, 8, 11, 13), c(0, 9, 11, 14)],
   parallel: [c(7, 11, 14, 16), c(4, 11, 13, 15), c(5, 9, 12, 14), c(2, 9, 11, 13), c(3, 7, 10, 12), c(0, 7, 9, 11), ...CLOSE_LOW],
   parallelSus: [c(7, 11, 14, 16), c(4, 11, 14, 15), c(4, 11, 13, 15), c(5, 9, 12, 15), c(5, 9, 12, 14), c(2, 9, 12, 13), c(2, 9, 11, 13), c(3, 7, 10, 13), c(3, 7, 10, 12), c(0, 7, 10, 11), c(0, 7, 9, 11), ...CLOSE_LOW],
+  // G D A E, the fourths change between the voices
+  fifthsUp: [c(0, 14, 16), c(4, 14, 15), c(4, 13, 18), c(1, 12, 18), c(1, 15, 17), c(5, 15, 16), c(5, 14, 19), c(2, 13, 19), c(2, 16, 18), c(3, 15, 19), V(4, 13, 18), c(0, 14, 16)],
+  risingFifths: [c(0, 9, 11), c(3, 10, 12), c(1, 10, 12), c(4, 11, 13), c(2, 11, 13), c(5, 12, 14), ...CLOSE],
+  // each goal is reached through its own sixth and seventh degree
+  carousel: [c(7, 14, 16), c(2, 14, 16), c(3.5, 14, 15), c(4.5, 13, 15), c(5, 13, 14), c(0, 12, 14), c(1, 12, 12.5), c(2, 11, 12.5), c(3, 11, 12), c(3, 10, 12), V(4, 8, 13), c(0, 9, 14)],
+  octaveUp: [c(0, 14, 16), V(1, 13, 17), c(2, 14, 18), c(3, 14, 19), V(4, 13, 18), c(5, 14, 17), V(6, 15, 17), c(7, 16, 18), c(3, 15, 19), V(4, 13, 18), c(0, 14, 16)],
+  octaveDown: [c(7, 14, 16), c(6, 15, 18), c(5, 14, 17.25), c(4, 13, 18), V(3, 13, 18), c(2, 14, 18), V(1, 13, 17), c(0, 14, 16), ...CLOSE],
+  lament: [c(7, 16, 18), c(7, 16, 19), c(6.5, 15, 19), c(6, 15, 18), c(5.5, 14, 18), c(5, 14, 17), V(4, 13, 18), c(0, 14, 16)],
+  // the falling chain of suspensions of Corelli over three other basses
+  thirds6: [c(7, 14, 16), c(3, 14, 15), c(1, 13, 15), c(2, 13, 14), c(0, 12, 14), c(1, 12, 13), c(-1, 11, 13), c(0, 11, 12), c(3, 10, 12), V(4, 8, 13), c(0, 9, 14)],
+  thirds9: [c(7, 14, 16), c(5, 14, 16), c(6, 14, 15), c(4, 13, 15), c(5, 13, 14), c(3, 12, 14), c(4, 12, 13), c(2, 11, 13), c(3, 10, 12), V(4, 8, 13), c(0, 9, 14)],
+  fourths6: [c(7, 14, 16), c(4, 14, 15), c(1, 13, 15), c(3, 13, 14), c(0, 12, 14), c(2, 12, 13), c(-1, 11, 13), c(1, 11, 12), V(4, 11, 13), c(0, 9, 14)],
+  // the same chain over a rising scale: 9-8, 7-6, 4-3, 9-8, 7-6
+  scale: [c(0, 16, 18), c(1, 16, 17), c(1, 15, 17), c(2, 15, 16), c(2, 14, 16), c(4, 14, 15), c(4, 13, 15), c(5, 13, 14), c(5, 12, 14), c(6, 12, 13), c(6, 11, 13), c(7, 9, 11), c(3, 8, 12), V(4, 8, 13), c(0, 9, 14)],
 };
-/** In minor its chromatic steps would mean something else. */
-const MAJOR_ONLY: ModelId[] = ['monte'];
+/** The same with applied dominants: every chord turns into one, or comes from one. */
+const CHROMATIC: Partial<Record<ModelId, Chord[]>> = {
+  fifths65: [c(7, 14, 16), c(3.5, 14, 15), c(4, 13, 15), c(2, 12.5, 14), c(3, 12, 14), c(1.5, 12, 13), c(2, 11, 13), c(0.5, 11, 12), c(1, 10, 12), V(4, 8, 13), c(0, 9, 14)],
+  fifths2: [c(7, 14, 16), c(7, 15, 17.25), c(6, 15, 18), c(5.75, 14, 16), c(5, 14, 17), c(3, 15, 19), V(4, 13, 18), c(0, 14, 16)],
+  // over each bass note major turns to minor
+  fifthsUp: [c(0, 14, 16), c(4, 13, 15), c(4, 12.5, 18), c(1, 12, 17.25), c(1, 15, 17), c(5, 14.25, 16), c(5, 14, 19), c(2, 13, 18.25), c(2, 16, 18), c(3, 15, 19), V(4, 13, 18), c(0, 14, 16)],
+};
+export const mayBeChromatic = (m: ModelId) => m in CHROMATIC;
+/** In the other mode their chromatic steps would mean something else. */
+const MODE: Partial<Record<ModelId, 'major' | 'minor'>> = { monte: 'major', carousel: 'major', octaveUp: 'major', octaveDown: 'major', lament: 'minor' };
+/** The key, in a mode that the model has. */
+export const keyFor = (model: ModelId, key: Key, chromatic = false): Key => {
+  const mode = chromatic ? 'major' : MODE[model];
+  return mode ? { ...key, minor: mode === 'minor' } : key;
+};
 
 /** The letter of a step. */
 function letter(key: Key, step: number, bass: boolean): number {
   const k = spelled(key), tonic = midi(key, 0);
-  return k.l + 7 * Math.round((tonic - NATURAL[k.l]) / 12) + (bass ? Math.floor(step) : Math.ceil(step));
+  const part = step - Math.floor(step);
+  return k.l + 7 * Math.round((tonic - NATURAL[k.l]) / 12) + (part === 0.25 || (part === 0.5 && bass) ? Math.floor(step) : Math.ceil(step));
 }
 
 function midi(key: Key, step: number, dominant = false): number {
+  // a lowered step is counted from the step itself
+  if (step - Math.floor(step) === 0.75) return midi(key, Math.ceil(step)) - 1;
   const whole = Math.floor(step), n = ((whole % 7) + 7) % 7;
   const tonic = 39 + ((key.pc - 3 + 12) % 12); // E flat 2 to D 3
   return tonic + 12 * Math.floor(whole / 7) + SCALES[key.minor ? 'minor' : 'major'][n] + (step > whole ? 1 : 0) + (dominant && key.minor && n === 6 ? 1 : 0);
@@ -67,8 +117,10 @@ export const slice = (lines: LineNote[], a: number, b: number): LineNote[] =>
 
 export interface ModelQuestion {
   model: ModelId;
+  /** with applied dominants, see CHROMATIC */
+  chromatic?: boolean;
   key: Key;
-  /** degrees of the bass; 4.5 = raised fourth */
+  /** degrees of the bass, with their accidentals as in degrees.ts; 4.5 = raised fourth in older rounds */
   bass: number[];
   lines: LineNote[];
   /** the passage it is hidden in, see hidden.ts */
@@ -77,12 +129,16 @@ export interface ModelQuestion {
   lead?: number;
 }
 
-const degreeOf = (step: number) => (step % 7) + 1;
+const degreeOf = (step: number) => {
+  const part = step - Math.floor(step), whole = part === 0.75 ? Math.ceil(step) : Math.floor(step);
+  return (((whole % 7) + 7) % 7) + 1 + (part === 0.75 ? LOWERED : part ? RAISED : 0);
+};
 const roleOf = (voice: number, voices: number): Role =>
   voice === 0 ? 'bass' : voice === voices - 1 ? 'top' : voice === voices - 2 ? 'alto' : 'tenor';
 
-export function modelQuestion(model: ModelId, key: Key, lead: Step[] = []): ModelQuestion {
-  const chords: Chord[] = [...lead, ...CHORDS[model]];
+const chordsOf = (model: ModelId, chromatic: boolean) => (chromatic && CHROMATIC[model]) || CHORDS[model];
+export function modelQuestion(model: ModelId, key: Key, lead: Step[] = [], chromatic = false): ModelQuestion {
+  const chords: Chord[] = [...lead, ...chordsOf(model, chromatic)];
   const bass: number[] = [];
   const lines: LineNote[] = [];
   const last: LineNote[] = [];
@@ -101,10 +157,10 @@ export function modelQuestion(model: ModelId, key: Key, lead: Step[] = []): Mode
     });
     at += dur;
   });
-  return { model, key, bass, lines, ...(lead.length ? { lead: lead.length } : {}) };
+  return { model, ...(chromatic && mayBeChromatic(model) ? { chromatic } : {}), key, bass, lines, ...(lead.length ? { lead: lead.length } : {}) };
 }
 /** The same with other chords before it. */
-export const withLead = (model: ModelId, key: Key, r: Random = Math.random) => modelQuestion(model, key, leadIn(model, CHORDS[model][0], key.minor, r));
+export const withLead = (model: ModelId, key: Key, r: Random = Math.random, chromatic = false) => modelQuestion(model, key, leadIn(model, chordsOf(model, chromatic)[0], key.minor, r), chromatic);
 
 /** What sounds over one bass note, from 0 on. */
 export function overBass(q: ModelQuestion, index: number): LineNote[] {
@@ -112,27 +168,39 @@ export function overBass(q: ModelQuestion, index: number): LineNote[] {
   return slice(q.lines, b.start, b.start + b.dur);
 }
 
-export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo; /** ordinary chords may come before the model */ lead?: boolean; /** hidden in a passage with figures; then only the name is asked */ hidden?: boolean }
+export interface ModelSettings { models: ModelId[]; bass: boolean; tempo: Tempo; /** ordinary chords may come before the model */ lead?: boolean; /** hidden in a passage with figures; then only the name is asked */ hidden?: boolean; /** only the family is asked: what the bass does */ family?: boolean; /** some come with applied dominants */ chromatic?: boolean }
 export const DEFAULT_MODELS: ModelSettings = { models: ['fifths7', 'parallel', 'fauxbourdon'], bass: true, tempo: 'medium' };
 export const nextModel = (have: ModelId[]) => MODELS.find((m) => !have.includes(m));
 
-/** Every chosen model about equally often, or with `need` the weak ones more. */
+/** Every chosen model about equally often (or every family, if that is asked), or with `need` the weak ones more. */
 export function modelRound(s: ModelSettings, mode: 'major' | 'minor' | 'both', newKey: boolean, r: Random = Math.random, n = 10, need?: Need): ModelQuestion[] {
   const models = s.models.length ? s.models : DEFAULT_MODELS.models;
-  const bag: ModelId[] = [];
-  while (bag.length < n) bag.push(...shuffle(models, r));
+  const spread = <T extends string>(ids: T[]): T[] => {
+    if (need) return share(ids, n, need, r);
+    const bag: T[] = [];
+    while (bag.length < n) bag.push(...shuffle(ids, r));
+    return bag.slice(0, n);
+  };
   const make = (): Key => ({ pc: Math.floor(r() * 12), minor: mode === 'minor' || (mode === 'both' && r() < 0.5) });
   let key = make();
-  return shuffle(need ? share(models, n, need, r) : bag.slice(0, n), r).map((model, i) => {
+  const asked = s.family
+    ? spread(FAMILY_IDS.filter((f) => models.some((m) => familyOf(m) === f))).map((f) => { const own = models.filter((m) => familyOf(m) === f); return own[Math.floor(r() * own.length)]; })
+    : spread(models);
+  return shuffle(asked, r).map((model, i) => {
     if (i && newKey) key = make();
-    const k = MAJOR_ONLY.includes(model) ? { ...key, minor: false } : key;
-    return s.lead ? withLead(model, k, r) : modelQuestion(model, k);
+    const chromatic = !!s.chromatic && mayBeChromatic(model) && r() < 0.5, k = keyFor(model, key, chromatic);
+    return s.lead ? withLead(model, k, r, chromatic) : modelQuestion(model, k, [], chromatic);
   });
 }
 
-export interface ModelAnswer { model: ModelId | null; bass: (number | null)[] }
-export function checkModel(q: ModelQuestion, a: ModelAnswer, withBass: boolean) {
-  const model = a.model === q.model;
-  const bass = q.bass.map((d, i) => a.bass[i] === d);
-  return { model, bass, all: model && (!withBass || bass.every(Boolean)) };
+/** `family` is what the bass does; where the model was named it follows from it. */
+export interface ModelAnswer { model: ModelId | null; family?: FamilyId | null; chromatic?: boolean; bass: (number | null)[] }
+export const familyGiven = (a: Pick<ModelAnswer, 'model' | 'family'>) => (a.model ? familyOf(a.model) : a.family ?? null);
+export function checkModel(q: ModelQuestion, a: ModelAnswer, s: Pick<ModelSettings, 'bass' | 'family'>) {
+  const family = familyGiven(a) === familyOf(q.model);
+  // the mark counts only for models that come both ways
+  const model = a.model === q.model && (!mayBeChromatic(q.model) || !!a.chromatic === !!q.chromatic);
+  const same = (d: number | null) => (d === 4.5 ? RAISED + 4 : d);
+  const bass = q.bass.map((d, i) => same(a.bass[i]) === same(d));
+  return { family, model, bass, all: (s.family ? family : model) && (!s.bass || bass.every(Boolean)) };
 }

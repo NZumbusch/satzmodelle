@@ -31,6 +31,9 @@ const INIT = () => {
   };
 };
 const button = (p, name, exact = true) => p.getByRole('button', { name, exact });
+/** answers in the round of Satzmodelle: what the bass does, then the variant */
+const LEAPS = 'Sprünge, sinkend', PARALLEL = 'Parallelismus: Quarte ab, Schritt auf';
+const parallelismus = async (p) => { await button(p, LEAPS).click(); await button(p, PARALLEL).click(); };
 const attempts = (p) => p.evaluate(() => new Promise((res) => {
   const o = indexedDB.open('satzmodelle');
   o.onsuccess = () => { const q = o.result.transaction('attempts').objectStore('attempts').getAll(); q.onsuccess = () => { o.result.close(); res(q.result.sort((a, b) => a.startedAt.localeCompare(b.startedAt))); }; };
@@ -501,12 +504,12 @@ const tests = {
     await button(p, 'Satzmodelle').click();
     await button(p, 'eigene Wahl').click();
     await button(p, '10 Aufgaben starten').click();
-    const right = { 'Quintfall, Septakkorde': '14736251', Parallelismus: '156341451', 'Fauxbourdon abwärts': '176543451' };
+    const right = { Quintfall: '14736251', Parallelismus: '156341451', Fauxbourdon: '176543451' };
     for (let i = 1; i <= 10; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
       assert.equal(await button(p, 'Prüfen').isDisabled(), true);
       // the first answer is a guess: afterwards the solution names the model
-      await button(p, 'Parallelismus').click();
+      await parallelismus(p);
       const n = await p.locator('.slot').count();
       for (const d of right.Parallelismus.slice(0, n)) await button(p, `Stufe ${d}`).click();
       await button(p, 'Prüfen').click();
@@ -516,7 +519,8 @@ const tests = {
       assert.equal(/^Richtig/.test(text), name === 'Parallelismus');
       await button(p, 'Basston 2 hören').click();
       await button(p, 'Akkord 2 hören').click();
-      await button(p, 'Fauxbourdon abwärts').click(); // only plays now
+      await button(p, 'Schrittweise ab').click(); // only plays now
+      await button(p, 'Fauxbourdon: Nur Sexten, ohne Dissonanz').click();
       assert.equal(await p.getByRole('status').innerText(), text);
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
@@ -606,7 +610,7 @@ const tests = {
     await button(p, '10 Aufgaben starten').click();
     for (let i = 1; ; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
-      await button(p, 'Parallelismus').click();
+      await parallelismus(p);
       const n = await p.locator('.slot').count();
       for (let k = 0; k < n; k++) await button(p, 'Stufe 1').click();
       await button(p, 'Prüfen').click();
@@ -633,14 +637,15 @@ const tests = {
     for (let i = 1; i <= 10; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
       assert.equal(await p.locator('.score').count(), 0);
-      await button(p, 'Parallelismus').click();
+      await parallelismus(p);
       await button(p, 'Prüfen').click();
       assert.ok(await p.locator('.score').count() >= 3);
       await button(p, 'Nur das Modell').click();
       if (i === 1) {
         if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
         await p.getByLabel('Ohne Verzierungen hören').check();
-        await button(p, 'Fauxbourdon abwärts').click();
+        await button(p, 'Schrittweise ab').click();
+        await button(p, 'Fauxbourdon: Nur Sexten, ohne Dissonanz').click();
       }
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
@@ -656,18 +661,35 @@ const tests = {
     for (let i = 1; i <= 10; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
       assert.equal(await button(p, 'Mit Kadenz hören').count(), 0, 'one play only');
-      await button(p, 'Parallelismus').click();
+      await button(p, LEAPS).click();
       if (i === 1) { // nothing counts while the cadence sounds
         assert.equal(await p.getByRole('status').count(), 0);
         await p.waitForTimeout(5200);
       }
-      while (!(await p.getByRole('status').count())) { await button(p, 'Parallelismus').click(); await p.waitForTimeout(150); }
+      while (!(await p.getByRole('status').count())) { await button(p, LEAPS).click(); await p.waitForTimeout(150); }
       await p.getByText(/Erkannt nach \d+,\d s, beim \d\. von \d Basstönen/).waitFor();
       if (i === 2) { await button(p, 'Auswahl ändern').click(); break; }
       await button(p, 'Weiter').click();
     }
     await button(p, 'Verlauf').click();
     await p.getByText('2 von 10 beantwortet').waitFor();
+  },
+
+  async 'degrees: against the clock at the hard level the variant is asked too'(p) {
+    await area(p, 'hearing');
+    await button(p, 'Satzmodelle').click();
+    await p.getByLabel('Auf Zeit').check();
+    await button(p, 'schwer').click();
+    await button(p, '10 Aufgaben starten').click();
+    await p.getByText('Aufgabe 1 von 10').waitFor();
+    await button(p, LEAPS).click();
+    assert.equal(await button(p, PARALLEL).count(), 0, 'nothing counts while the cadence sounds');
+    while (!(await button(p, PARALLEL).count())) { await button(p, LEAPS).click(); await p.waitForTimeout(150); }
+    assert.equal(await p.getByRole('status').count(), 0, 'the music goes on until the variant is tapped');
+    await p.getByLabel('Chromatisch').check();
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+    await button(p, PARALLEL).click();
+    await p.getByRole('status').waitFor();
   },
 
   async 'degrees: chords before a model, with the time from the model on'(p) {
@@ -681,7 +703,11 @@ const tests = {
     for (let i = 1; i <= 4; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
       await p.getByText('Die Zeit läuft erst ab dem Modell').waitFor();
-      while (!(await p.getByRole('status').count())) { await button(p, 'Parallelismus').click(); await p.waitForTimeout(100); }
+      while (!(await p.getByRole('status').count())) {
+        await button(p, LEAPS).click();
+        if (await button(p, PARALLEL).count()) await button(p, PARALLEL).click();
+        await p.waitForTimeout(100);
+      }
       const text = await p.getByRole('status').innerText();
       if (/Akkorde vor dem Modell: [2-5]/.test(text)) {
         assert.ok(!/^Richtig/.test(text), 'a tap before the model is no right answer');
@@ -798,8 +824,8 @@ const tests = {
     await button(p, '10 Aufgaben starten').click();
     for (let i = 1; i <= 3; i++) {
       await p.getByText(`Aufgabe ${i} von 10`).waitFor();
-      assert.equal(await p.locator('.slot').count(), 0, 'easy: only the name');
-      await button(p, 'Parallelismus').click(); await button(p, 'Prüfen').click(); await button(p, 'Weiter').click();
+      assert.equal(await p.locator('.slot').count(), 0, 'easy: only what the bass does');
+      await button(p, LEAPS).click(); await button(p, 'Prüfen').click(); await button(p, 'Weiter').click();
     }
     // an unfinished round and an unfinished dictation
     await openConcert(p);
@@ -859,7 +885,7 @@ const tests = {
     await p.getByLabel('Auf Zeit').check();
     await button(p, '10 Aufgaben starten').click();
     await p.waitForTimeout(5500);
-    while (!(await p.getByRole('status').count())) { await button(p, 'Parallelismus').click(); await p.waitForTimeout(150); }
+    while (!(await p.getByRole('status').count())) { await button(p, LEAPS).click(); await p.waitForTimeout(150); }
     await p.getByText(/Erkannt nach/).waitFor();
     assert.deepEqual(missing, []);
   },

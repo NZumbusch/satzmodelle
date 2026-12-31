@@ -33,7 +33,8 @@ Dorico, MuseScore or Sibelius.
 - **Concerts for dictation**: a whole movement and its sections with a limited number of plays each; you
   write on paper, and the solution opens only when you finish.
 - **Hearing degrees**: after a cadence, name bass notes, chords or whole progressions, also with modulations;
-  or recognise Satzmodelle (falling fifths, fauxbourdon, 7-6, 5-6, Monte, Parallelismus) and their bass;
+  or recognise Satzmodelle, first by what the bass does, then the variant (falling fifths, fauxbourdon, 7-6, 5-6, Monte,
+  Parallelismus, carousel, rule of the octave and more) and the degrees of the bass;
   or write down whole passages like those of a Vivaldi concerto (tutti or modulating solo, with or without
   diminutions) and compare them with a score of all voices.
 - **Where am I?**: a passage stops, and you name the bass degree and, if it has modulated, the new key. **Against the clock**:

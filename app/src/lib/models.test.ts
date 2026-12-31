@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Key } from './keys';
-import { MODELS, checkModel, modelQuestion, modelRound, nextModel, overBass, type ModelQuestion } from './models';
+import { FAMILY_IDS, MODELS, checkModel, familyOf, keyFor, mayBeChromatic, modelQuestion, modelRound, nextModel, overBass, type ModelQuestion } from './models';
 
 const KEYS = Array.from({ length: 24 }, (_, i): Key => ({ pc: i % 12, minor: i > 11 }));
-const C = KEYS[0], c = KEYS[12];
+const C = KEYS[0];
+/** every model in every key it has, plain and chromatic */
+const all = () => MODELS.flatMap((m) => [false, true].filter((x) => !x || mayBeChromatic(m)).flatMap((x) => KEYS.filter((k) => keyFor(m, k, x).minor === k.minor).map((k) => [m, k, x] as const)));
 const end = (q: ModelQuestion) => Math.max(...q.lines.map((n) => n.start + n.dur));
 /** the notes sounding at every change, bass first */
 function slices(q: ModelQuestion) {
@@ -19,8 +21,12 @@ describe('models', () => {
     expect(bass).toEqual({
       fifths7: '1 4 7 3 6 2 5 1', fifths65: '1 6 7 5 6 4 5 1', fifths2: '1 7 6 5 4 3 4 5 1',
       fauxbourdon: '1 7 6 5 4 3 4 5 1', down76: '1 7 6 5 4 3 4 5 1', up56: '1 2 3 4 5 6 4 5 1',
-      monte: '1 3 4 4.5 5 1 4 5 1', parallel: '1 5 6 3 4 1 4 5 1', parallelSus: '1 5 6 3 4 1 4 5 1',
+      monte: '1 3 4 14 5 1 4 5 1', parallel: '1 5 6 3 4 1 4 5 1', parallelSus: '1 5 6 3 4 1 4 5 1',
+      fifthsUp: '1 5 2 6 3 4 5 1', risingFifths: '1 4 2 5 3 6 4 5 1', carousel: '1 3 14 15 6 1 2 3 4 5 1', octaveUp: '1 2 3 4 5 6 7 1 4 5 1', octaveDown: '1 7 6 5 4 3 2 1 4 5 1',
+      lament: '1 17 7 16 6 5 1', thirds6: '1 4 2 3 1 2 7 1 4 5 1', thirds9: '1 6 7 5 6 4 5 3 4 5 1', fourths6: '1 5 2 4 1 3 7 2 5 1', scale: '1 2 3 5 6 7 1 4 5 1',
     });
+    const chromatic = Object.fromEntries(MODELS.filter(mayBeChromatic).map((m) => [m, modelQuestion(m, C, [], true).bass.join(' ')]));
+    expect(chromatic).toEqual({ fifths65: '1 14 5 3 4 12 3 11 2 5 1', fifths2: '1 7 27 6 4 5 1', fifthsUp: '1 5 2 6 3 4 5 1' });
   });
   it('have the intervals over the bass that name them', () => {
     const over = (m: typeof MODELS[number]) => slices(modelQuestion(m, C)).map(([b, ...u]) => u.map((x) => (x - b) % 12));
@@ -32,8 +38,8 @@ describe('models', () => {
     over('fifths2').slice(1, 11).forEach((u, i) => expect(u.some((x) => (i % 2 ? [8, 9] : [1, 2]).includes(x))).toBe(true));
   });
   it('voices do not cross, move in parallel fifths or octaves, or leave their range', () => {
-    for (const m of MODELS) for (const k of m === 'monte' ? KEYS.slice(0, 12) : KEYS) {
-      const s = slices(modelQuestion(m, k));
+    for (const [m, k, x] of all()) {
+      const s = slices(modelQuestion(m, k, [], x));
       s.forEach((v, i) => {
         expect([...v].sort((a, b) => a - b), `${m} ${i}`).toEqual(v);
         expect(v[0]).toBeGreaterThanOrEqual(36);
@@ -48,8 +54,8 @@ describe('models', () => {
     }
   });
   it('end with a leading note and the tonic, in minor too', () => {
-    for (const m of MODELS) for (const k of [C, ...(m === 'monte' ? [] : [c])]) {
-      const s = slices(modelQuestion(m, k));
+    for (const [m, k, x] of all().filter(([, k]) => !k.pc)) {
+      const s = slices(modelQuestion(m, k, [], x));
       expect(s.at(-2)!.map((x) => x % 12)).toContain(11);
       expect(s.at(-1)![0] % 12).toBe(0);
     }
@@ -72,11 +78,28 @@ describe('a round of models', () => {
   });
   it('checks name and bass', () => {
     const q = modelQuestion('parallel', C);
-    expect(checkModel(q, { model: 'parallel', bass: q.bass }, true).all).toBe(true);
+    expect(checkModel(q, { model: 'parallel', bass: q.bass }, { bass: true }).all).toBe(true);
     const wrong = { model: 'parallel' as const, bass: q.bass.map((d, i) => (i === 3 ? 7 : d)) };
-    expect(checkModel(q, wrong, true).all).toBe(false);
-    expect(checkModel(q, wrong, false).all).toBe(true);
-    expect(checkModel(q, wrong, true).bass.filter((x) => !x).length).toBe(1);
+    expect(checkModel(q, wrong, { bass: true }).all).toBe(false);
+    expect(checkModel(q, wrong, { bass: false }).all).toBe(true);
+    expect(checkModel(q, wrong, { bass: true }).bass.filter((x) => !x).length).toBe(1);
+  });
+  it('asks what the bass does, every way about equally often', () => {
+    const r = modelRound({ models: [...MODELS], family: true, bass: false, tempo: 'slow' }, 'both', true, Math.random, 40);
+    for (const f of FAMILY_IDS) expect(r.filter((q) => familyOf(q.model) === f).length).toBe(10);
+    expect(new Set(MODELS.map(familyOf)).size).toBe(4);
+    const q = modelQuestion('parallel', C), s = { bass: false, family: true };
+    expect(checkModel(q, { model: null, family: 'falling', bass: [] }, s).all).toBe(true);
+    expect(checkModel(q, { model: null, family: 'down', bass: [] }, s).all).toBe(false);
+    // the right way of the bass, another model
+    expect(checkModel(q, { model: 'fifths7', family: 'falling', bass: [] }, { bass: false })).toMatchObject({ family: true, model: false, all: false });
+  });
+  it('asks whether a model is chromatic', () => {
+    const r = modelRound({ models: ['fifths65', 'fauxbourdon'], chromatic: true, bass: false, tempo: 'slow' }, 'minor', true, Math.random, 200), x = r.filter((q) => q.chromatic);
+    expect(x.length).toBeGreaterThan(25);
+    expect(x.every((q) => q.model === 'fifths65' && !q.key.minor)).toBe(true);
+    expect(checkModel(x[0], { model: 'fifths65', bass: [] }, { bass: false }).all).toBe(false);
+    expect(checkModel(x[0], { model: 'fifths65', chromatic: true, bass: [] }, { bass: false }).all).toBe(true);
   });
   it('suggests the next model', () => {
     expect(nextModel(['fifths7', 'parallel', 'fauxbourdon'])).toBe('up56');

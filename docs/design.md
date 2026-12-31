@@ -83,8 +83,12 @@ follow from that and from feedback while using it on a tablet.
   I in root position, and the end is never a sixth chord. The solution shows the score.
 - **A fourth level, very hard, for progressions**: diminutions, inversions, sevenths and modulations, played like a passage.
 - **Very hard Satzmodelle are hidden in passages** (`hidden.ts`): between other chords, often from other degrees, of different length and
-  position, with diminutions, at a medium tempo. Otherwise one learns the shape of the voices by heart instead of the harmony. Only the name is asked.
+  position, with diminutions, at a medium tempo. Otherwise one learns the shape of the voices by heart instead of the harmony. The degrees of the bass are not asked.
 - **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
+- **Satzmodelle are asked in two steps**: what the bass does (by step or in leaps, down or up), then the variant within that family
+  (`FAMILIES` in `models.ts`). A button says what is heard, the usual name stands below it; one model has one name in the whole app.
+  Chromatic versions are a mark, not models of their own. Easy asks only the first question, against the clock medium does too; hard
+  asks both everywhere. Both are counted separately.
 - **Satzmodelle lead towards the dictations.** The model is named and its bass written as degrees; held notes stay
   held, so that suspensions can be heard. Models with the same bass are meant to be told apart by the upper voices.
 - **Passages like in a concerto** put sequences between ordinary chords. A tutti has Vordersatz, Fortspinnung and
@@ -191,7 +195,7 @@ follow from that and from feedback while using it on a tablet.
 - **The halls are real ones**, and every player has a seat: a concert hall (Detmold), a chamber hall and a baroque church (both in
   Cremona). The second violins sit opposite the first ones or beside them, the listener near or further back. By default all three
   change from passage to passage, mostly the concert hall and seldom the church; the settings fix each of them. A passage keeps its
-  room when it is heard again. The church is shortened, so that the bass stays clear.
+  room when it is heard again. The church is shortened and less of it is heard, most of all in the low notes, so that the bass stays clear from the back too.
   A violone plays an octave below the cellos in a tutti. Width and low end were set by measuring against recordings of
   eleven baroque concertos; the melody stays in front of the bass.
 - **The sound is set by measuring, not by taste.** The whole is compared with eleven recorded concertos in some 80 respects (tone,

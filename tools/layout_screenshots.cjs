@@ -101,10 +101,11 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.getByRole('button', { name: 'Auswahl ändern' }).click();
     await p.getByRole('button', { name: 'Satzmodelle', exact: true }).click();
     await p.getByRole('button', { name: 'eigene Wahl' }).click();
-    await p.getByRole('button', { name: 'Monte', exact: true }).click();
+    await p.getByRole('button', { name: 'Monte (5-6 chromatisch)', exact: true }).click();
     await shot('9models-setup');
     await p.getByRole('button', { name: '10 Aufgaben starten' }).click();
-    await p.getByRole('button', { name: 'Parallelismus', exact: true }).click();
+    await p.getByRole('button', { name: 'Sprünge, sinkend', exact: true }).click();
+    await p.getByRole('button', { name: /^Parallelismus: / }).click();
     for (const d of '156341451'.slice(0, await p.locator('.slot').count())) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
     await shot('9models');
     await p.getByRole('button', { name: 'Prüfen' }).click();

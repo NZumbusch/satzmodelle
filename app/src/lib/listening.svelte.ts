@@ -145,7 +145,7 @@ export class Round<Q, A> {
   }
 
   /** Stores the round with this question answered. */
-  save(result: Pick<HearingRound, 'ok' | 'bass' | 'plays' | 'items' | 'by'>, example?: Example) {
+  save(result: Pick<HearingRound, 'ok' | 'bass' | 'family' | 'plays' | 'items' | 'by'>, example?: Example) {
     const time = new Date().toISOString();
     this.keep();
     void saveRound({ id: this.id, kind: this.o.kind, level: this.o.level, startedAt: this.startedAt, endedAt: time, updatedAt: time, of: this.list.length, n: this.done, ...result }, example);

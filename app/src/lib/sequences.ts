@@ -41,6 +41,7 @@ export interface Chord {
 export const SEQUENCES = [
   'fifths7', 'risingFifths', 'up56chrom', 'thirds65', 'lament', 'octaveRule', 'fauxbourdon', 'down76', 'up56',
   'fifths2', 'parallel', 'parallelSus', 'fifthsUp', 'thirds65chrom', 'fifths2chrom', 'fifthsUpChrom', 'carousel',
+  'thirds6', 'thirds9', 'fourths6', 'scale',
 ] as const;
 export type SequenceId = (typeof SEQUENCES)[number];
 /**
@@ -50,7 +51,11 @@ export type SequenceId = (typeof SEQUENCES)[number];
 export const WEIGHT: Record<SequenceId, number> = {
   fifths7: 8, octaveRule: 2, lament: 3, risingFifths: 2, up56chrom: 2, up56: 2, down76: 2, thirds65: 1.5, fauxbourdon: 1.5, thirds65chrom: 1,
   fifths2: 0.5, parallel: 0.5, parallelSus: 0.5, fifthsUp: 0.5, fifths2chrom: 0.5, fifthsUpChrom: 0.5, carousel: 0.5,
+  thirds6: 0.5, thirds9: 0.5, fourths6: 0.5, scale: 0.5,
 };
+/** From the course, after Corelli: only in the Satzmodelle and the own choice, not in passages like Vivaldi's. */
+const CORELLI: SequenceId[] = ['thirds6', 'thirds9', 'fourths6', 'scale'];
+export const VIVALDI = SEQUENCES.filter((x) => !CORELLI.includes(x));
 /** Those of the medium level. */
 export const COMMON: SequenceId[] = ['fifths7', 'risingFifths', 'up56chrom', 'thirds65', 'lament', 'octaveRule', 'thirds65chrom'];
 
@@ -176,6 +181,26 @@ const KINDS: Record<SequenceId, Kind> = {
       { bass: T, upper: [up(T, 8, 14), third], dur: 1, root: a },
       { bass: n(s - 5), upper: [n(s + 7), third], dur: 1, root: a },
     ];
+  } },
+  // Corelli's falling chain of suspensions over other basses: a third down and a step up, first as six-five and sixth, then as ninth and triad
+  thirds6: { starts: { major: [3, 6, 5], minor: [3, 6, 5] }, shift: -1, cells: [2, 4], cell: (k, s) => {
+    const n = N(k);
+    return [{ bass: n(s), upper: [n(s + 11), n(s + 12)], dur: 1, root: mod(s - 2, 7) }, { bass: n(s - 2), upper: [n(s + 10), n(s + 12)], dur: 1, root: mod(s - 4, 7) }];
+  } },
+  thirds9: { starts: { major: [6, 3], minor: [6, 3] }, shift: -1, cells: [2, 4], cell: (k, s) => {
+    const n = N(k);
+    return [{ bass: n(s), upper: [n(s + 8), n(s + 9)], dur: 1, root: mod(s, 7) }, { bass: n(s - 2), upper: [n(s + 7), n(s + 9)], dur: 1, root: mod(s - 2, 7) }];
+  } },
+  // a fourth down, a third up: 4 and 6
+  fourths6: { starts: { major: [4, 8], minor: [4, 8] }, shift: -1, cells: [2, 4], cell: (k, s) => {
+    const n = N(k);
+    return [{ bass: n(s), upper: [n(s + 10), n(s + 11)], dur: 1, root: mod(s, 7) }, { bass: n(s - 3), upper: [n(s + 9), n(s + 11)], dur: 1, root: mod(s - 5, 7) }];
+  } },
+  // 4-3, 9-8, 7-6 over three steps up, then a third
+  scale: { starts: { major: [4, 1], minor: [4, 1] }, shift: 4, cells: [1, 2], cell: (k, s) => {
+    const n = N(k), over = (b: number, a: number, root: number): Chord[] => [
+      { bass: n(b), upper: [n(a - 1), n(a)], dur: 0.5, root: mod(root, 7) }, { bass: n(b), upper: [n(a - 2), n(a)], dur: 0.5, root: mod(root, 7) }];
+    return [...over(s, s + 11, s), ...over(s + 1, s + 10, s + 1), ...over(s + 2, s + 9, s)];
   } },
   lament: { starts: { major: [], minor: [7] }, shift: 0, cells: [1, 1], whole: (k, _s, r) => {
     const n = N(k), v: [Pitch, Pitch][] = [[n(4), n(1)]], iv: [Pitch, Pitch][] = [[n(3), n(0)]];

@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Key } from './keys';
 import { hiddenModel, partOf } from './hidden';
-import { MODELS } from './models';
+import { MODELS, mayBeChromatic } from './models';
 
 const KEYS = Array.from({ length: 24 }, (_, i): Key => ({ pc: i % 12, minor: i > 11 }));
 
 describe('a model hidden in a passage', () => {
   it('is there once for every model and key, after other chords, and is not the same each time', () => {
-    for (const m of MODELS) {
+    for (const [m, chromatic] of MODELS.flatMap((m) => (mayBeChromatic(m) ? [[m, false], [m, true]] as const : [[m, false]] as const))) {
       const starts = new Set<number>(), lengths = new Set<number>(), firsts = new Set<number>();
-      for (const key of [...KEYS, ...KEYS]) {
-        const q = hiddenModel(m, key)!;
+      for (const key of [...KEYS, ...KEYS.slice(6, 18)]) {
+        const q = hiddenModel(m, key, Math.random, chromatic)!;
         expect(q, `${m} ${key.pc} ${key.minor}`).not.toBeNull();
-        const p = q.phrase!, part = partOf(p, m), first = p.harmonies[part.from];
-        expect(q.key).toEqual({ pc: p.key.pc, minor: key.minor });
+        const p = q.phrase!, part = partOf(p, q), first = p.harmonies[part.from];
+        expect(q.key).toEqual({ pc: p.key.pc, minor: m === 'lament' || key.minor });
         if (key.pc === (key.minor ? 9 : 0)) expect(q.key.pc).toBe(key.pc);
         // only this sequence, never at the very beginning
         expect(p.parts.filter((x) => x.id === part.id).length).toBe(1);
@@ -25,12 +25,13 @@ describe('a model hidden in a passage', () => {
         lengths.add(part.to - part.from);
         firsts.add(first.voices[2].m - first.voices[0].m);
       }
-      expect(lengths.size, m).toBeGreaterThan(1);
+      // always the whole octave
+      if (m !== 'octaveDown') expect(lengths.size, m).toBeGreaterThan(1);
       expect(firsts.size, m).toBeGreaterThan(2);
       // some are prepared on one step only
-      if (!['parallelSus', 'fifths2', 'parallel'].includes(m)) expect(starts.size, m).toBeGreaterThan(1);
+      if (!['parallelSus', 'fifths2', 'parallel', 'octaveUp', 'octaveDown', 'lament', 'carousel', 'fifthsUp'].includes(m)) expect(starts.size, m).toBeGreaterThan(1);
     }
-  }, 40000);
+  }, 90_000);
   it('has the bass that names it', () => {
     for (let i = 0; i < 20; i++) {
       const down = hiddenModel('fauxbourdon', KEYS[i])!, monte = hiddenModel('monte', KEYS[i % 12])!;

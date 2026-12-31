@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODELS, modelQuestion, spelled } from './models';
+import { MODELS, keyFor, modelQuestion, spelled } from './models';
 import { DEFAULT_PHRASES, barLines, excerpt, makePhrase } from './phrases';
 import { alteration, dissonances, figures, layout, pieces, rests, signature, written } from './score';
 import { DEFAULT_MIX, arrange } from './mix';
@@ -17,8 +17,8 @@ describe('score', () => {
     for (let pc = 0; pc < 12; pc++) for (const minor of [true, false]) expect(signature(spelled({ pc, minor })).length).toBeLessThanOrEqual(6);
   });
   it('letters and midi numbers of the models agree', () => {
-    for (const m of MODELS) for (let pc = 0; pc < 12; pc++) for (const minor of m === 'monte' ? [false] : [true, false])
-      for (const n of modelQuestion(m, { pc, minor }).lines) expect(Math.abs(alteration({ l: n.l, m: n.midi })), `${m} ${pc} ${minor}`).toBeLessThanOrEqual(2);
+    for (const m of MODELS) for (let pc = 0; pc < 12; pc++) for (const minor of [true, false]) for (const x of [true, false]) if (keyFor(m, { pc, minor }, x).minor === minor)
+      for (const n of modelQuestion(m, { pc, minor }, [], x).lines) expect(Math.abs(alteration({ l: n.l, m: n.midi })), `${m} ${pc} ${minor}`).toBeLessThanOrEqual(2);
   });
   it('figures of the models', () => {
     const f = (m: (typeof MODELS)[number], key = C) => { const q = modelQuestion(m, key); return figures(q.lines, starts(q), spelled(key)).map((x) => x.join('/')); };

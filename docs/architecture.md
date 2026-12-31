@@ -16,7 +16,7 @@ app/
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
 │   │   ├── DegreesScreen       listening: exercise, level and settings, or the round that was left
 │   │   ├── DegreeRound         bass notes, chords or progressions after a cadence
-│   │   ├── ModelRound          hearing Satzmodelle: name the model and its bass
+│   │   ├── ModelRound          hearing Satzmodelle: what the bass does, which variant, its degrees
 │   │   ├── PhraseRound         passages like in a concerto, written on paper, then the solution
 │   │   ├── WhereRound          a passage stops: degree of the bass, home or new key
 │   │   ├── GoalRound           where a progression goes
@@ -80,7 +80,7 @@ backup imported twice give the same attempts.
 | `stage.ts` | seats of the players, the measured halls (impulse responses for the places on the stage), distance of the listener, limiter |
 | `room.ts` | which hall, seating and listener's place a passage gets: fixed in the settings or changing (pure, tested) |
 | `quality.ts` | how much the device can calculate: three levels chosen from the measured computing time (pure rules tested) |
-| `models.ts` | the Satzmodelle as steps of the scale, questions, held notes and answers (pure, tested) |
+| `models.ts` | the Satzmodelle as steps of the scale, their families by the bass, questions, held notes and answers (pure, tested) |
 | `sequences.ts` | the sequences as cells with the steps they may start on (pure) |
 | `phrases.ts` | passages: opening, sequence (or a whole ritornello with one or two sequences, now and then a half close, and repeats) or ordinary chords, cadence or modulation; a search finds the smoothest upper voices that keep the rules (pure, tested) |
 | `metre.ts` | the metres, how long a harmony, a bar and a figure are in each, their tempo, and how often each is chosen (pure, tested) |

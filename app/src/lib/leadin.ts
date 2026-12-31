@@ -13,15 +13,15 @@ const I = h(0), I6 = h(2, 0);
 
 /** `like`: models that begin the same way; they do not follow their own imitation. */
 export const LEADS: { chords: Harmony[]; like: ModelId[] }[] = [
-  { chords: [I, V], like: ['parallel', 'parallelSus'] },
-  { chords: [I, V6], like: ['fauxbourdon', 'down76', 'fifths2'] },
-  { chords: [I, h(3), V], like: [] },
+  { chords: [I, V], like: ['parallel', 'parallelSus', 'fifthsUp', 'fourths6'] },
+  { chords: [I, V6], like: ['fauxbourdon', 'down76', 'fifths2', 'octaveDown', 'lament'] },
+  { chords: [I, h(3), V], like: ['risingFifths', 'thirds6'] },
   { chords: [I, h(3), V6], like: ['fifths7'] },
-  { chords: [I, h(5), h(3), V], like: ['fifths65'] },
+  { chords: [I, h(5), h(3), V], like: ['fifths65', 'thirds9'] },
   { chords: [I, V, h(5), h(3), V], like: ['parallel', 'parallelSus'] },
-  { chords: [I, h(6, 4), h(5, 3), V], like: ['fauxbourdon', 'down76', 'fifths2'] },
-  { chords: [I, vii6, I6, h(3), V], like: ['up56'] },
-  { chords: [I, I6, h(3), V], like: ['monte'] },
+  { chords: [I, h(6, 4), h(5, 3), V], like: ['fauxbourdon', 'down76', 'fifths2', 'octaveDown', 'lament'] },
+  { chords: [I, vii6, I6, h(3), V], like: ['up56', 'octaveUp', 'scale'] },
+  { chords: [I, I6, h(3), V], like: ['monte', 'carousel'] },
 ];
 
 const mod7 = (n: number) => ((n % 7) + 7) % 7;

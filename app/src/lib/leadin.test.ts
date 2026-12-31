@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Key } from './keys';
 import { LEADS } from './leadin';
-import { MODELS, modelQuestion, modelRound, overBass, withLead, type ModelQuestion } from './models';
+import { MODELS, keyFor, modelQuestion, modelRound, overBass, withLead, type ModelQuestion } from './models';
 
 const KEYS = Array.from({ length: 24 }, (_, i): Key => ({ pc: i % 12, minor: i > 11 }));
 const at = (q: ModelQuestion, t: number) => (['bass', 'tenor', 'alto', 'top'] as const)
@@ -9,7 +9,7 @@ const at = (q: ModelQuestion, t: number) => (['bass', 'tenor', 'alto', 'top'] as
 /** every lead-in that may come before a model */
 const all = MODELS.flatMap((m) => {
   const fit = LEADS.filter((x) => !x.like.includes(m));
-  return fit.flatMap((x, i) => (m === 'monte' ? KEYS.slice(0, 12) : KEYS).map((key) => {
+  return fit.flatMap((x, i) => KEYS.filter((k) => keyFor(m, k).minor === k.minor).map((key) => {
     const rolls = [0.5, (i + 0.5) / fit.length];
     return { m, x, key, q: withLead(m, key, () => rolls.shift()!) };
   }));

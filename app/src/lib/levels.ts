@@ -1,9 +1,9 @@
 // Levels of the listening exercises: ready-made choices, or the person's own (pure, tested).
 import type { DegreeSettings } from './degrees';
 import { DEFAULT_MIX, type MixSettings } from './mix';
-import { DEFAULT_MODELS, MODELS, type ModelSettings, type Tempo } from './models';
+import { COURSE, MODELS, type ModelId, type ModelSettings, type Tempo } from './models';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
-import { COMMON, SEQUENCES } from './sequences';
+import { COMMON, VIVALDI } from './sequences';
 
 export type HearingKind = DegreeSettings['kind'];
 export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'speed', 'goal', 'where', 'phrase'];
@@ -43,6 +43,9 @@ const DEGREES: Record<'bass' | 'chord' | 'progression' | 'goal', Partial<Record<
 };
 const BASE: DegreeSettings = { kind: 'bass', degrees: [1, 4, 5], mode: 'major', newKey: false, inversions: false, length: 4, modulation: false };
 
+/** Where only the bass as a whole is asked: two or three for each of its ways. */
+const SIMPLE: ModelId[] = ['fauxbourdon', 'down76', 'fifths2', 'up56', 'monte', 'fifths7', 'fifths65', 'parallel', 'fifthsUp', 'risingFifths'];
+
 /** The settings of a round. The own choice is never changed by a level. */
 export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup): HearingSetup {
   // against the clock only the name is asked
@@ -53,15 +56,15 @@ export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup
   return {
     degrees,
     // hard to recognise because of the figures, not because of the tempo
-    models: level === 'expert' ? { models: [...MODELS], bass: false, tempo: 'medium', hidden: true } : byLevel<ModelSettings>(
-      { ...DEFAULT_MODELS, bass: false, tempo: kind === 'speed' ? 'medium' : 'slow' },
-      { models: [...DEFAULT_MODELS.models, 'fifths65', 'down76', 'up56'], bass: kind === 'model', tempo: 'medium' },
-      { models: [...MODELS], bass: kind === 'model', tempo: 'fast', lead: true },
+    models: level === 'expert' ? { models: [...MODELS], bass: false, tempo: 'medium', hidden: true, chromatic: true } : byLevel<ModelSettings>(
+      { models: SIMPLE, family: true, bass: false, tempo: kind === 'speed' ? 'medium' : 'slow' },
+      { models: [...COURSE, 'fifthsUp'], bass: kind === 'model', tempo: 'medium', ...(kind === 'speed' ? { family: true } : {}) },
+      { models: [...MODELS], bass: kind === 'model', tempo: 'fast', lead: true, chromatic: true },
     ),
     phrases: byLevel<HearingSetup['phrases']>(
       { ...DEFAULT_PHRASES, ordinary: false, tempo: 'slow' },
       { form: 'both', models: [...COMMON], decoration: 'upper', ordinary: true, tempo: 'medium' },
-      { form: 'both', models: [...SEQUENCES], decoration: 'both', ordinary: true, whole: true, foreign: true, tempo: 'fast' },
+      { form: 'both', models: [...VIVALDI], decoration: 'both', ordinary: true, whole: true, foreign: true, tempo: 'fast' },
     ),
     // held chords are balanced as they always were; figures sound like a recording
     mix: level === 'expert' ? { ...DEFAULT_MIX, bass: 'recording', dynamics: true, continuo: 'mixed' } : kind === 'progression' || kind === 'goal' ? DEFAULT_MIX : byLevel<MixSettings>(DEFAULT_MIX, { ...DEFAULT_MIX, bass: 'recording', dynamics: true }, { ...DEFAULT_MIX, bass: 'mixed', dynamics: true, continuo: 'mixed' }),

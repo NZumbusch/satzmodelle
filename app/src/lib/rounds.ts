@@ -21,6 +21,8 @@ export interface HearingRound {
   ok: number;
   /** whole bass right (models with bass, passages) */
   bass?: number;
+  /** models: how often it was right what the bass does */
+  family?: number;
   /** passages: how often they were heard */
   plays?: number;
   items: RoundItem[];

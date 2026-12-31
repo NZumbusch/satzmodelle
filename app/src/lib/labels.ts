@@ -5,6 +5,7 @@ import type { I18nKey } from './i18n';
 import type { Track } from './sources';
 import { degreeName } from './degrees';
 import type { HearingKind } from './levels';
+import type { ModelQuestion } from './models';
 import { meanTime, mixedUp, type RoundItem } from './rounds';
 
 /** Label for an audio variant. Never contains the key unless showKey (the key is a hint). */
@@ -66,6 +67,7 @@ export function categoryName(a: Attempt): string {
 }
 
 /* ---- listening rounds */
+export const modelName = (q: Pick<ModelQuestion, 'model' | 'chromatic'>) => (q.chromatic ? t('mod.with.chromatic', { model: t(`mod.${q.model}`) }) : t(`mod.${q.model}`));
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 /** Name of what a round asked for: bass note, chord, model or sequence. */
 export function itemName(kind: HearingKind, id: string): string {

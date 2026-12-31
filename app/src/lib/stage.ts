@@ -22,21 +22,22 @@ const TOGETHER: Partial<Record<SampleSet, { pan: number; place: number }>> = {
   violin2: { pan: -0.25, place: 2 }, viola: { pan: 0.25, place: 3 }, cello: { pan: 0.55, place: 4 }, violone: { pan: 0.7, place: 8 }, bassoon: { pan: 0.4, place: 8 },
 };
 const MIDDLE = { pan: 0, place: 6, warm: undefined };
-/** The places on the stage in Detmold, from which the others take the nearest file; `loud`: the files are so much louder than they sound, for precision; `level`: makes all halls about equally loud. */
-export const FILES: Record<Hall, { folder: string; at: Record<number, string>; loud: number; level: number }> = {
-  concert: { folder: 'hall', at: { 1: '1', 2: '2', 3: '3', 4: '4', 6: '6', 7: '7', 8: '8' }, loud: 6, level: 1 },
-  chamber: { folder: 'hall/chamber', at: { 1: '1', 2: '2', 3: '3', 4: '4', 6: '0', 7: '3', 8: '4' }, loud: 3, level: 1.17 },
-  church: { folder: 'hall/church', at: { 1: 'L', 2: 'L', 3: 'R', 4: 'R', 6: 'C', 7: 'C', 8: 'R' }, loud: 3, level: 0.85 },
+/** The places on the stage in Detmold, from which the others take the nearest file; `loud`: the files are so much louder than they sound, for precision; `level`: makes all halls about equally loud; `much`: how much of the hall is heard, `low` and `body`: dB below 200 Hz of the hall alone and of everything. The church as it was measured blurs the bass, so less of it is heard. */
+export const FILES: Record<Hall, { folder: string; at: Record<number, string>; loud: number; level: number; much: number; low: number; body: number }> = {
+  concert: { folder: 'hall', at: { 1: '1', 2: '2', 3: '3', 4: '4', 6: '6', 7: '7', 8: '8' }, loud: 6, level: 1.05, much: 1, low: 0, body: 0.7 },
+  chamber: { folder: 'hall/chamber', at: { 1: '1', 2: '2', 3: '3', 4: '4', 6: '0', 7: '3', 8: '4' }, loud: 3, level: 1.1, much: 1, low: 0, body: 0.7 },
+  church: { folder: 'hall/church', at: { 1: 'L', 2: 'L', 3: 'R', 4: 'R', 6: 'C', 7: 'C', 8: 'R' }, loud: 3, level: 1.4, much: 0.55, low: -4, body: 3.5 },
 };
 /** The hall compared with the instruments themselves, heard from the first rows or from further back, where the players also seem closer together. */
-const HEARD: Record<Room['from'], { wet: number; wide: number; level: number }> = { near: { wet: 0.8, wide: 1, level: 1 }, far: { wet: 1.25, wide: 0.7, level: 0.72 } };
+const HEARD: Record<Room['from'], { wet: number; wide: number; level: number }> = { near: { wet: 0.68, wide: 1, level: 1 }, far: { wet: 0.95, wide: 0.7, level: 0.72 } };
 /** How far the desks of a group sit apart. */
 const APART = 0.15;
 /**
  * The tone of the whole, by comparison with eleven recorded concertos: the samples were recorded close, so they have less
  * body and more edge than an orchestra in a hall.
  */
-const TONE: [type: BiquadFilterType, hertz: number, db: number, q: number][] = [['lowshelf', 180, 3, 0.7], ['peaking', 260, 2, 0.8], ['peaking', 750, -2, 1], ['peaking', 1400, -2.5, 0.7], ['highshelf', 5000, 3.5, 0.7]];
+const LOW = 180;
+const TONE: [type: BiquadFilterType, hertz: number, db: number, q: number][] = [['lowshelf', LOW, 3, 0.7], ['peaking', 260, 2, 0.8], ['peaking', 750, -2, 1], ['peaking', 1400, -2.5, 0.7], ['highshelf', 5000, 3.5, 0.7]];
 /** Leaves room for the peaks of a whole orchestra. */
 const LEVEL = 0.6;
 
@@ -119,7 +120,7 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     const f = ctx.createBiquadFilter();
     f.type = type;
     f.frequency.value = hertz;
-    f.gain.value = db;
+    f.gain.value = db + (hertz === LOW ? FILES[where.hall].body : 0);
     f.Q.value = q;
     return from.connect(f);
   }, all).connect(out);
@@ -129,7 +130,7 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
   direct.channelCountMode = 'explicit';
   direct.buffer = floor(ctx);
   direct.connect(all);
-  const responses = ready.get(nameOf(ctx, where.hall)), { at: files, loud } = FILES[where.hall], { wet: much, wide } = HEARD[where.from], rooms = new Map<string, AudioNode>(), seats = new Map<string, AudioNode>();
+  const responses = ready.get(nameOf(ctx, where.hall)), { at: files, loud, much: share, low } = FILES[where.hall], { wet: much, wide } = HEARD[where.from], rooms = new Map<string, AudioNode>(), seats = new Map<string, AudioNode>();
   const room = (wanted: number): AudioNode | null => {
     const file = files[quality === 'full' ? wanted : MIDDLE.place];
     const have = rooms.get(file), response = responses?.get(file);
@@ -137,8 +138,15 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     const input = ctx.createConvolver(), wet = ctx.createGain();
     input.normalize = false;
     input.buffer = quality === 'light' ? short(ctx, response) : response;
-    wet.gain.value = much / loud;
-    input.connect(wet).connect(all);
+    wet.gain.value = (much * share) / loud;
+    input.connect(wet);
+    if (low) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowshelf';
+      f.frequency.value = 250;
+      f.gain.value = low;
+      wet.connect(f).connect(all);
+    } else wet.connect(all);
     rooms.set(file, input);
     return input;
   };
