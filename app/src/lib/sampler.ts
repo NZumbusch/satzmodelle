@@ -167,7 +167,21 @@ export function chance(set: SampleSet, midi: number, at: number): (i: number) =>
   return (i) => { const x = Math.sin((seed % 1e6) + i * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
 }
 /** Seconds that an instrument is early or late, share of the level, cents. */
-const FREE = { at: 0.006, level: 0.07, cents: 4 };
+const FREE = { at: 0.008, level: 0.07, cents: 6 };
+/** A group is several players who are never quite together: so many desks, each up to so many seconds late. */
+const DESKS: Partial<Record<SampleSet, number>> = { violin1: 3, violin2: 3, viola: 2, cello: 2 }, LATE = 0.022;
+/** Cents by which a held note wanders, and a soloist's vibrato, which only comes to longer notes after a while. */
+const WANDER = 7, VIBRATO = { sets: ['solo', 'solocello'] as SampleSet[], cents: 9, hertz: 5.4, from: 0.6, after: 0.3 };
+function wander(set: SampleSet, seconds: number, by: (i: number) => number): Float32Array {
+  const rate = 40, c = new Float32Array(Math.max(3, Math.ceil(seconds * rate))), sings = VIBRATO.sets.includes(set) && seconds > VIBRATO.from;
+  let from = 0, to = 0;
+  for (let i = 0; i < c.length; i++) {
+    const step = i % 3, t = i / rate;
+    if (!step) { from = to; to = to * 0.7 + by(30 + i) * 0.7; }
+    c[i] = WANDER * (from + ((to - from) * step) / 3) + (sings ? VIBRATO.cents * Math.min(1, Math.max(0, (t - VIBRATO.after) / 0.4)) * Math.sin(2 * Math.PI * VIBRATO.hertz * (1 + by(7) * 0.08) * t) : 0);
+  }
+  return c;
+}
 /** Fixed pitch: only strings and winds are never quite in tune. */
 const KEYS: SampleSet[] = ['piano', 'organ', 'harpsichord', 'italian', 'positive', 'lute'];
 
@@ -214,10 +228,15 @@ function coloured(ctx: BaseAudioContext, seat: AudioNode, force: number): AudioN
 /** Long notes grow by so much towards their middle and give it back; the last ones take so many seconds to end. */
 const SWELL = 0.16, RING = 0.4;
 
-function playPart(ctx: BaseAudioContext, out: Stage, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, force = 0, ring, seat: beside }: How = {}) {
+function playPart(ctx: BaseAudioContext, out: Stage, part: Part, midi: number, at: number, seconds: number, level: number, how: How = {}) {
   if (level < 5e-4) return;
-  const keys = KEYS.includes(set), by = chance(set, midi, at), cents = keys ? 0 : by(4) * FREE.cents, place = out(beside ?? set), seat = keys ? place : coloured(ctx, place, force);
-  at = Math.max(0, at + by(1) * FREE.at);
+  const places = Array.from({ length: DESKS[part.set] ?? 1 }, (_, desk) => out(how.seat ?? part.set, desk)).filter((x) => !!x);
+  places.forEach((place, desk) => playDesk(ctx, place, part, midi, at, seconds, level / Math.sqrt(places.length), how, desk));
+}
+
+function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, force = 0, ring }: How, desk: number) {
+  const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = keys ? 0 : by(4) * FREE.cents, seat = keys ? place : coloured(ctx, place, force);
+  at = Math.max(0, at + by(1) * FREE.at + (desk ? Math.abs(by(9)) * LATE : 0));
   level *= 1 + by(2) * FREE.level;
   const end = at + Math.max(0.05, seconds), bowed = !!SHORT[set], struck = !slur && !!short?.some((s) => Math.abs(s.midi - midi) <= 3);
   if (struck) {
@@ -229,8 +248,8 @@ function playPart(ctx: BaseAudioContext, out: Stage, { set, samples, short }: Pa
   g.connect(seat);
   if (samples) {
     // quick notes also borrow the recording next to theirs, so that repeated ones differ
-    const own = closest(samples, midi), other = seconds < 0.4 && by(3) > 0 && samples.length > 2 ? closest(samples.filter((x) => x !== own), midi) : own;
-    const s = Math.abs(other.midi - midi) <= 3 ? other : own;
+    const nearest = closest(samples, midi), other = (desk % 2 || (seconds < 0.4 && by(3) > 0)) && samples.length > 2 ? closest(samples.filter((x) => x !== nearest), midi) : nearest;
+    const s = Math.abs(other.midi - midi) <= 3 ? other : nearest;
     const n = ctx.createBufferSource();
     n.buffer = s.buffer;
     n.playbackRate.value = 2 ** ((midi - s.midi + cents / 100) / 12);
@@ -259,6 +278,7 @@ function playPart(ctx: BaseAudioContext, out: Stage, { set, samples, short }: Pa
     }
     const release = ring && !keys ? RING : bowed ? Math.min(RELEASE[set], Math.max(0.04, seconds * 0.35)) : RELEASE[set];
     g.gain.setTargetAtTime(0, end - 0.02, release);
+    if (!keys && seconds > 0.2) n.playbackRate.setValueCurveAtTime(wander(set, seconds + 0.3, by).map((c) => n.playbackRate.value * 2 ** (c / 1200)), at, seconds + 0.3);
     n.connect(g);
     n.start(at, skip);
     n.stop(end + Math.min(1.2, 8 * release));

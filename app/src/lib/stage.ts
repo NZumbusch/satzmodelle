@@ -4,8 +4,8 @@ import type { SampleSet } from './sampledata';
 import type { Quality } from './quality';
 import type { Voice } from './sampler';
 
-/** The place where an instrument sounds. */
-export type Stage = (set: SampleSet) => AudioNode;
+/** The place where an instrument sounds; `desk`: further players of a group beside the first ones, null where the device is too slow for them. */
+export type Stage = (set: SampleSet, desk?: number) => AudioNode | null;
 
 /** From left (-1) to right (1) as the audience sees it, and the measured place on the stage. First and second violins sit opposite each other, as was usual. */
 const SEATS: Partial<Record<SampleSet, { pan: number; place: number; /** dB below 200 Hz, for a recording made close to the strings */ warm?: number }>> = {
@@ -18,12 +18,19 @@ const SEATS: Partial<Record<SampleSet, { pan: number; place: number; /** dB belo
 const MIDDLE = { pan: 0, place: 6, warm: undefined };
 export const PLACES = [...new Set(Object.values(SEATS).map((s) => s.place))];
 /** The hall compared with the instruments themselves: heard from the first rows. */
-const WET = 0.45;
+const WET = 0.8;
+/** How far the desks of a group sit apart. */
+const APART = 0.15;
+/**
+ * The tone of the whole, by comparison with eleven recorded concertos: the samples were recorded close, so they have less
+ * body and more edge than an orchestra in a hall.
+ */
+const TONE: [type: BiquadFilterType, hertz: number, db: number, q: number][] = [['lowshelf', 140, 1.5, 0.7], ['peaking', 300, 2.5, 0.8], ['peaking', 1400, -2.5, 0.7], ['highshelf', 5000, 3.5, 0.7]];
 /** The files are this much louder, for precision. */
 const STORED = 6;
 
 /** Leaves room for the peaks of a whole orchestra. */
-const LEVEL = 0.8;
+const LEVEL = 0.6;
 
 /** Only the strings and the ensemble play in the hall. */
 export const hasHall = (voice: Voice) => voice === 'strings' || voice === 'ensemble';
@@ -67,15 +74,22 @@ function short(ctx: BaseAudioContext, full: AudioBuffer): AudioBuffer {
 }
 
 /** Everybody in one place, for instruments that need no hall. */
-export const dry = (out: AudioNode): Stage => () => out;
+export const dry = (out: AudioNode): Stage => (_, desk = 0) => (desk ? null : out);
 
 /** Builds the stage; a place is only set up when somebody plays there. */
 export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quality: Quality = 'full'): Stage {
   if (!hasHall(voice)) return dry(out);
   const all = ctx.createGain();
   all.gain.value = LEVEL;
-  all.connect(out);
-  const responses = ready.get(ctx.sampleRate), rooms = new Map<number, AudioNode>(), seats = new Map<SampleSet, AudioNode>();
+  TONE.reduce<AudioNode>((from, [type, hertz, db, q]) => {
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = hertz;
+    f.gain.value = db;
+    f.Q.value = q;
+    return from.connect(f);
+  }, all).connect(out);
+  const responses = ready.get(ctx.sampleRate), rooms = new Map<number, AudioNode>(), seats = new Map<string, AudioNode>();
   const room = (wanted: number): AudioNode | null => {
     const place = quality === 'full' ? wanted : MIDDLE.place;
     const have = rooms.get(place), response = responses?.get(place);
@@ -88,11 +102,13 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
     rooms.set(place, input);
     return input;
   };
-  return (set) => {
-    let seat = seats.get(set);
+  return (set, desk = 0) => {
+    if (desk && quality !== 'full') return null;
+    const id = `${set} ${desk}`;
+    let seat = seats.get(id);
     if (!seat) {
       const { pan, place, warm } = SEATS[set] ?? MIDDLE, at = ctx.createStereoPanner(), hall = room(place);
-      at.pan.value = pan;
+      at.pan.value = Math.max(-1, Math.min(1, pan + (desk % 2 ? 1 : -1) * Math.ceil(desk / 2) * APART));
       at.connect(all);
       if (hall) at.connect(hall);
       seat = at;
@@ -104,7 +120,7 @@ export function stage(ctx: BaseAudioContext, out: AudioNode, voice: Voice, quali
         low.connect(at);
         seat = low;
       }
-      seats.set(set, seat);
+      seats.set(id, seat);
     }
     return seat;
   };

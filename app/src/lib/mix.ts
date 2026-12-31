@@ -138,9 +138,9 @@ export function phrased(lines: LineNote[], triple = false): LineNote[] {
   const all = lines.flatMap(trilled);
   return all.map((n, i) => {
     const next = all.slice(i + 1).find((x) => x.role === n.role), apart = next && Math.abs(next.l - n.l) !== 1;
-    const gate = !apart || n.quick ? 1 : n.dur > 0.2 && n.dur < 0.3 ? 0.62 : n.dur > 0.45 && n.dur < 0.55 ? 0.75 : 1;
+    const gate = !apart || n.quick ? 1 : n.dur < 0.2 ? 0.85 : n.dur < 0.3 ? 0.58 : n.dur > 0.45 && n.dur < 0.55 ? 0.7 : 1;
     const at = (t: number) => Math.abs(n.start / t - Math.round(n.start / t)) < 1e-6;
-    const stress = at(triple ? 1.5 : 2) ? 1.26 : !triple && at(1) ? 1.12 : at(0.5) ? 1 : at(0.25) ? 0.84 : 0.76;
+    const stress = at(triple ? 1.5 : 2) ? 1.34 : !triple && at(1) ? 1.16 : at(0.5) ? 1 : at(0.25) ? 0.79 : 0.7;
     return { ...n, gate, level: (n.level ?? 1) * stress * LOUDER };
   });
 }

@@ -106,7 +106,7 @@ describe('no clicks', () => {
         },
         createBufferSource: () => {
           let to: { g: { first: number } };
-          return { playbackRate: { value: 1 }, connect: (x: typeof to) => (to = x), start: (t: number) => { starts.push(t); expect(to.g.first).toBeLessThanOrEqual(t); }, stop() {} };
+          return { playbackRate: { value: 1, setValueCurveAtTime() {} }, connect: (x: typeof to) => (to = x), start: (t: number) => { starts.push(t); expect(to.g.first).toBeLessThanOrEqual(t); }, stop() {} };
         },
       } as unknown as BaseAudioContext;
       const sample = { midi: 60, buffer: { sampleRate: 1000, getChannelData: () => new Float32Array(4000).fill(0.1) } };

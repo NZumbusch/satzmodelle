@@ -165,8 +165,12 @@ follow from that and from feedback while using it on a tablet.
 - **The hall is a real one**, and every player has a seat in it: first violins left, second violins opposite, bass in the middle.
   A violone plays an octave below the cellos in a tutti. Width and low end were set by measuring against recordings of
   eleven baroque concertos; the melody stays in front of the bass.
+- **The sound is set by measuring, not by taste.** The whole is compared with eleven recorded concertos in some 80 respects (tone,
+  width, how partials, attacks and loudness move). On average it now differs from them about as much as one of them from the
+  others. For that a group has two or three desks that are never quite together, held notes wander by a few cents, a soloist's long
+  notes get a light vibrato, and the tone has more body and less edge than the closely recorded samples.
 - **Quality follows the device, never the exercise.** The computing time of each passage decides about the next one: every
-  player with an own place in the hall, one shared place, or a shorter hall. Notes, balance and tempo are always the same.
+  player with an own place in the hall and groups of several desks, one shared place, or a shorter hall. Notes, balance and tempo are always the same.
 - **"Wohin geht es?"** plays a progression and asks only for the key in which it closes, out of the same six. About four in five
   modulate; every one ends with V–I. The solution names what tells the goal: whether the old 1 or the old 7 fits the last chord,
   and whether that is major or minor (after Stevens, *Journal of Music Theory Pedagogy* 30).

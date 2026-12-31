@@ -1,5 +1,5 @@
 // How much sound a device can calculate. The notes, the balance and the tempo are always the same; a fast device gives
-// every player an own place in the hall, a slow one shares a place, the slowest also has a shorter hall. What was
+// every player an own place in the hall and every group several desks, a slow one shares a place, the slowest also has a shorter hall. What was
 // measured while calculating decides, for the next passage and never within one.
 export type Quality = 'light' | 'medium' | 'full';
 /** what the user chooses */
@@ -7,7 +7,7 @@ export const QUALITIES = ['auto', 'full', 'light'] as const;
 export type QualityChoice = (typeof QUALITIES)[number];
 
 /** Computing time of the levels, compared with the full one. */
-const WORK: Record<Quality, number> = { full: 1, medium: 0.55, light: 0.48 };
+const WORK: Record<Quality, number> = { full: 1, medium: 0.5, light: 0.45 };
 /** Seconds of computing for a second of music that a level may take, so that the next passages are ready in time and the phone stays cool. */
 const MOST = 0.3;
 const KEY = 'satzmodelle.speed.v1';
