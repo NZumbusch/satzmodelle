@@ -2,7 +2,7 @@
 import { RAISED, noteDegree } from './degrees';
 import { slice, type LineNote } from './models';
 import { NEIGHBOURS, phraseRound, relatedKey, type Harmony, type Phrase, type PhraseSettings } from './phrases';
-import { mod, pitch, type SpelledKey } from './sequences';
+import { mod, pitch, type SpelledKey, type SequenceId } from './sequences';
 import { needOf, pickBy, type Need } from './need';
 
 /** One way to hear the chord on which a passage stops. */
@@ -12,6 +12,8 @@ export const ROUND = 10;
 /** The last chord is held this long, in half notes. */
 const HOLD = 2;
 const RARE = 5;
+/** The sequences whose bass leaves the key are asked more often here than Vivaldi has them, or there would be too few such notes to practise. */
+const LEAVES: SequenceId[] = ['up56chrom', 'thirds65chrom', 'fifths2chrom', 'fifthsUpChrom', 'carousel', 'lament'], MORE = 4;
 /** Chords that are always heard before the stop. */
 const FIRST = 3;
 
@@ -73,7 +75,7 @@ function second(p: Phrase, stop: number, foreign: boolean): Reading | undefined 
 export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', r: () => number = Math.random, n = ROUND, need?: Need): WhereQuestion[] {
   const pick = <T>(l: T[]) => l[Math.floor(r() * l.length)];
   const [home, away] = [0.3 * needOf(need, 'home'), 0.7 * needOf(need, 'away')];
-  return phraseRound({ ...s, whole: false, ...(need ? { need } : {}) }, mode, r, n).map((phrase) => {
+  return phraseRound({ ...s, whole: false, ...(s.foreign ? { need: { ...need, ...Object.fromEntries(LEAVES.map((id) => [id, MORE * needOf(need ?? {}, id)])) } } : need ? { need } : {}) }, mode, r, n).map((phrase) => {
     const all = stops(phrase, s.foreign), far = all.filter((x) => x.away), near = all.filter((x) => !x.away);
     const list = far.length && (!near.length || r() < away / (home + away)) ? far : near;
     // every degree has the same chance, however often it occurs; with `need` the weak ones a better one, and notes outside the key too: few passages have one
