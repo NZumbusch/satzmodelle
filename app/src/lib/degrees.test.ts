@@ -117,7 +117,7 @@ describe('a round', () => {
       });
       const end = q.phrase!.harmonies.at(-1)!;
       expect(chords.at(-1)!.shape).toBe('root');
-      if (q.phrase!.lines !== q.phrase!.plain) expect(end.at % (q.phrase!.triple ? 3 : 2)).toBe(0);
+      if (q.phrase!.lines !== q.phrase!.plain) expect(end.at % (2 * q.phrase!.long)).toBe(0);
     }
     expect([...forms].sort()).toEqual(['root', 'second', 'seventh', 'sixfive', 'sixth']);
     expect(modulated).toBe(600);

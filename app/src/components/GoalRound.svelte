@@ -10,6 +10,7 @@
   import { slim } from '../lib/examples';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, silence, sound } from '../lib/listening.svelte';
+  import { beatIn } from '../lib/metre';
   import { arrange, bassInFront } from '../lib/mix';
   import { shuffle } from '../lib/need';
   import { excerpt, goalId, relatedKey, spelledKeyName, type Phrase } from '../lib/phrases';
@@ -28,7 +29,7 @@
   // svelte-ignore state_referenced_locally
   const round = new Round<Asked, { step: number | null }>({
     kind: 'goal', level, setup, key: (x) => x.phrase.key, auto: true, opened: () => { plain = front = false; },
-    music: (x, solved) => { const lines = solved && plain ? x.phrase.plain : x.phrase.lines; return { lines: solved && front ? bassInFront(lines) : lines, beat }; },
+    music: (x, solved) => { const lines = solved && plain ? x.phrase.plain : x.phrase.lines; return { lines: solved && front ? bassInFront(lines) : lines, beat: beatIn(x.phrase, beat) }; },
   });
   const q = $derived(round.q), given = $derived(round.a?.step ?? null), checked = $derived(round.checked);
   const decorated = $derived(!!s.decoration && s.decoration !== 'none');
@@ -40,7 +41,7 @@
   onDestroy(silence);
 
   /** the old tonic, then the last chord */
-  const compare = () => q && sound({ sounds: [{ notes: [pitch(q.phrase.key, 7).m], seconds: 1.4 }], lines: excerpt(q.phrase, q.phrase.harmonies.length - 1, q.phrase.harmonies.length, false), beat, offset: q.phrase.harmonies.at(-1)!.at });
+  const compare = () => q && sound({ sounds: [{ notes: [pitch(q.phrase.key, 7).m], seconds: 1.4 }], lines: excerpt(q.phrase, q.phrase.harmonies.length - 1, q.phrase.harmonies.length, false), beat: beatIn(q.phrase, beat), offset: q.phrase.harmonies.at(-1)!.at });
 
   const played = (x: Question): Asked => ({ ...x, phrase: { ...x.phrase!, lines: arrange(x.phrase!, setup.mix, s.decoration ?? 'none', settings.synthVoice === 'ensemble') } });
   function start() {
@@ -66,7 +67,7 @@
     round.a.step = step;
     round.checked = true;
     const by = tally(round.list.slice(0, round.done).map((x, i) => ({ id: x.key.minor ? 'minor' : 'major', ok: round.answers[i].step === goalOf(x) })));
-    round.save({ ok: count, items: $state.snapshot(items) as HearingRound['items'], by }, { kind: 'goal', phrase: slim(q.phrase), decorated, beat, right, given: step });
+    round.save({ ok: count, items: $state.snapshot(items) as HearingRound['items'], by }, { kind: 'goal', phrase: slim(q.phrase), decorated, beat: beatIn(q.phrase, beat), right, given: step });
   }
 </script>
 
@@ -89,7 +90,7 @@
         <button class="btn" onclick={compare}>{t('goal.hear')}</button>
         {#if !right && round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
       </div>
-      <PhraseScore p={q.phrase} {decorated} {beat} onswitch={() => round.hear(false)} bind:plain bind:front />
+      <PhraseScore p={q.phrase} {decorated} beat={beatIn(q.phrase, beat)} onswitch={() => round.hear(false)} bind:plain bind:front />
       <button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
     {/if}
   </section>

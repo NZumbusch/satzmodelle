@@ -3,6 +3,7 @@
   import Score from './Score.svelte';
   import { now, sound } from '../lib/listening.svelte';
   import { bassInFront } from '../lib/mix';
+  import { metreOf } from '../lib/metre';
   import type { LineNote } from '../lib/models';
   import { barLines, excerpt, type Part, type Phrase } from '../lib/phrases';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
@@ -38,7 +39,7 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
       </button>
     </div>
-    <Score notes={excerpt(p, part.from, to, !plain)} times={p.harmonies.slice(part.from, to).map((h) => h.at - from)} key={part.key} split bars={barLines(p, from)}
+    <Score notes={excerpt(p, part.from, to, !plain)} times={p.harmonies.slice(part.from, to).map((h) => h.at - from)} key={part.key} split bars={barLines(p, from)} metre={decorated ? metreOf(p) : undefined}
       ends={to > end ? p.harmonies[end].at - from : undefined} now={now.time !== null && now.time < p.harmonies[end - 1].at + p.harmonies[end - 1].dur ? now.time - from : null} onplay={(k) => play(excerpt(p, part.from + k, part.from + k + 1, false), p.harmonies[part.from + k].at)} />
     {#if isSequence(part.id)}<p class="muted small">{t(`seq.${part.id}.hint`)}</p>{/if}
   </div>

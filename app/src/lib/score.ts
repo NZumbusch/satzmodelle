@@ -1,6 +1,7 @@
 // A small score of held or decorated voices on two staves, so that the voice leading can be read:
 // ties, beams, figures under the bass, and the dissonances marked. Lengths: 1 = a minim. Pure.
 import type { Glyph } from './glyphs';
+import { METRES, type Metre } from './metre';
 import type { LineNote } from './models';
 import { NATURAL, mod, pitch, type Pitch, type SpelledKey } from './sequences';
 
@@ -73,15 +74,15 @@ const LENGTHS = [3, 2, 1.5, 1, 0.75, 0.5, 0.375, 0.25, 1 / 6, 0.125, 1 / 12, 1 /
 const beamsOf = (dur: number) => (dur < 0.07 ? 3 : dur < 0.15 ? 2 : 1);
 const tuplet = (dur: number) => (same(dur, 1 / 6) ? '3' : same(dur, 1 / 12) ? '6' : '');
 export interface Piece { note: LineNote; start: number; dur: number; /** tied to the piece before it */ tied: boolean }
-/** Notes as they are written: upper voices are cut where the bass moves, so that a suspension shows its tie. */
-export function pieces(notes: LineNote[], times: number[]): Piece[] {
+/** Notes as they are written: upper voices are cut where the bass moves, so that a suspension shows its tie, and all at the bar lines. */
+export function pieces(notes: LineNote[], times: number[], bars: number[] = []): Piece[] {
   const basses = notes.filter((n) => n.role === 'bass').map((n) => n.start).filter((x) => times.some((t) => same(t, x)));
   // a harmony that begins while every voice holds its note still needs a place: the bass shows it with a tie
   const quiet = times.filter((t) => !notes.some((n) => same(n.start, t)));
   const out: Piece[] = [];
   for (const note of notes) {
     const end = note.start + note.dur;
-    const cuts = (note.role === 'bass' ? quiet : basses).filter((x) => x > note.start + EPS && x < end - EPS).sort((a, b) => a - b);
+    const cuts = [...new Set([...(note.role === 'bass' ? quiet : basses), ...bars.filter((b) => !(note.role === 'bass' ? quiet : basses).some((x) => same(x, b)))])].filter((x) => x > note.start + EPS && x < end - EPS).sort((a, b) => a - b);
     [note.start, ...cuts].forEach((from, i, all) => {
       let left = (all[i + 1] ?? end) - from, at = from;
       while (left > EPS) {
@@ -129,7 +130,7 @@ interface Line { x1: number; y1: number; x2: number; y2: number; w: number; fade
 interface System {
   width: number; height: number;
   signs: Sign[]; lines: Line[]; ties: { d: string; faded: boolean }[]; dots: { x: number; y: number; faded: boolean }[];
-  texts: { x: number; y: number; text: string; faded: boolean; /** a trill */ trill?: boolean }[];
+  texts: { x: number; y: number; text: string; faded: boolean; /** a trill */ trill?: boolean; /** the metre */ time?: boolean }[];
   /** the place of each chord (index in `times`), to be tapped */
   spots: { i: number; x: number; width: number }[];
 }
@@ -139,13 +140,13 @@ const ACC: Record<number, Glyph> = { [-2]: 'doubleFlat', [-1]: 'flat', 0: 'natur
 /** Where the signs of a signature stand on the treble staff; the bass staff is two octaves lower. */
 const PLACE: Record<number, number[]> = { 1: [42, 43, 44, 45, 46, 40, 41], [-1]: [42, 43, 44, 38, 39, 40, 41] };
 
-/** `ends`: from here on the notes belong to the next part and are drawn pale. `begins`: so are those before. `inner`: a viola is written on the lower staff, not under the violins. `bars`: the times of bar lines. */
-export function layout(played: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false, begins = 0, bars: number[] = []): System[] {
+/** `ends`: from here on the notes belong to the next part and are drawn pale. `begins`: so are those before. `inner`: a viola is written on the lower staff, not under the violins. `bars`: the times of bar lines. `metre`: written at the beginning; its accents tell how far a beam goes. */
+export function layout(played: LineNote[], times: number[], k: SpelledKey, room: number, ends = Infinity, inner = false, begins = 0, bars: number[] = [], metre?: Metre): System[] {
   const notes = written(played);
   const split = inner && notes.some((n) => n.role === 'tenor');
   /** on the lower staff; there the viola's stems go up and those of the bass down */
   const low = (role: string) => role === 'bass' || (split && role === 'tenor');
-  const all = pieces(notes, times), sig = signature(k), figure = figures(notes, times, k);
+  const all = pieces(notes, times, bars), sig = signature(k), figure = figures(notes, times, k);
   const total = Math.max(...notes.map((n) => n.start + n.dur)), silent = rests(notes, total);
   const starts = [...new Set([...all, ...silent].map((p) => Math.round(p.start * 1e6) / 1e6))].sort((a, b) => a - b);
   const marked = new Set<Piece>();
@@ -171,12 +172,14 @@ export function layout(played: LineNote[], times: number[], k: SpelledKey, room:
   const top = STEM + (notes.some((n) => n.trill !== undefined) ? 18 : 12) + Math.max(0, Math.max(...upper.map((n) => n.l)) - 43) * HALF;
   const middle = top + 32 + Math.max(44, (37 - Math.min(...upper.map((n) => n.l))) * HALF + STEM + 10 + Math.max(0, Math.max(...lower.map((n) => n.l)) - BASS + (split ? 5 : 0)) * HALF);
   const y = (n: { l: number; role: string }) => (low(n.role) ? middle + (BASS - n.l) * HALF : top + (TREBLE - n.l) * HALF);
-  /** Notes that share a beam within a crotchet, with the side and the end of their stems. */
+  /** minims from accent to accent, where a beam ends */
+  const accent = (metre ? METRES[metre].beat : 4) / 8;
+  /** Notes that share a beam from one accent to the next, with the side and the end of their stems. */
   const stems = (list: Piece[], role: string) => {
     const beams: Piece[][] = [];
     for (const p of list.filter((x) => x.note.role === role && x.dur < 2).sort((a, b) => a.start - b.start)) {
       const g = beams.at(-1), q = g?.at(-1);
-      if (q && p.dur < 0.5 && q.dur < 0.5 && same(q.start + q.dur, p.start) && Math.floor(q.start * 2 + EPS) === Math.floor(p.start * 2 + EPS)) g!.push(p);
+      if (q && p.dur < 0.5 && q.dur < 0.5 && same(q.start + q.dur, p.start) && Math.floor(q.start / accent + EPS) === Math.floor(p.start / accent + EPS)) g!.push(p);
       else beams.push([p]);
     }
     return beams.map((g) => {
@@ -188,8 +191,9 @@ export function layout(played: LineNote[], times: number[], k: SpelledKey, room:
   const deep = Math.max(middle + 32, ...lower.map((n) => y(n) + 6), ...stems(all, 'bass').map((x) => x.end)) + 16;
   const height = deep + Math.max(1, ...figure.map((f) => f.length)) * 12;
 
-  // columns, broken into systems between crotchets
-  const left = 30 + sig.length * 8 + 14;
+  // columns, broken into systems between accents
+  const [count, unit] = metre ? metre.split('/') : [], timeAt = 30 + sig.length * 8 + (metre === '12/8' ? 13 : 9);
+  const left = 30 + sig.length * 8 + 14 + (metre ? (metre === '12/8' ? 24 : 16) : 0);
   // a quaver between the notes of a triplet takes no room of its own
   const fast = (t: number) => all.some((p) => p.note.role === 'top' && Math.abs(p.start - t) < 1e-5);
   /** A second or a unison of the violins needs two heads side by side. */
@@ -204,7 +208,7 @@ export function layout(played: LineNote[], times: number[], k: SpelledKey, room:
     return wide + (isBar(starts[i + 1]) ? 10 : 0) + (moved ? HEAD : 0) + (gap < 0.1 && !(fast(s) && fast(s + gap)) ? 8 : gap < 0.2 ? 15 : gap < 0.3 ? 19 : gap < 0.6 ? 27 : 38) + (next ? 9 : 0);
   });
   const groups: number[][] = [];
-  starts.forEach((s, i) => { if (!i || same(s * 2, Math.round(s * 2))) groups.push([i]); else groups.at(-1)!.push(i); });
+  starts.forEach((s, i) => { if (!i || same(s / accent, Math.round(s / accent))) groups.push([i]); else groups.at(-1)!.push(i); });
   const rows: number[][] = [[]];
   let used = 0;
   for (const g of groups) {
@@ -245,6 +249,8 @@ export function layout(played: LineNote[], times: number[], k: SpelledKey, room:
       const l = PLACE[Math.sign(alter)][letter];
       s.signs.push({ glyph: ACC[alter], x: 30 + i * 8, y: top + (TREBLE - l) * HALF }, { glyph: ACC[alter], x: 30 + i * 8, y: middle + (BASS + 14 - l) * HALF });
     });
+
+    if (count && !r) for (const base of [top, middle]) for (const [text, dy] of [[count, 15.5], [unit, 31.5]] as const) s.texts.push({ x: timeAt, y: base + dy, text, faded: false, time: true });
 
     const mine = all.filter((p) => p.start > from - EPS && p.start < to - EPS);
     const x = new Map<Piece, number>();

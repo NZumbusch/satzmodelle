@@ -10,6 +10,7 @@
   import { keyName } from '../lib/keys';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, silence, sound } from '../lib/listening.svelte';
+  import { beatIn } from '../lib/metre';
   import { arrange, bassInFront } from '../lib/mix';
   import { spelled } from '../lib/models';
   import { comeBack } from '../lib/need';
@@ -38,7 +39,7 @@
       const loud = solved && front;
       if (!x.phrase) return { sounds: x.chords.map((notes, i): Sound => ({ notes, front: loud, seconds: i === x.chords.length - 1 ? 2.2 : 1.3 })) };
       const lines = solved && plain ? x.phrase.plain : x.phrase.lines;
-      return { lines: loud ? bassInFront(lines) : lines, beat };
+      return { lines: loud ? bassInFront(lines) : lines, beat: beatIn(x.phrase, beat) };
     },
   });
   const q = $derived(round.q), a = $derived(round.a), checked = $derived(round.checked);
@@ -71,7 +72,7 @@
     round.follow(list, list.map(emptyAnswer));
   }
 
-  const hearChord = (x: Question, i: number) => x.phrase && sound({ lines: loud(excerpt(x.phrase, i, i + 1, false)), beat, offset: x.phrase.harmonies[i].at });
+  const hearChord = (x: Question, i: number) => x.phrase && sound({ lines: loud(excerpt(x.phrase, i, i + 1, false)), beat: beatIn(x.phrase, beat), offset: x.phrase.harmonies[i].at });
   const loud = (lines: Parameters<typeof bassInFront>[0]) => (front ? bassInFront(lines) : lines);
   /** the bass that was answered, under the same chords */
   function playOwn() {
@@ -174,7 +175,7 @@
           {#if round.mayFollow}<button class="btn" onclick={follow}>{t('more.like', { n: FOLLOWING })}</button>{/if}
         </div>
       {/if}
-      {#if q.phrase}<PhraseScore p={q.phrase} decorated={!!u.decoration && u.decoration !== 'none'} {beat} onswitch={() => round.hear(false)} bind:plain bind:front />
+      {#if q.phrase}<PhraseScore p={q.phrase} decorated={!!u.decoration && u.decoration !== 'none'} beat={beatIn(q.phrase, beat)} onswitch={() => round.hear(false)} bind:plain bind:front />
       {:else if q.kind === 'chord'}<label class="check"><input type="checkbox" bind:checked={front} onchange={() => round.hear(false)} />{t('mix.front')}</label>{/if}
       <button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
     {:else if q.kind === 'progression'}

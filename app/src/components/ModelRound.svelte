@@ -12,6 +12,7 @@
   import { timeText } from '../lib/labels';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, now, silence, sound, type Playable } from '../lib/listening.svelte';
+  import { beatIn } from '../lib/metre';
   import { arrange, bassInFront, continuo, joined, mix } from '../lib/mix';
   import { MODELS, TEMPI, checkModel, modelQuestion, modelRound, nextModel, withLead, overBass, slice, spelled, type LineNote, type ModelAnswer, type ModelId, type ModelQuestion } from '../lib/models';
   import { comeBack } from '../lib/need';
@@ -35,7 +36,7 @@
   let compared = $state.raw<ModelQuestion | null>(null);
 
   /** seconds of a bass note */
-  const beatOf = (x: ModelQuestion) => (x.phrase ? PACE : TEMPI)[s.tempo];
+  const beatOf = (x: ModelQuestion) => beatIn(x.phrase, (x.phrase ? PACE : TEMPI)[s.tempo]);
   /** the whole question, in the solution as the switches say */
   const music = (x: ModelQuestion, solved: boolean): Playable => ({ lines: solved ? loud(x.phrase && plain ? x.phrase.plain : x.lines) : x.lines, beat: beatOf(x) });
   const loud = (lines: LineNote[]) => (front ? bassInFront(lines) : lines);
@@ -185,7 +186,7 @@
         <span>{t('mod.solution', { model: model(q.model), list: q.bass.map(name).join(' – ') })}</span>
         {#if q.lead && !q.phrase}<span>{t('mod.lead.solution', { n: q.lead })}</span>{/if}
         {#if a.early}<span>{t('mod.lead.early')}</span>{/if}
-        {#if a.seconds !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: a.seconds }]), i: Math.min(q.bass.length, Math.floor(a.seconds / beatOf(q)) + 1), n: q.bass.length })}</span>{/if}
+        {#if a.seconds !== null}<span>{t('speed.taken', { s: timeText([{ id: '', n: 1, ok: 1, mixed: {}, time: a.seconds }]), i: Math.min(q.bass.length, Math.floor(a.seconds / (beatOf(q) * (q.phrase ? q.phrase.long : 1))) + 1), n: q.bass.length })}</span>{/if}
         <span>{t(`mod.${q.model}.hint`)}</span>
         <span class="muted small">{t(s.bass ? 'mod.compare.bass' : 'mod.compare')}</span>
       </div>

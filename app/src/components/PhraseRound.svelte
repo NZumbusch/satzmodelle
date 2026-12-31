@@ -7,6 +7,7 @@
   import { slim, type Grade } from '../lib/examples';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, silence } from '../lib/listening.svelte';
+  import { beatIn } from '../lib/metre';
   import { arrange, bassInFront } from '../lib/mix';
   import { PACE, phraseRound, spelledKeyName, type Phrase } from '../lib/phrases';
   import { tally, type HearingRound } from '../lib/rounds';
@@ -24,7 +25,7 @@
   // svelte-ignore state_referenced_locally
   const round = new Round<Phrase, { bass: Grade | null; models: Grade | null }>({
     kind: 'phrase', level, setup, key: (x) => x.key, auto: false, opened: () => { plain = front = false; },
-    music: (x, solved) => { const lines = solved && plain ? x.plain : x.lines; return { lines: solved && front ? bassInFront(lines) : lines, beat }; },
+    music: (x, solved) => { const lines = solved && plain ? x.plain : x.lines; return { lines: solved && front ? bassInFront(lines) : lines, beat: beatIn(x, beat) }; },
   });
   const p = $derived(round.q), g = $derived(round.a);
   const isSequence = (x: string): x is SequenceId => (SEQUENCES as readonly string[]).includes(x);
@@ -62,7 +63,7 @@
       ok: done.filter(whole).length, bass: done.filter((y) => y.bass === 'all').length, plays: round.plays.slice(0, round.done).reduce((a, n) => a + n, 0),
       items: tally(done.flatMap((y, i) => of(i).parts.filter((z) => isSequence(z.id)).map((z) => ({ id: z.id, ok: y.models === 'all' })))) as HearingRound['items'],
       by: tally(done.flatMap((y, i) => [of(i).key.minor ? 'minor' : 'major', of(i).form].map((id) => ({ id, ok: whole(y) })))),
-    }, { kind: 'phrase', phrase: slim(p), decorated: s.decoration !== 'none', beat, right: whole(g), bass: g.bass, models: g.models });
+    }, { kind: 'phrase', phrase: slim(p), decorated: s.decoration !== 'none', beat: beatIn(p, beat), right: whole(g), bass: g.bass, models: g.models });
   }
 
   const count = (k: 'bass' | 'models') => round.answers.filter((x) => x[k] === 'all').length;
@@ -80,7 +81,7 @@
     {:else}
       <h2>{t('phr.solution')}</h2>
       {#if p.form === 'solo'}<p>{t('phr.keys', { from: spelledKeyName(p.key), to: spelledKeyName(p.end) })}</p>{/if}
-      <PhraseScore {p} decorated={s.decoration !== 'none'} {beat} bind:plain bind:front />
+      <PhraseScore {p} decorated={s.decoration !== 'none'} beat={beatIn(p, beat)} bind:plain bind:front />
       {#each ['bass', 'models'] as const as k}
         <div role="group" aria-label={t(`phr.grade.${k}`)}>
           <span class="muted small">{t(`phr.grade.${k}`)}</span>

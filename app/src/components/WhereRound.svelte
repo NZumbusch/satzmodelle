@@ -12,6 +12,7 @@
   import { degreeName } from '../lib/degrees';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, now, silence, sound } from '../lib/listening.svelte';
+  import { beatIn } from '../lib/metre';
   import { arrange } from '../lib/mix';
   import type { LineNote } from '../lib/models';
   import { noteOf, withBass } from '../lib/ownbass';
@@ -33,7 +34,7 @@
   let whole = $state(false);
 
   // svelte-ignore state_referenced_locally
-  const round = new Round<Asked, Answer>({ kind: 'where', level, setup, key: (x) => x.phrase.key, auto: true, opened: () => { whole = false; }, music: (x) => ({ lines: x.lines, beat }) });
+  const round = new Round<Asked, Answer>({ kind: 'where', level, setup, key: (x) => x.phrase.key, auto: true, opened: () => { whole = false; }, music: (x) => ({ lines: x.lines, beat: beatIn(x.phrase, beat) }) });
   const q = $derived(round.q), a = $derived(round.a), checked = $derived(round.checked);
   const reading = (i: number) => readingOf(round.list[i], round.answers[i].target);
   const isRight = (i: number) => round.answers[i].degree === reading(i).degree && (!modulating || round.answers[i].target === reading(i).target);
@@ -79,7 +80,7 @@
   function playOwn() {
     if (!q || !a?.degree || !sol) return;
     const key = modulating && a.target !== null ? keyAt(a.target) : sol.key, { at } = q.phrase.harmonies[q.stop];
-    sound({ lines: withBass(q.lines, [{ from: at, to: at + 100, given: noteOf(key, a.degree, leading(a.degree)) }]), beat });
+    sound({ lines: withBass(q.lines, [{ from: at, to: at + 100, given: noteOf(key, a.degree, leading(a.degree)) }]), beat: beatIn(q.phrase, beat) });
   }
   function choose(d: number) {
     if (checked) return compare(d);
@@ -117,7 +118,7 @@
       return [{ id: y.key.minor ? 'minor' : 'major', ok }, { id: x.phrase.form, ok }, { id: h.root + 1 === x.degree ? 'root' : 'inverted', ok: round.answers[i].degree === y.degree }];
     }));
     round.save({ ok: count, items: $state.snapshot(items) as HearingRound['items'], by },
-      { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat, right, stop: q.stop, degree: r.degree, away: r.away, key: r.key, ...(also ? { also: { degree: also.degree, key: also.key } } : {}), given: $state.snapshot(a) as Answer });
+      { kind: 'where', phrase: slim({ ...q.phrase, lines: q.lines }), decorated: s.decoration !== 'none', beat: beatIn(q.phrase, beat), right, stop: q.stop, degree: r.degree, away: r.away, key: r.key, ...(also ? { also: { degree: also.degree, key: also.key } } : {}), given: $state.snapshot(a) as Answer });
   }
 </script>
 
@@ -156,9 +157,9 @@
         {#if !whole}<strong>{t('where.last')}</strong>
         <Score notes={excerpt(q.phrase, from, q.stop + 1, false)} times={q.phrase.harmonies.slice(from, q.stop + 1).map((h) => h.at - q.phrase.harmonies[from].at)} key={q.key} split
           now={now.time === null ? null : now.time - q.phrase.harmonies[from].at}
-          onplay={(i) => sound({ lines: excerpt(q.phrase, from + i, from + i + 1, false), beat, offset: q.phrase.harmonies[from + i].at })} />{/if}
+          onplay={(i) => sound({ lines: excerpt(q.phrase, from + i, from + i + 1, false), beat: beatIn(q.phrase, beat), offset: q.phrase.harmonies[from + i].at })} />{/if}
       </div>
-      {#if whole}<PhraseScore p={{ ...q.phrase, lines: q.lines }} decorated={s.decoration !== 'none'} {beat} until={q.stop} />{/if}
+      {#if whole}<PhraseScore p={{ ...q.phrase, lines: q.lines }} decorated={s.decoration !== 'none'} beat={beatIn(q.phrase, beat)} until={q.stop} />{/if}
       <button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button>
     {:else if modulating}
       <button class="btn primary big" disabled={a.degree === null || a.target === null} onclick={solve}>{t('deg.check')}</button>

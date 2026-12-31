@@ -4,6 +4,7 @@
 // way through all chords; a sequence only enters where its dissonances are prepared. Pure.
 import { decorate, type Decoration, type Memo } from './diminution';
 import { likeness } from './critic';
+import { chooseMetre, measureOf, type Metre } from './metre';
 import { needOf, pickBy, type Need } from './need';
 import { violaLine, violaNotes } from './viola';
 import { slice, type LineNote, type Tempo } from './models';
@@ -23,7 +24,7 @@ type PartId = OpeningId | SequenceId | 'chords' | 'half' | 'cadence' | 'confirm'
 export interface Part { id: PartId; key: SpelledKey; /** chords from, to (exclusive) */ from: number; to: number; /** the same notes as the part before */ again?: boolean }
 /** A harmony with its voices: bass, alto, top. */
 export interface Harmony extends Chord { key: SpelledKey; voices: [Pitch, Pitch, Pitch]; /** the fourth voice, if there is one */ viola?: Pitch | null; at: number }
-export interface Phrase { form: Form; /** three crotchets for each half of a bar: 3/4 instead of common time */ triple: boolean; key: SpelledKey; end: SpelledKey; parts: Part[]; harmonies: Harmony[]; plain: LineNote[]; lines: LineNote[]; beats: number }
+export interface Phrase { form: Form; metre: Metre; /** minims in a harmony of length 1; two bars of 3/8 can belong to one */ long: number; key: SpelledKey; end: SpelledKey; parts: Part[]; harmonies: Harmony[]; plain: LineNote[]; lines: LineNote[]; beats: number }
 
 const pick = <T>(l: readonly T[], r: Random): T => l[Math.floor(r() * l.length)];
 
@@ -458,7 +459,7 @@ function repeated(p: Phrase, i: number): Phrase {
   // the same for the figures, from the last note into the first
   const joint = (['bass', 'alto', 'top'] as const).map((role) => { const own = p.lines.filter((n) => n.role === role); return [own.find((n) => Math.abs(n.start + n.dur - to) < 1e-6), own.find((n) => Math.abs(n.start - from) < 1e-6)].map((n) => n && { l: n.l, m: n.midi }); });
   const parallel = [[0, 1], [0, 2], [1, 2]].some(([v, w]) => { const [[a0, a1], [b0, b1]] = [joint[v], joint[w]]; return a0 && a1 && b0 && b1 && a0.m !== a1.m && b0.m !== b1.m && perfect(a1, b1) && perfect(a1, b1) === perfect(a0, b0); });
-  if (parallel || awkward || end.root !== 0 || mod(by, BAR * (p.triple ? 1.5 : 1))) return p;
+  if (parallel || awkward || end.root !== 0 || mod(by, BAR * p.long)) return p;
   const late = <T extends { at: number }>(x: T): T => ({ ...x, at: x.at + by });
   const twice = (l: LineNote[]) => [
     ...slice(l, 0, to), ...slice(l, from, to).map((n) => ({ ...n, start: n.start + to })), ...slice(l, to, p.beats).map((n) => ({ ...n, start: n.start + to + by })),
@@ -511,9 +512,9 @@ function hemiola<T extends { list: Draft[]; parts: Part[] }>(d: T): T {
 export const craft = { versions: 6 };
 /** Voices, figures and viola for a row of chords; null where the rules allow no way. `bent`: better a broken rule than nothing. */
 function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: Form, s: Pick<PhraseSettings, 'decoration' | 'four'> & { leaps?: boolean }, r: Random, bent = false): Phrase | null {
-  // the figures tell the metre; a bar of three crotchets has one harmony
-  const triple = s.decoration !== 'none' && d.list.every((x) => x.chord.dur % 1 === 0) && r() < 0.4;
-  if (triple && r() < HEMIOLA) d = hemiola(d);
+  // the figures tell the metre
+  const { metre, long } = s.decoration === 'none' ? { metre: '4/4' as const, long: 1 } : chooseMetre(d.list.map((x) => x.chord.dur), r);
+  if (metre === '3/4' && r() < HEMIOLA) d = hemiola(d);
   const lively = s.decoration === 'upper' || s.decoration === 'both', lifts = lively ? arcs(d.list.length, r) : undefined;
   const list = s.four ? slots(d.list.map((x) => ({ ...x, chord: x.block < 0 ? withoutSeventh(x.chord, x.key) : x.chord })), form, s.leaps ? r : undefined, lifts).map((x) => ({ ...x, four: true })) : slots(d.list, form, s.leaps ? r : undefined, lifts);
   // two different chords in a row, and a playable bass
@@ -521,15 +522,14 @@ function compose(d: { list: Draft[]; parts: Part[]; end: SpelledKey }, form: For
   if (!bent && list.some((x, i) => i && x.block !== list[i - 1].block && x.chord.root === list[i - 1].chord.root && x.key === list[i - 1].key && x.bass.l === list[i - 1].bass.l && !x.chord.bassDissonant)) return null;
   const way = search(list, bent, lively);
   if (!way) return null;
-  const long = triple ? 1.5 : 1;
   let at = 0;
-  const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
+  const harmonies = list.map((x, i): Harmony => { const h = { ...x.chord, dur: metre === '3/4' && x.chord.dur === 0.5 ? (at % 1.5 ? 0.5 : 1) : x.chord.dur * long, key: x.key, voices: [x.bass, ...way[i]] as Harmony['voices'], at }; at += h.dur; return h; });
   const plain = toLines(harmonies);
   // several versions, and the one most like Vivaldi is played
   const memo: Memo = new Map();
-  const versions = Array.from({ length: s.decoration === 'none' ? 0 : lively ? craft.versions : 1 }, () => decorate(harmonies, d.parts, s.decoration, form, triple, r, memo)!);
-  const lines = versions.length < 2 ? versions[0] ?? plain : versions.map((x) => ({ x, like: likeness(x, form, triple) })).reduce((a, b) => (b.like > a.like ? b : a)).x;
-  let phrase: Phrase = { form, triple, key: d.list[0].key, end: d.end, parts: d.parts, harmonies, plain, lines, beats: at };
+  const versions = Array.from({ length: s.decoration === 'none' ? 0 : lively ? craft.versions : 1 }, () => decorate(harmonies, d.parts, s.decoration, form, metre, r, memo)!);
+  const lines = versions.length < 2 ? versions[0] ?? plain : versions.map((x) => ({ x, like: likeness(x, form, metre) })).reduce((a, b) => (b.like > a.like ? b : a)).x;
+  let phrase: Phrase = { form, metre, long, key: d.list[0].key, end: d.end, parts: d.parts, harmonies, plain, lines, beats: at };
   if (s.four) {
     const notes = violaNotes(harmonies, phrase.plain, phrase.lines);
     harmonies.forEach((h, i) => (h.viola = notes[i]));
@@ -585,7 +585,7 @@ export function makePhrase(s: PhraseSettings, form: Form, minor: boolean, r: Ran
 
 /** The bar lines, counted from a time in the passage. */
 export const barLines = (p: Phrase, from: number): number[] => {
-  const long = p.triple ? 1.5 : 2;
+  const long = measureOf(p).bar;
   return Array.from({ length: Math.ceil(p.beats / long) + 1 }, (_, i) => i * long - from);
 };
 

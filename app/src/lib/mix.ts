@@ -5,6 +5,7 @@ import { rightHand, type Continuo } from './ensemble';
 import type { LineNote } from './models';
 import type { Decoration } from './diminution';
 import type { Phrase } from './phrases';
+import { METRES, measureOf, metreOf, type Metre } from './metre';
 import { nextRoom } from './room';
 import { dissonances } from './score';
 import { pitch, SEQUENCES } from './sequences';
@@ -135,13 +136,16 @@ function trilled(n: LineNote): LineNote[] {
  * Articulation and stress: repeated and leaping crotchets and quavers are detached, as bows and quills do; semiquavers stay bound.
  * Bar lines weigh most, then the middle of the bar, then crotchets. The written lengths are kept.
  */
-export function phrased(lines: LineNote[], triple = false): LineNote[] {
-  const all = lines.flatMap(trilled);
+export function phrased(lines: LineNote[], metre: Metre = '4/4'): LineNote[] {
+  const all = lines.flatMap(trilled), { bar, beat, family, pace } = METRES[metre];
   return all.map((n, i) => {
-    const next = all.slice(i + 1).find((x) => x.role === n.role), apart = next && Math.abs(next.l - n.l) !== 1;
-    const gate = !apart || n.quick ? 1 : n.dur < 0.2 ? 0.85 : n.dur < 0.3 ? 0.58 : n.dur > 0.45 && n.dur < 0.55 ? 0.7 : 1;
+    // what is detached depends on the tempo of the metre
+    const long = n.dur * pace, next = all.slice(i + 1).find((x) => x.role === n.role), apart = next && Math.abs(next.l - n.l) !== 1;
+    const gate = !apart || n.quick ? 1 : long < 0.2 ? 0.85 : long < 0.31 ? 0.58 : long > 0.45 && long < 0.55 ? 0.7 : 1;
     const at = (t: number) => Math.abs(n.start / t - Math.round(n.start / t)) < 1e-6;
-    const stress = at(triple ? 1.5 : 2) ? 1.34 : !triple && at(1) ? 1.16 : at(0.5) ? 1 : at(0.25) ? 0.79 : 0.7;
+    const stress = beat === 6
+      ? at(bar) ? (family === 'eight' ? 1.26 : 1.34) : at(0.75) ? 1.14 : at(0.25) ? 0.82 : 0.7
+      : at(bar) ? 1.34 : family === 'common' && at(1) ? 1.16 : at(0.5) ? 1 : at(0.25) ? 0.79 : 0.7;
     return { ...n, gate, level: (n.level ?? 1) * stress * LOUDER };
   });
 }
@@ -192,8 +196,9 @@ const FRESH = 1.4, BREATHE = 0.78;
  * Players show how motifs belong together. For each bar the motif of the top voice is compared with the one before: all
  * grow or ease with a sequence, soften where it is repeated, and begin anew where another one enters.
  */
-export function gestures(lines: LineNote[], parts: number[], triple = false): LineNote[] {
-  const size = triple ? 1.5 : 2, top = lines.filter((n) => n.role === 'top' && !n.quick).sort((a, b) => a.start - b.start), bars = new Map<number, LineNote[]>();
+export function gestures(lines: LineNote[], parts: number[], metre: Metre = '4/4'): LineNote[] {
+  // two bars of 3/8 are heard together
+  const size = Math.max(1.5, METRES[metre].bar), top = lines.filter((n) => n.role === 'top' && !n.quick).sort((a, b) => a.start - b.start), bars = new Map<number, LineNote[]>();
   for (const n of top) { const i = Math.floor(n.start / size + 1e-6); bars.set(i, [...(bars.get(i) ?? []), n]); }
   const add = new Map<number, number>(), fresh = new Set<number>(), short = new Set<LineNote>();
   let before: { rhythm: string; way: string; high: number; first: number } | null = null, db = 0;
@@ -237,13 +242,13 @@ const BOWINGS = [[], [1, 3], [1]];
  * What players add to the notes: lines grow and come back, a dissonance on the beat weighs and its resolution is
  * light, some semiquavers of a solo that move by step are bound, the last notes ring. The tempo stays strict.
  */
-export function expressive(lines: LineNote[], parts: number[], form: Phrase['form'], r: () => number = Math.random): LineNote[] {
+export function expressive(lines: LineNote[], parts: number[], form: Phrase['form'], r: () => number = Math.random, beat = 0.5): LineNote[] {
   const end = Math.max(...lines.map((n) => n.start + n.dur)), part = (n: LineNote) => parts.findLastIndex((t) => t <= n.start + 1e-6);
   const near = (a: number, b: number) => Math.abs(a - b) < 1e-6, on = (t: number, unit: number) => near(t / unit, Math.round(t / unit));
-  const bowing = parts.map(() => BOWINGS[Math.floor(r() * BOWINGS.length)]);
+  const bowing = parts.map(() => BOWINGS[Math.floor(r() * BOWINGS.length)].concat(beat > 0.5 ? [5] : []));
   const weight = new Map<LineNote, number>(), voices = [...new Set(lines.map((n) => n.role))].map((role) => lines.filter((n) => n.role === role).sort((a, b) => a.start - b.start));
   const next = new Map(voices.flatMap((v) => v.slice(1).map((n, i) => [v[i], n] as const))), last = new Map([...next].map(([a, b]) => [b, a]));
-  for (const t of new Set(lines.filter((n) => on(n.start, 0.5)).map((n) => n.start))) {
+  for (const t of new Set(lines.filter((n) => on(n.start, beat)).map((n) => n.start))) {
     const now = lines.filter((n) => n.start < t + 1e-6 && n.start + n.dur > t + 1e-6), bass = now.find((n) => n.role === 'bass');
     if (!bass) continue;
     for (const n of dissonances(bass, now.filter((x) => x !== bass))) {
@@ -256,7 +261,7 @@ export function expressive(lines: LineNote[], parts: number[], form: Phrase['for
   return lines.map((n) => {
     const i = part(n), from = parts[i], to = parts[i + 1] ?? end, way = (n.start - from) / (to - from), before = last.get(n);
     const force = (i === parts.length - 1 ? CLOSE * way : LINE * Math.sin(Math.PI * way)) + (weight.get(n) ?? 0) + CALM, shown = Math.round(force * 10) / 10;
-    const place = Math.round((n.start % 0.5) / 0.125);
+    const place = Math.round((n.start % beat) / 0.125);
     const slur = form === 'solo' && n.role === 'top' && !n.quick && near(n.dur, 0.125) && on(n.start, 0.125) && bowing[i].includes(place)
       && !!before && near(before.start + before.dur, n.start) && Math.abs(before.l - n.l) === 1;
     return { ...n, force: shown, level: (n.level ?? 1) * factor(force + ROOM), ...(n.hand ? { hand: { ...n.hand, level: (n.hand.level ?? 1) * factor(ROOM) } } : {}), ...(slur ? { slur } : {}), ...(near(n.start + n.dur, end) ? { ring: true } : {}) };
@@ -309,7 +314,7 @@ const SOFTEST = -9;
 export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensemble: boolean, r: () => number = Math.random): LineNote[] {
   const parts = p.parts.map((y) => ({ from: p.harmonies[y.from].at, inner: p.form === 'solo' && (SEQUENCES as readonly string[]).includes(y.id) }));
   const upper = decoration === 'upper' || decoration === 'both';
-  let lines = decoration === 'none' ? p.lines : textured(shaped(phrased(p.lines, p.triple)), parts.map((y) => y.from));
+  let lines = decoration === 'none' ? p.lines : textured(shaped(phrased(p.lines, metreOf(p))), parts.map((y) => y.from));
   // now and then a bassoon solo; in about half of its sequences only high strings accompany
   const solo = ensemble && upper && s.bassoon && p.form === 'solo' && r() < 0.4
     ? soloBassoon(realised(continuo(lines, s.continuo === 'viola' ? 'harpsichord' : s.continuo, parts.map((y) => ({ ...y, inner: false })), true, r), p, r), parts.map((y) => y.from), parts.map((y) => y.inner && (s.continuo === 'viola' || r() < 0.5)))
@@ -332,7 +337,7 @@ export function arrange(p: Phrase, s: MixSettings, decoration: Decoration, ensem
   }
   if (ensemble && s.bassoon && !solo) lines = joined(lines, parts.map((y) => y.from), r);
   if (ensemble) lines = melodic(lines, p.form);
-  if (decoration !== 'none') lines = leaning(gestures(expressive(lines, parts.map((y) => y.from), p.form, r), parts.map((y) => y.from), p.triple), p);
+  if (decoration !== 'none') lines = leaning(gestures(expressive(lines, parts.map((y) => y.from), p.form, r, measureOf(p).beat / 8), parts.map((y) => y.from), metreOf(p)), p);
   // what comes a second time is an echo
   if (s.dynamics) for (const y of p.parts.filter((x) => x.again)) {
     const from = p.harmonies[y.from].at - 1e-6, last = p.harmonies[y.to - 1];

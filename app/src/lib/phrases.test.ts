@@ -1,7 +1,7 @@
 import { alteration } from './score';
 import { describe, expect, it } from 'vitest';
 import { DECORATIONS } from './diminution';
-import { BAR, DEFAULT_PHRASES, excerpt, homeKey, makePhrase, noteName, phraseRound, spelledKeyName, type Phrase, type PhraseSettings } from './phrases';
+import { BAR, DEFAULT_PHRASES, craft, excerpt, homeKey, makePhrase, noteName, phraseRound, spelledKeyName, type Phrase, type PhraseSettings } from './phrases';
 import { SEQUENCES, mod, startsOf, type Pitch, type SequenceId } from './sequences';
 
 /** repeatable random numbers */
@@ -65,7 +65,7 @@ describe('phrases', () => {
   it('whole ritornellos differ in their build, and repeats end where they began', () => {
     let twice = 0, halves = 0, echoes = 0;
     for (let i = 0; i < 60; i++) {
-      const p = makePhrase(set({ models: [...SEQUENCES], decoration: 'both', whole: true }), 'tutti', i % 2 === 0, random(i * 7919 + 1))!, long = p.triple ? 1.5 : 1, bar = BAR * long;
+      const p = makePhrase(set({ models: [...SEQUENCES], decoration: 'both', whole: true }), 'tutti', i % 2 === 0, random(i * 7919 + 1))!, long = p.long, bar = BAR * long;
       halves += Number(p.parts.some((x) => x.id === 'half'));
       echoes += Number(p.parts.some((x) => x.id === 'confirm'));
       expect(p.beats / bar).toBeGreaterThanOrEqual(6);
@@ -108,13 +108,13 @@ describe('phrases', () => {
       const part = x.p.parts.find((y) => y.id === id);
       if (!part) continue;
       const chords = x.p.harmonies.slice(part.from, part.to), tonic = chords.pop()!;
-      const long = x.p.triple ? 1.5 : 1;
+      const long = x.p.long;
       expect(mod(tonic.at, BAR * long), where(x, tonic.at)).toBe(0);
       let dominant = 0;
       while (chords.at(-1)?.root === 4) dominant += chords.pop()!.dur;
       // a hurried close has harmonies on the quavers
-      // a hemiola in 3/4 gives it two of its three beats
-      expect([long / 4, long / 2, long, 2 * long, ...(x.p.triple ? [2] : [])], where(x, tonic.at)).toContain(dominant);
+      // a hemiola in 3/4 gives it two of its three beats, and two harmonies share such a bar unevenly
+      expect([long / 4, long / 2, long, 2 * long, ...(x.p.metre === '3/4' ? [0.5, 1, 2] : [])], where(x, tonic.at)).toContain(dominant);
     }
   });
   it('diminutions keep the harmony on its beat and make no parallels between neighbouring notes', () => {
@@ -207,15 +207,18 @@ describe('phrases', () => {
   });
   it('some cadences in 3/4 are hemiolas: three harmonies of two crotchets, then the close on the beat', () => {
     let found = 0;
-    for (let i = 0; i < 150; i++) {
+    const was = craft.versions;
+    craft.versions = 1;
+    for (let i = 0; i < 400; i++) {
       const p = makePhrase(set({ decoration: 'both', models: [...SEQUENCES] }), 'tutti', i % 2 === 0, random(i))!, part = p.parts.find((x) => x.id === 'cadence')!;
       const last = p.harmonies.slice(part.to - 4, part.to);
-      if (!p.triple || !last.slice(0, 3).every((h) => Math.abs(h.dur - 1) < 1e-6)) continue;
+      if (p.metre !== '3/4' || !last.slice(0, 3).every((h) => Math.abs(h.dur - 1) < 1e-6)) continue;
       found++;
       expect(mod(last[3].at + 1e-6, 3)).toBeCloseTo(0, 4);
       expect(last[1].voices[0].m % 12).toBe(last[2].voices[0].m % 12);
     }
-    expect(found).toBeGreaterThan(1);
+    craft.versions = was;
+    expect(found).toBeGreaterThan(2);
   });
   it('cuts out chords', () => {
     const { p } = all[0];

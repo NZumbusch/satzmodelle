@@ -93,8 +93,8 @@ follow from that and from feedback while using it on a tablet.
   lengthened. Sequences may start on either half, which is good practice; the harmonic rhythm is not shaped further.
 - **A sequence enters only where it is prepared.** No parallel fifths or octaves, dissonances are prepared and
   resolved. Diminutions come in levels and can be taken away afterwards.
-- **Rhythms, contours and their order are counted, not invented.** Half bars of 139 fast movements (opp. 6 and 8 and
-  some 70 further concertos) give the rhythms, what follows what, how two bars are built (ABAB, AABC …) and the shapes relative to the chord. Only rhythms that
+- **Rhythms, contours and their order are counted, not invented.** Half bars of some 220 fast movements (opp. 6 and 8 and
+  some 100 further concertos) give the rhythms, what follows what, how two bars are built (ABAB, AABC …) and the shapes relative to the chord. Only rhythms that
   occur in at least three movements are used, and only shapes of half a bar: no phrase of a piece is in the app. Notes may
   reach over the half bar.
 - **A passage has a theme.** The opening states it, sequences often take up its beginning or its end, other parts contrast.
@@ -102,6 +102,9 @@ follow from that and from feedback while using it on a tablet.
   movements of Vivaldi scored 0.89 (tutti) and 0.86 (solo) before, and about 0.53 and 0.50 now; 0.5 would mean that it cannot tell.
   It only knows the 20 things it looks at, and the passages are chosen by the same things: a check, not a proof.
   The rules of voice leading always come first.
+- **The metres come as often as in Vivaldi**: about 65 % common time, 17 % 3/4, 14 % 3/8, the rest 12/8, 9/8 and 6/8, as counted in
+  the fast movements. Each family of metres has its own figures, accents, tempo and critic. A harmony that fills half a bar of common
+  time fills a bar of 3/4, 3/8 or 9/8; two that share it get two crotchets and one in 3/4, or a bar each in 3/8. The score shows the metre.
 - **Cadences in 3/4 may be hemiolas**: three harmonies of two crotchets, with the fourth and sixth on the dominant.
 - **Diminutions are motifs, not decoration of single notes.** A part keeps one or two figures, the middle voice answers
   or accompanies, and tuttis and solos have their own: repeated notes and broken chords, octaves in the bass; in solos
@@ -112,7 +115,7 @@ follow from that and from feedback while using it on a tablet.
   Now and then the bass has the semiquavers and the violins go in quavers.
   How often each voice repeats notes, steps and leaps was compared with them and with RV 156, 393, 395, 397 and 577.
   Dotted quavers with two quick notes and swift scales are rare guests, as in op. 8.
-  Some solos have triplets, never in 3/4, and a part that begins with them keeps them.
+  Some solos have triplets, and a part that begins with them keeps them.
 - **Figures lead into each other**: of several motifs that fit, the one that reaches the next harmony mostly by step is taken. In the solos
   of opp. 6 and 8 about 45 % of the figures do so and 12 % leap a fourth or fifth. Within a part the pace stays, and neighbouring
   parts contrast in pace or in kind (steps, broken chords, repeated notes). Some figures begin after a rest, like an upbeat.
