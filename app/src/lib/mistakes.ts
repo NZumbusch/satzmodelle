@@ -1,6 +1,6 @@
 // Why an answer was wrong, not only that it was: a modulation that was missed although every note was right is another
 // problem than a wrong note. Every exercise says what it can tell from the solution; the causes are the same everywhere (pure, tested).
-import { RAISED, check, measured, noteDegree, type Answer, type Question } from './degrees';
+import { RAISED, check, earliest, measured, noteDegree, type Answer, type Question } from './degrees';
 import type { HearingKind } from './levels';
 import { FAMILY_IDS, familyOf, groupOf, type ModelId } from './models';
 import { goalId, noteName, relatedKey, type Harmony } from './phrases';
@@ -15,7 +15,7 @@ export const isCause = (x: string): x is Cause => (CAUSES as readonly string[]).
 /** An occasion for a mistake, and whether it was avoided. `given`: "right>given", to practise just these two. */
 export interface Chance { id: Cause; ok: boolean; given?: string }
 /** What can be said about one wrong answer. */
-export interface Said { id: Cause; /** first chord it is about, from 0 */ at: number; /** a note that tells the modulation */ sign?: { note: string; at: number }; /** the numbers in the old key and in the new one */ from?: number[]; to?: number[]; /** by how many steps everything is shifted, up or down */ by?: number }
+export interface Said { id: Cause | 'early' | 'late'; /** first chord it is about, from 0 */ at: number; /** a note that tells the modulation */ sign?: { note: string; at: number }; /** the numbers in the old key and in the new one */ from?: number[]; to?: number[]; /** by how many steps everything is shifted, up or down */ by?: number }
 export interface Judged { why: Chance[]; /** notes whose number says something about the ear for degrees; false: counted in another key */ counts: boolean[]; said?: Said }
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
@@ -53,9 +53,16 @@ export function judgeProgression(asked: Question, a: Answer, modulation: boolean
   const target = q.target ? q.target - 1 : 0, given = a.target ? a.target - 1 : 0, from = q.newFrom ?? n;
   const inKey = (k: SpelledKey) => (i: number) => same(a.degrees[i], noteDegree(k, bass[i]), k.minor);
   const after = q.accepted.map((_, i) => i).slice(from);
-  const oldkey = modulation && !!target && after.every((i) => !r.degrees[i] && inKey(home)(i));
+  // the new key was found, but a chord or more too late: these are still counted in the old one
+  const late = modulation && r.target && !r.place && a.from! > from ? after.filter((i) => i < a.from!) : [];
+  const missed = late.length ? late : after;
+  const oldkey = modulation && !!target && missed.every((i) => !r.degrees[i] && inKey(home)(i));
   // the notes are right, only counted from another 1
-  if (oldkey || (modulation && !r.target && given && after.every(inKey(relatedKey(home, given))))) after.forEach((i) => (counts[i] = r.degrees[i]));
+  if (oldkey) missed.forEach((i) => (counts[i] = r.degrees[i]));
+  else if (modulation && !r.target && given && after.every(inKey(relatedKey(home, given)))) after.forEach((i) => (counts[i] = r.degrees[i]));
+
+  // counted in the new key too early: the note is right in that key
+  if (!r.place && a.from! < from) for (let i = a.from!; i < from; i++) if (inKey(relatedKey(home, target))(i)) counts[i] = r.degrees[i];
 
   const wrong = q.accepted.map((_, i) => !r.degrees[i] && counts[i]);
   // three or more notes with the right movement at the wrong place
@@ -81,8 +88,8 @@ export function judgeProgression(asked: Question, a: Answer, modulation: boolean
   if (q.told) why.splice(0, why.length, ...why.filter((x) => !['missed', 'quality', 'wronggoal'].includes(x.id)));
   const tell = target ? telltale(home, harmonies, from) : undefined;
   const failed = why.find((x) => !x.ok)?.id;
-  const said: Said | undefined = !failed ? undefined
-    : failed === 'oldkey' ? { id: failed, at: from, sign: tell, from: after.map((i) => a.degrees[i]!), to: after.map((i) => q.accepted[i][0]) }
+  const said: Said | undefined = !failed ? (r.place ? undefined : { id: a.from! < from ? 'early' : 'late', at: a.from! < from ? earliest(q) : from, sign: a.from! < from ? undefined : tell })
+    : failed === 'oldkey' ? { id: failed, at: from, sign: tell, from: missed.map((i) => a.degrees[i]!), to: missed.map((i) => q.accepted[i][0]) }
     : failed === 'missed' || failed === 'wronggoal' || failed === 'quality' ? { id: failed, at: from, sign: tell }
     : failed === 'staying' ? { id: failed, at: n - 1 }
     : failed === 'shifted' ? { id: failed, at: shifted, by: off(shifted) > 3 ? off(shifted) - 7 : off(shifted) }

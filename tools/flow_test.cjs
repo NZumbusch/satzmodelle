@@ -407,8 +407,23 @@ const tests = {
     await button(p, '10 Aufgaben starten').click();
     assert.equal(await button(p, 'Prüfen').isDisabled(), true);
     for (const d of ['1', '4', '5', '6', '1']) await button(p, `Stufe ${d}`).click();
-    assert.equal(await button(p, 'Prüfen').isDisabled(), true, 'the modulation is still open');
-    await button(p, 'nach V').click();
+    assert.equal(await button(p, 'Prüfen').isDisabled(), false, 'no question left that would tell about a modulation');
+    // the new key begins in the list of degrees, in a line of its own
+    await button(p, 'Akkord 4: 6').click();
+    await button(p, 'Ab Akkord 4 neue Tonart').click();
+    await p.getByRole('button', { name: /^nach V, / }).click();
+    assert.equal(await p.locator('.lines .slots').count(), 2);
+    assert.equal(await p.locator('.lines .slots').nth(1).locator('.slot').count(), 2);
+    await p.getByRole('button', { name: /^Akkord 3 in .+ zählen$/ }).click();
+    assert.equal(await p.locator('.lines .slots').nth(1).locator('.slot').count(), 3);
+    await p.getByRole('button', { name: /^Akkord 3 in .+ zählen$/ }).click();
+    assert.equal(await p.locator('.lines .slots').nth(1).locator('.slot').count(), 2);
+    await p.getByRole('button', { name: /^Doch in .+ bleiben$/ }).click();
+    assert.equal(await p.locator('.lines .slots').count(), 1);
+    await button(p, 'Akkord 4: 6').click();
+    await button(p, 'Ab Akkord 4 neue Tonart').click();
+    await p.getByRole('button', { name: /^nach V, / }).click();
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '1.png'), fullPage: true });
     await button(p, 'Prüfen').click();
     assert.match(await p.getByRole('status').innerText(), /Bleibt in|Moduliert nach/);
     assert.match((await bassOf(p)).join(), /^[1-7=,]+$/);
@@ -435,7 +450,6 @@ const tests = {
       assert.equal(await p.locator('.score').count(), 0);
       const slots = await p.locator('.slot').count();
       for (let k = 0; k < slots; k++) await button(p, 'Stufe 1').click();
-      await button(p, 'nein').click();
       await button(p, 'Prüfen').click();
       assert.equal(await p.locator('.score').count(), 1);
       await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
@@ -528,7 +542,6 @@ const tests = {
         if (!d.alter) await button(p, `Stufe ${d.step}`).click();
         else { await button(p, `Stufe ${d.step}`).click({ button: 'right' }); await p.getByRole('button', { name: `Stufe ${d.alter > 0 ? '♯' : '♭'}${d.step}`, exact: true }).click(); }
       }
-      await button(p, 'nein').click();
       await button(p, 'Prüfen').click();
       if (old.away) { missed++; await p.getByRole('status').getByText(/Deine Töne stimmen, nur zählst du weiter in/).waitFor(); tested++; if (process.env.SHOT && tested === 1) await p.screenshot({ path: process.env.SHOT.replace('.png', '-1.png'), fullPage: true }); }
       else await p.getByText(/^Richtig/).waitFor();
@@ -544,7 +557,9 @@ const tests = {
     await button(p, 'Gezielt üben: In der alten Tonart weitergezählt').click();
     await p.getByText('Aufgabe 1 von 8').waitFor();
     await p.getByText(/^Diese Folge moduliert nach/).waitFor();
-    assert.equal(await button(p, 'nein').count(), 0);
+    await p.locator('.slot').nth(3).click();
+    await p.getByRole('button', { name: /^Ab Akkord 4 in / }).click();
+    assert.equal(await p.locator('.lines .slots').count(), 2);
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-4.png'), fullPage: true });
   },
 

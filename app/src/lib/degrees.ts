@@ -290,18 +290,41 @@ export function lastChord(p: Phrase): { minor: boolean; old: 'home' | 'one' | 's
   return { minor: p.end.minor, old: p.end.pc === p.key.pc ? 'home' : has(0) ? 'one' : has(6) ? 'seven' : 'neither' };
 }
 
-export interface Answer { degrees: (number | null)[]; target: number | null }
-export const emptyAnswer = (q: Question): Answer => ({ degrees: q.accepted.map(() => null), target: q.told ? q.target : null });
+/** `from`: the first chord counted in the new key; null: none; missing in rounds from before it was asked. */
+export interface Answer { degrees: (number | null)[]; target: number | null; from?: number | null }
+export const emptyAnswer = (q: Question): Answer => ({ degrees: q.accepted.map(() => null), target: q.told ? q.target : null, from: null });
 
 /** The reading an answer is measured by: the one whose key was named. */
 export const measured = (q: Question, a: Answer): Question => (q.also && a.target === q.also.target ? { ...q, ...q.also } : q);
 
+/** The earliest chord from which one can count in the new key: from there on every chord belongs to it, and only the first ones to both. */
+export function earliest(q: Question): number {
+  const from = q.newFrom ?? q.accepted.length;
+  if (!q.phrase || q.newFrom === undefined) return from;
+  const to = relatedKey(q.phrase.key, q.target - 1), own = new Set([0, 1, 2, 3, 4, 5, 6].map((i) => mod12(pitch(to, i).m)));
+  let first = from - 1;
+  while (first > 1 && q.phrase.harmonies[first - 1].voices.every((v) => own.has(mod12(v.m)))) first--;
+  return first;
+}
+
 export function check(asked: Question, a: Answer, modulation: boolean) {
-  const q = measured(asked, a);
+  const q = measured(asked, a), n = q.accepted.length;
   const minorAt = (i: number) => (q.newFrom !== undefined && i >= q.newFrom ? targetKey(q.key, q.target).minor : q.key.minor);
   // in major nobody means another note by ♯7 than the leading note
   const meant = (d: number, i: number) => (d === RAISED + 7 && !minorAt(i) ? 7 : d);
-  const degrees = q.accepted.map((ok, i) => a.degrees[i] !== null && ok.includes(meant(a.degrees[i]!, i)));
-  const target = !modulation || a.target === q.target;
-  return { degrees, target, all: target && degrees.every(Boolean) };
+  const target = !modulation || (a.target ?? 0) === q.target;
+  // where the new key begins is only looked at when it is the right one
+  const placed = modulation && target && q.newFrom !== undefined && a.from != null && !!q.phrase, first = placed ? earliest(q) : n;
+  const place = !placed || (a.from! >= first && a.from! <= q.newFrom!);
+  /** right on the line it was written on: the common chord has one number in the old key and one in the new key */
+  const fits = (i: number) => {
+    const ok = q.accepted[i];
+    if (!placed || i >= q.newFrom!) return ok;
+    if (i < a.from!) return [ok[0]];
+    if (i === q.newFrom! - 1) return [ok.at(-1)!];
+    const d = noteDegree(relatedKey(q.phrase!.key, q.target - 1), q.phrase!.harmonies[i].voices[0]);
+    return i >= first ? [d, d % 10] : ok;
+  };
+  const degrees = q.accepted.map((_, i) => a.degrees[i] !== null && fits(i).includes(meant(a.degrees[i]!, i)));
+  return { degrees, target, place, all: target && place && degrees.every(Boolean) };
 }

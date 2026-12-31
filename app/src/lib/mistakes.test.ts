@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DEGREES, check, makeRound, noteDegree, type Answer, type DegreeSettings, type Question } from './degrees';
+import { DEFAULT_DEGREES, check, earliest, makeRound, noteDegree, type Answer, type DegreeSettings, type Question } from './degrees';
 import { DRILL, PLAIN, drillModels, drillRound, drillSetup, kindOf } from './drills';
 import { DEFAULT_LEVELS, setupFor, type Drill, type HearingSetup } from './levels';
 import { CAUSES, judgeProgression, judgeWhere, whyOf } from './mistakes';
@@ -193,3 +193,26 @@ describe('ordinary rounds lean towards the mistakes', () => {
   });
 });
 function progressionTo(target: number) { return makeRound({ ...hard, mode: 'major' }, random(6), 40).find((q) => q.target === target)!; }
+
+describe('the place of the new key', () => {
+  it('names a chord counted in the old key too long, and one counted in the new key too early', () => {
+    let late = 0, early = 0;
+    for (const q of makeRound({ ...hard, leaps: false, length: 6 }, random(12), 60).filter((y) => y.newFrom !== undefined)) {
+      const at = q.newFrom!, bass = q.phrase!.harmonies.map((h) => h.voices[0]), degrees = q.accepted.map(([d]) => d);
+      const old = noteDegree(q.phrase!.key, bass[at]);
+      if (old < 10 && old !== degrees[at]) {
+        const j = judgeProgression(q, { degrees: degrees.map((d, i) => (i === at ? old : d)), target: q.target, from: at + 1 }, true, false);
+        expect(j.said).toMatchObject({ id: 'oldkey', from: [old], to: [degrees[at]] });
+        expect(j.counts[at]).toBe(false);
+        late++;
+      }
+      const first = earliest(q), to = relatedKey(q.phrase!.key, q.target - 1);
+      if (first > 1) {
+        const j = judgeProgression(q, { degrees: degrees.map((d, i) => (i >= first - 1 ? noteDegree(to, bass[i]) % 10 : d)), target: q.target, from: first - 1 }, true, false);
+        expect(j.said?.id).toBe('early');
+        early++;
+      }
+    }
+    expect(Math.min(late, early)).toBeGreaterThan(3);
+  });
+});

@@ -1,9 +1,9 @@
 <script lang="ts">
   // A round of degrees: single bass notes, chords or progressions after a cadence.
   import { onDestroy, onMount } from 'svelte';
-  import Choice from './Choice.svelte';
   import DegreeKeys from './DegreeKeys.svelte';
   import Info from './Info.svelte';
+  import KeyLines from './KeyLines.svelte';
   import PhraseScore from './PhraseScore.svelte';
   import PlayBar from './PlayBar.svelte';
   import RoundEnd from './RoundEnd.svelte';
@@ -11,7 +11,7 @@
   import Verdict from './Verdict.svelte';
   import WhySaid from './WhySaid.svelte';
   import type { Sound } from '../lib/cadence';
-  import { ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, measured, nextDegree, paceOf, targetKey, targets, type Answer, type Question } from '../lib/degrees';
+  import { ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, measured, nextDegree, paceOf, targetKey, type Answer, type Question } from '../lib/degrees';
   import { drillRound } from '../lib/drills';
   import { keyName } from '../lib/keys';
   import type { Difficulty, HearingSetup } from '../lib/levels';
@@ -22,7 +22,7 @@
   import { spelled } from '../lib/models';
   import { comeBack } from '../lib/need';
   import { noteOf, withBass } from '../lib/ownbass';
-  import { excerpt, goalId, spelledKeyName } from '../lib/phrases';
+  import { excerpt, goalId, relatedKey, spelledKeyName } from '../lib/phrases';
   import { tally, type HearingRound } from '../lib/rounds';
   import type { Run } from '../lib/running';
   import { lib, saveSettings, settings, t } from '../lib/state.svelte';
@@ -35,13 +35,13 @@
   const u = $derived(setup.degrees), beat = $derived(paceOf(u));
   // svelte-ignore state_referenced_locally
   const kind = setup.degrees.kind;
-  let slot = $state(0);
+  let slot = $state(0), asking = $state(false);
   /** in the solution: the bass louder than the rest */
   let front = $state(false), plain = $state(false);
 
   // svelte-ignore state_referenced_locally
   const round = new Round<Question, Answer>({
-    kind, level, setup, key: (x) => x.key, auto: true, opened: () => { slot = Math.max(0, round.a?.degrees.indexOf(null) ?? 0); front = plain = false; },
+    kind, level, setup, key: (x) => x.key, auto: true, opened: () => { slot = Math.max(0, round.a?.degrees.indexOf(null) ?? 0); front = plain = asking = false; },
     music: (x, solved) => {
       const loud = solved && front;
       if (!x.phrase) return { sounds: x.chords.map((notes, i): Sound => ({ notes, front: loud, seconds: i === x.chords.length - 1 ? 2.2 : 1.3 })) };
@@ -52,12 +52,16 @@
   const q = $derived(round.q), a = $derived(round.a), checked = $derived(round.checked);
   const modulation = $derived(kind === 'progression' && u.modulation);
   const result = $derived(q && a ? check(q, a, modulation) : null);
-  const complete = $derived(!!a && a.degrees.every((d) => d !== null) && (!modulation || a.target !== null));
+  const complete = $derived(!!a && a.degrees.every((d) => d !== null) && (!q?.told || a.from != null));
   // a modulation can bring in any degree
   const choices = $derived(kind === 'progression' ? bassDegrees(modulation ? { ...u, degrees: ALL } : u) : u.degrees);
   /** a bass note as a number, a chord as a Roman numeral */
   const name = (d: number) => (kind === 'chord' ? ROMAN[d] : degreeName(d));
-  const listed = (x: number[][]) => x.map((y) => y.map(name).join('=')).join(' – ');
+  /** a reading as it is written: the numbers of each key behind its name */
+  function listed(x: Question) {
+    const from = x.newFrom ?? x.accepted.length, row = (key: string, list: number[]) => `${key}: ${list.map(name).join(' – ')}`;
+    return [row(keyName(x.key), x.accepted.slice(0, from).map((y) => y[0])), ...(x.target ? [row(keyName(targetKey(x.key, x.target)), x.accepted.slice(from).map((y) => y[0]))] : [])].join(', ');
+  }
 
   onMount(() => (run ? round.resume(run) : start()));
   onDestroy(silence);
@@ -86,7 +90,7 @@
     if (!q?.phrase || !a || !result) return;
     const m = measured(q, a), home = q.phrase.key ?? spelled(q.key), to = m === q ? q.phrase.end : q.phrase.harmonies.at(-1)!.key, lines = excerpt(q.phrase, 0, q.phrase.harmonies.length, false);
     sound({ lines: withBass(lines, q.phrase.harmonies.map((h, i) => {
-      const k = m.newFrom !== undefined && i >= m.newFrom ? to : home, d = a.degrees[i]!;
+      const k = a.from !== undefined ? (a.target && i >= (a.from ?? Infinity) ? relatedKey(home, a.target - 1) : home) : m.newFrom !== undefined && i >= m.newFrom ? to : home, d = a.degrees[i]!;
       return { from: h.at, to: h.at + h.dur, given: result.degrees[i] ? null : noteOf(k, d, !u.leaps) };
     })), beat });
   }
@@ -98,10 +102,19 @@
   const read = $derived(q && a ? measured(q, a) : undefined);
   const other = $derived(q?.also ? (read === q ? { ...q, ...q.also } : q) : undefined);
   const goalText = (x: Question) => (x.target ? t('deg.sol.mod', { d: ROMAN[x.target], key: x === q && x.phrase ? spelledKeyName(x.phrase.end) : keyName(targetKey(x.key, x.target)) }) : t('deg.sol.home', { key: x.phrase ? spelledKeyName(x.phrase.key) : keyName(x.key) }));
+  const keyOf = (target: number) => spelledKeyName(target ? relatedKey(q!.phrase!.key, target - 1) : q!.phrase!.key);
+  const goalName = (target: number | null) => (target ? t('deg.mod.to', { d: keyOf(target) }) : t('deg.sol.stay'));
+  /** one line per key; the common chord stands on both */
+  const linesOf = (x: Question) => {
+    const from = x.newFrom ?? x.accepted.length;
+    return [{ key: keyOf(0), good: x.accepted.map((y, i) => (i < from ? name(y[0]) : '')) }, ...(x.target ? [{ key: keyOf(x.target), good: x.accepted.map((y, i) => (i >= from || (i === from - 1 && y.length > 1) ? name(y.at(-1)!) : '')) }] : [])];
+  };
   const chordName = (x: NonNullable<Question['chordDegrees']>[number]) => (x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('='));
 
   function solve() {
     if (!q || !a) return;
+    // no new key was written: it stays
+    if (kind === 'progression') a.target ??= 0;
     round.checked = true;
     const by = tally(round.list.slice(0, round.done).flatMap((x, i) => {
       const ok = check(x, round.answers[i], modulation).all, inverted = x.chords[0][0] % 12 !== degreePc(x.key, x.accepted[0][0]);
@@ -163,24 +176,19 @@
       <Info about={t(`deg.ask.${q.kind}`)} text={q.kind === 'progression' && u.leaps ? t('deg.leading') : undefined} first="leading"><h2>{t(`deg.ask.${q.kind}`)}</h2></Info>
       {#if q.told}<p class="told">{t('deg.told', { d: ROMAN[q.target], key: spelledKeyName(q.phrase!.end) })}</p>{/if}
       {#if q.kind === 'progression'}
-        <div class="slots" style:--n={a.degrees.length}>
-          {#each a.degrees as d, i}
-            <button class="slot" class:on={slot === i} aria-label={d ? t('deg.slot.of', { i: i + 1, d: name(d) }) : t('deg.slot', { i: i + 1 })} onclick={() => (slot = i)}>{d ? name(d) : '·'}</button>
-          {/each}
-        </div>
+        {#key round.at}<KeyLines {q} {a} bind:slot bind:asking {modulation} />{/key}
       {/if}
-      {@render keys()}
-      {#if modulation && !q.told}
-        <Choice label={t('deg.mod.ask')} value={a.target} options={[0, ...targets(q.key)].map((d) => ({ id: d, text: d ? t('deg.mod.to', { d: ROMAN[d] }) : t('deg.mod.no') }))} onpick={(d) => (a.target = d)} />
-      {/if}
+      {#if !asking}{@render keys()}{/if}
       {#if q.kind === 'progression'}<div class="foot"><button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button></div>{/if}
     {:else if result && read}
       {#if q.kind === 'progression'}
         <Verdict right={result.all} partly={result.degrees.filter(Boolean).length * 2 >= result.degrees.length || (modulation && !q.told && (a.target ?? 0) === read.target)} title={modulation ? goalText(read) : undefined}
-          rows={modulation && !q.told ? [{ label: t('deg.mod.ask'), given: a.target ? t('deg.mod.to', { d: ROMAN[a.target] }) : t('deg.sol.stay'), good: read.target ? t('deg.mod.to', { d: ROMAN[read.target] }) : t('deg.sol.stay'), ok: (a.target ?? 0) === read.target }] : []}>
-          <Steps good={read.accepted.map((x) => x.map(name).join('='))} given={a.degrees.map((d) => (d ? name(d) : '–'))} ok={result.degrees} chords={q.chordDegrees?.map(chordName)} say={(i) => t('deg.slot.play', { i: i + 1 })} onplay={(i) => hearChord(q, i)} />
+          rows={modulation ? [
+            ...(q.told ? [] : [{ label: t('deg.mod.ask'), given: goalName(a.target), good: goalName(read.target), ok: result.target }]),
+            ...(result.place ? [] : [{ label: t('deg.sol.place'), given: t('deg.sol.from', { i: a.from! + 1 }), good: t('deg.sol.from', { i: read.newFrom! + 1 }), ok: false }])] : []}>
+          <Steps good={read.accepted.map((x) => [...new Set(x)].map(name).join('='))} lines={modulation ? linesOf(read) : undefined} given={a.degrees.map((d) => (d ? name(d) : '–'))} ok={result.degrees} chords={q.chordDegrees?.map(chordName)} say={(i) => t('deg.slot.play', { i: i + 1 })} onplay={(i) => hearChord(q, i)} />
           {#if said}<WhySaid {said} home={q.phrase!.key} to={read.target ? read.target - 1 : 0} />{/if}
-          {#if other}<p class="muted">{t('deg.sol.also', { list: listed(other.accepted), d: ROMAN[other.target], key: keyName(targetKey(q.key, other.target)) })}</p>{/if}
+          {#if other}<p class="muted">{t('deg.sol.also', { list: listed(other) })}</p>{/if}
         </Verdict>
       {:else}
         <Verdict right={result.all} title={t('deg.degree', { d: name(q.accepted[0][0]) })} />

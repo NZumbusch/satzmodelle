@@ -14,6 +14,7 @@
       case 'oldkey': return t('say.oldkey', { from, key, old: numbers(said.from!), new: numbers(said.to!) });
       case 'missed': return t('say.missed', { key });
       case 'wronggoal': case 'quality': return t(`say.${said.id}`, { key });
+      case 'early': case 'late': return t(`say.${said.id}`, { i, from, key });
       case 'staying': return t('say.staying', { from });
       case 'shifted': return t(said.by! > 0 ? 'say.shifted.up' : 'say.shifted.down', { i, n: Math.abs(said.by!) });
       case 'chordtone': return t('say.chordtone');

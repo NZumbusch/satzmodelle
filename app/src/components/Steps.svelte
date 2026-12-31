@@ -1,19 +1,20 @@
 <script lang="ts">
-  // The degrees of a solution in columns: the chord, the right degree, below it the own one. Each column can be heard.
+  // The degrees of a solution in columns: the chord, the right degree (one line per key), below it the own one. Each column can be heard.
   import { t } from '../lib/state.svelte';
 
-  let { good, given, ok, chords, say, onplay }: { good: string[]; given: string[]; ok: boolean[]; /** above the degrees */ chords?: string[]; /** name of a column */ say: (i: number) => string; onplay: (i: number) => void } = $props();
+  let { good, lines, given, ok, chords, say, onplay }: { good: string[]; /** one line per key, empty where the key does not count */ lines?: { key: string; good: string[] }[]; given: string[]; ok: boolean[]; /** above the degrees */ chords?: string[]; /** name of a column */ say: (i: number) => string; onplay: (i: number) => void } = $props();
+  const rows = $derived(lines ?? [{ key: t('deg.solution'), good }]);
   const all = $derived(ok.every(Boolean));
   const cols = $derived(good.length > 9 ? Math.ceil(good.length / 2) : good.length);
 </script>
 
 <div class="steps">
-  <div class="names" aria-hidden="true">{#if chords}<span class="chord">{t('deg.sol.chords')}</span>{/if}<span class="good">{t('deg.solution')}</span>{#if !all}<span class="own">{t('sol.you')}</span>{/if}</div>
+  <div class="names" aria-hidden="true">{#if chords}<span class="chord">{t('deg.sol.chords')}</span>{/if}{#each rows as r}<span class="good">{r.key}</span>{/each}{#if !all}<span class="own">{t('sol.you')}</span>{/if}</div>
   <div class="cols" style:--n={cols}>
     {#each good as x, i}
       <button class:wrong={!ok[i]} aria-label={say(i)} data-good={x} data-ok={ok[i]} onclick={() => onplay(i)}>
         {#if chords}<span class="chord">{chords[i]}</span>{/if}
-        <span class="good" class:long={x.length > 2}>{x}</span>
+        {#each rows as r}<span class="good" class:long={r.good[i].length > 2}>{r.good[i]}</span>{/each}
         {#if !all}<span class="own">{ok[i] ? '✓' : given[i]}</span>{/if}
       </button>
     {/each}
