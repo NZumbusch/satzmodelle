@@ -70,7 +70,8 @@ follow from that and from feedback while using it on a tablet.
 - **Whole movements are tapped, not written**: keys as buttons in fifths around the home key (relative minors below, the home key always at the same place),
   special chords, and cadences only on request because there are many. A tap may come late; it is compared with room around the event, and the
   solution says how late it was. A key that is only touched by an applied chord is no mistake. Easy: as often as you like, with the number to find;
-  medium 4 plays, hard 2, both with changes on the time line in between; very hard one play without changes. Schemata in real movements come later:
+  medium 4 plays, hard 2, both with changes on the time line in between; very hard one play without changes. The time line shows the whole movement as a thin strip
+  and about 50 seconds of it large (on a phone), so that short keys can be read and dragged; it follows while it plays. Schemata in real movements come later:
   their annotations are not complete.
 - **An attempt can be given up without the solution.** It stays in the history as "abgebrochen", so new plays
   are never gained silently. Attempts can be deleted from the history one by one.

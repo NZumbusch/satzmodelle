@@ -184,3 +184,14 @@ export function barsBetween(a: Analysis, from: number, to: number, most = 4): [n
   const first = Math.max(0, a.bars.findLastIndex((b) => b.at <= from + 0.05)), last = Math.max(first, a.bars.findLastIndex((b) => b.at < to - 0.05));
   return [first, Math.min(last, first + most - 1)];
 }
+
+/** How wide a second is on the magnified time line: two seconds are still wide enough for a name. */
+const PER_SECOND = 6.5;
+/** How many seconds the magnified part shows; a short movement fits as a whole. */
+export const spanOf = (length: number, width: number) => (width ? Math.min(length, Math.max(20, width / PER_SECOND)) : length);
+/** The part moved as little as needed so that a moment is well inside; while it plays, more of the past than of the future is seen. */
+export function windowAt(from: number, span: number, length: number, at: number | null, follow = false): number {
+  const room = span * 0.12;
+  if (at !== null) from = follow ? at - span * 0.65 : at < from + room || at > from + span - room ? at - span / 2 : from;
+  return Math.min(Math.max(0, length - span), Math.max(0, from));
+}

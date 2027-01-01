@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMark, compare, keyBoard, parseAnalysis, scoreOf, segments, timeInKey, type Analysis, type Mark } from './movement';
+import { addMark, compare, keyBoard, parseAnalysis, scoreOf, segments, timeInKey, type Analysis, type Mark, spanOf, windowAt } from './movement';
 import { spelledKeyName } from './phrases';
 
 const C = { l: 0, pc: 0, minor: false }, G = { l: 4, pc: 7, minor: false }, a = { l: 5, pc: 9, minor: true }, d = { l: 1, pc: 2, minor: true }, F = { l: 3, pc: 5, minor: false };
@@ -58,5 +58,15 @@ describe('a whole movement', () => {
   it('refuses an analysis without keys', () => {
     expect(() => parseAnalysis({ length: 3 })).toThrow();
     expect(parseAnalysis(JSON.parse(JSON.stringify(piece)))).toEqual(piece);
+  });
+
+  it('a long movement is magnified around one moment', () => {
+    expect(spanOf(24, 326)).toBe(24);
+    const span = spanOf(209, 326);
+    expect(span).toBeCloseTo(50, 0);
+    expect(windowAt(0, span, 209, 30)).toBe(0); // already inside: nothing jumps
+    expect(windowAt(0, span, 209, 108)).toBeCloseTo(108 - span / 2);
+    expect(windowAt(0, span, 209, 208, true)).toBeCloseTo(209 - span); // never beyond the end
+    expect(windowAt(80, span, 209, null)).toBe(80);
   });
 });
