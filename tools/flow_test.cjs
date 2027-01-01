@@ -426,7 +426,7 @@ const tests = {
     assert.equal(await keys.count(), 1, 'closed without a choice');
     await begin(4);
     await p.getByRole('menuitemradio', { name: /^nach V, / }).click();
-    assert.deepEqual([await keys.count(), await dots.count()], [2, 4]);
+    assert.deepEqual([await keys.count(), await dots.count()], [2, 3]);
     await begin(3);
     assert.equal(await p.getByRole('menuitemradio').count(), 0, 'a chosen key only moves');
     await begin(4);

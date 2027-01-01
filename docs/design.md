@@ -85,8 +85,8 @@ follow from that and from feedback while using it on a tablet.
 - **Very hard Satzmodelle are hidden in passages** (`hidden.ts`): between other chords, often from other degrees, of different length and
   position, with diminutions, at a medium tempo. Otherwise one learns the shape of the voices by heart instead of the harmony. The degrees of the bass are not asked.
 - **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
-- **A modulation is written into the degrees, not asked below them.** A band under the degrees names the key. The dot in a field
-  begins a new key there, the edge can be dragged, choosing the old key joins them. The band looks the same for every progression,
+- **A modulation is written into the degrees, not asked below them.** A band under the degrees names the key. A dot below a
+  number begins a new key there, the edge can be dragged, choosing the old key joins them. The band looks the same for every progression,
   so nothing tells whether it modulates. Beginning the new key earlier is right as long as every chord from there on belongs to it.
   The solution counts from where the answer changes, if that is a right place, and shows one number per chord, never 6=1.
 - **The new key begins at different places**, up to four chords before the end, and closes on I or V. It always used to be V–I at
