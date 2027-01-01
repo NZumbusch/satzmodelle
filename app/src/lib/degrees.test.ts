@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earliest, goalOf, lastChord, measured, DEFAULT_DEGREES, bassDegrees, LOWERED, RAISED, check, chordOn, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, noteDegree, pivots, progression, targetKey, targets, triad, type DegreeSettings, type Question } from './degrees';
+import { earliest, goalOf, lastChord, measured, DEFAULT_DEGREES, bassDegrees, LOWERED, RAISED, check, chordOn, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, noteDegree, pivots, progression, solution, targetKey, targets, triad, type DegreeSettings, type Question } from './degrees';
 import type { Key } from './keys';
 import { relatedKey } from './phrases';
 import { setupFor, type HearingSetup } from './levels';
@@ -254,6 +254,25 @@ describe('where the new key begins', () => {
       if (q.newFrom !== undefined) expect(q.newFrom).toBeGreaterThan(1);
     }
     expect(new Set(makeRound({ ...set, kind: 'goal' }, random, 30).filter((q) => q.newFrom !== undefined).map(before))).toEqual(new Set([2]));
+  });
+
+  it('shows one number per chord, counted from where the answer changes', () => {
+    for (const q of all) {
+      const first = earliest(q), to = relatedKey(q.phrase!.key, q.target - 1);
+      for (const from of [q.newFrom!, q.newFrom! - 1, first]) {
+        const s = solution(q, { degrees: q.accepted.map(() => 1), target: q.target, from }, true);
+        expect(s.from).toBe(from);
+        expect(check(q, { degrees: s.degrees, target: q.target, from }, true).all).toBe(true);
+        // the names of the chords belong to the same key as the numbers; V and VII in minor can have the natural seventh
+        s.chords!.forEach((x, i) => {
+          if (x.applied) return;
+          const old = triad(i >= q.newFrom! ? to : q.phrase!.key, q.chordDegrees![i].degrees[0]);
+          expect(triad(i >= from ? to : q.phrase!.key, x.degrees[0]).filter((p) => old.includes(p)).length).toBeGreaterThan(to.minor && [5, 7].includes(x.degrees[0]) ? 1 : 2);
+        });
+      }
+      expect(solution(q, { degrees: [], target: q.target, from: q.newFrom! + 1 }, true).from).toBe(q.newFrom);
+      expect(solution(q, { degrees: [], target: 0, from: null }, true).from).toBe(q.newFrom);
+    }
   });
 
   it('takes no new key as staying, and still reads answers from before', () => {

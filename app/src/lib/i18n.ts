@@ -13,8 +13,6 @@ const de = {
   'say.late': 'Schon ab Akkord {i} gilt {key}.',
   'say.early': 'Zu früh neu gezählt: Vor Akkord {i} passt noch nicht alles zu {key}.',
   
-  
-  
   'deg.sol.from': 'ab Akkord {i}',
   'deg.sol.place': 'Neue Tonart',
   'deg.sol.home': 'Bleibt in {key}',
@@ -756,7 +754,7 @@ const de = {
   'deg.signs.note': 'Lange drücken für ♭ oder ♯.',
   'deg.length': 'Akkorde pro Folge',
   'deg.modulation': 'Manche Folgen modulieren',
-  'deg.modulation.note': 'Unter den Stufen steht die Tonart. Beim gemeinsamen Akkord vor dem Wechsel gelten beide Stufen.',
+  'deg.modulation.note': 'Unter den Stufen steht die Tonart, in der du zählst.',
   'deg.voice': 'Klang',
   'deg.start': '{n} Aufgaben starten',
   'deg.of': 'Aufgabe {i} von {n}',
@@ -1053,8 +1051,6 @@ const en: Record<Key, string> = {
   'deg.cadence': 'Cadence',
   'say.late': '{key} counts from chord {i} on.',
   'say.early': 'Counted anew too early: before chord {i} not everything fits {key}.',
-  
-  
   
   'deg.sol.from': 'from chord {i}',
   'deg.sol.place': 'New key',
@@ -1797,7 +1793,7 @@ const en: Record<Key, string> = {
   'deg.signs.note': 'Press and hold for ♭ or ♯.',
   'deg.length': 'Chords per progression',
   'deg.modulation': 'Some progressions modulate',
-  'deg.modulation.note': 'The key stands below the degrees. For the common chord before the change, both degrees are right.',
+  'deg.modulation.note': 'The key in which you count stands below the degrees.',
   'deg.voice': 'Sound',
   'deg.start': 'Start {n} questions',
   'deg.of': 'Question {i} of {n}',

@@ -313,6 +313,19 @@ export function earliest(q: Question): number {
   return first;
 }
 
+const inNewKey = (q: Question, i: number) => noteDegree(relatedKey(q.phrase!.key, q.target - 1), q.phrase!.harmonies[i].voices[0]);
+
+/** The solution with one number per chord, counted from where the answer begins the new key if that is a right place. */
+export function solution(asked: Question, a: Answer, modulation: boolean) {
+  const q = measured(asked, a), n = q.accepted.length, r = check(asked, a, modulation);
+  const own = modulation && q.newFrom !== undefined && r.target && r.place && a.from != null && !!q.phrase, from = own ? a.from! : q.newFrom ?? n;
+  /** chords of both keys that were counted in the new one */
+  const moved = (i: number) => i >= from && i < (q.newFrom ?? n);
+  const degrees = q.accepted.map((ok, i) => (!moved(i) ? ok[0] : i === q.newFrom! - 1 ? ok.at(-1)! : ok[0] > 7 || inNewKey(q, i) < 8 ? inNewKey(q, i) : inNewKey(q, i) % 10));
+  const chords = q.chordDegrees?.map((x, i) => ({ ...x, degrees: [moved(i) ? ((x.degrees[0] - q.target + 7) % 7) + 1 : x.degrees[0]] }));
+  return { from, degrees, chords };
+}
+
 export function check(asked: Question, a: Answer, modulation: boolean) {
   const q = measured(asked, a), n = q.accepted.length;
   const minorAt = (i: number) => (q.newFrom !== undefined && i >= q.newFrom ? targetKey(q.key, q.target).minor : q.key.minor);
@@ -328,7 +341,7 @@ export function check(asked: Question, a: Answer, modulation: boolean) {
     if (!placed || i >= q.newFrom!) return ok;
     if (i < a.from!) return [ok[0]];
     if (i === q.newFrom! - 1) return [ok.at(-1)!];
-    const d = noteDegree(relatedKey(q.phrase!.key, q.target - 1), q.phrase!.harmonies[i].voices[0]);
+    const d = inNewKey(q, i);
     return i >= first ? [d, d % 10] : ok;
   };
   const degrees = q.accepted.map((_, i) => a.degrees[i] !== null && fits(i).includes(meant(a.degrees[i]!, i)));

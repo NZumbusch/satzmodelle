@@ -88,6 +88,7 @@ follow from that and from feedback while using it on a tablet.
 - **A modulation is written into the degrees, not asked below them.** A band under the degrees names the key. A dot under a chord
   begins a new key there, the edge can be dragged, choosing the old key joins them. The band looks the same for every progression,
   so nothing tells whether it modulates. Beginning the new key earlier is right as long as every chord from there on belongs to it.
+  The solution counts from where the answer changes, if that is a right place, and shows one number per chord, never 6=1.
 - **The new key begins at different places**, up to four chords before the end, and closes on I or V. It always used to be V–I at
   the very end, which gave the place away. Only "where does it go?" still closes with V–I at once.
 - **Play is one round button** that stops while it sounds; a switch beside it takes the cadence away. It is back on for each question.

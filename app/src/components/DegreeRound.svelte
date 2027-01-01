@@ -11,7 +11,7 @@
   import Verdict from './Verdict.svelte';
   import WhySaid from './WhySaid.svelte';
   import type { Sound } from '../lib/cadence';
-  import { ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, measured, nextDegree, paceOf, targetKey, type Answer, type Question } from '../lib/degrees';
+  import { ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, measured, nextDegree, solution, paceOf, targetKey, type Answer, type Question } from '../lib/degrees';
   import { drillRound } from '../lib/drills';
   import { keyName } from '../lib/keys';
   import type { Difficulty, HearingSetup } from '../lib/levels';
@@ -100,13 +100,14 @@
 
   /** the reading the answer is measured by, and the other one that is just as right */
   const read = $derived(q && a ? measured(q, a) : undefined);
+  const solved = $derived(q && a && checked ? solution(q, a, modulation) : undefined);
   const other = $derived(q?.also ? (read === q ? { ...q, ...q.also } : q) : undefined);
   const goalText = (x: Question) => (x.target ? t('deg.sol.mod', { d: ROMAN[x.target], key: x === q && x.phrase ? spelledKeyName(x.phrase.end) : keyName(targetKey(x.key, x.target)) }) : t('deg.sol.home', { key: x.phrase ? spelledKeyName(x.phrase.key) : keyName(x.key) }));
   const keyOf = (target: number) => spelledKeyName(target ? relatedKey(q!.phrase!.key, target - 1) : q!.phrase!.key);
   const goalName = (target: number | null) => (target ? t('deg.mod.to', { d: keyOf(target) }) : t('deg.sol.stay'));
   /** the key that counts under each chord */
-  const bandOf = (x: Question) => { const n = x.accepted.length, from = x.newFrom ?? n; return [{ key: keyOf(0), n: from }, ...(x.target ? [{ key: keyOf(x.target), n: n - from }] : [])]; };
-  const chordName = (x: NonNullable<Question['chordDegrees']>[number]) => (x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : x.degrees.map((d) => ROMAN[d] + FIGURES[x.shape]).join('='));
+  const bandOf = (x: Question, from: number) => { const n = x.accepted.length; return [{ key: keyOf(0), n: from }, ...(x.target ? [{ key: keyOf(x.target), n: n - from }] : [])]; };
+  const chordName = (x: NonNullable<Question['chordDegrees']>[number]) => (x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : ROMAN[x.degrees[0]] + FIGURES[x.shape]);
 
   function solve() {
     if (!q || !a) return;
@@ -177,13 +178,13 @@
       {/if}
       {@render keys()}
       {#if q.kind === 'progression'}<div class="foot"><button class="btn primary big" disabled={!complete} onclick={solve}>{t('deg.check')}</button></div>{/if}
-    {:else if result && read}
+    {:else if result && read && solved}
       {#if q.kind === 'progression'}
         <Verdict right={result.all} partly={result.degrees.filter(Boolean).length * 2 >= result.degrees.length || (modulation && !q.told && (a.target ?? 0) === read.target)} title={modulation ? goalText(read) : undefined}
           rows={modulation ? [
             ...(q.told ? [] : [{ label: t('deg.mod.ask'), given: goalName(a.target), good: goalName(read.target), ok: result.target }]),
             ...(result.place ? [] : [{ label: t('deg.sol.place'), given: t('deg.sol.from', { i: a.from! + 1 }), good: t('deg.sol.from', { i: read.newFrom! + 1 }), ok: false }])] : []}>
-          <Steps good={read.accepted.map((x) => [...new Set(x)].map(name).join('='))} band={modulation ? bandOf(read) : undefined} given={a.degrees.map((d) => (d ? name(d) : '–'))} ok={result.degrees} chords={q.chordDegrees?.map(chordName)} say={(i) => t('deg.slot.play', { i: i + 1 })} onplay={(i) => hearChord(q, i)} />
+          <Steps good={solved.degrees.map(name)} band={modulation ? bandOf(read, solved.from) : undefined} given={a.degrees.map((d) => (d ? name(d) : '–'))} ok={result.degrees} chords={solved.chords?.map(chordName)} say={(i) => t('deg.slot.play', { i: i + 1 })} onplay={(i) => hearChord(q, i)} />
           {#if said}<WhySaid {said} home={q.phrase!.key} to={read.target ? read.target - 1 : 0} />{/if}
           {#if other}<p class="muted">{t('deg.sol.also', { list: listed(other) })}</p>{/if}
         </Verdict>
