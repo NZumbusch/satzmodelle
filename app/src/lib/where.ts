@@ -89,8 +89,8 @@ export function whereRound(s: PhraseSettings, mode: 'major' | 'minor' | 'both', 
 export function untilStop(lines: LineNote[], q: WhereQuestion): LineNote[] {
   const { at, voices, viola } = q.phrase.harmonies[q.stop];
   const last = lines.filter((n) => (n.role !== 'tenor' || !!viola) && n.start <= at + 1e-6 && n.start + n.dur > at + 1e-6).map((n) => ({ ...n, start: at, dur: HOLD }));
-  // a voice that rests on the beat joins in, and after a unison the full chord sounds
-  const top = last.find((n) => n.role === 'top') ?? lines.findLast((n) => n.role === 'top' && n.start < at);
+  // a voice that rests on the beat joins in, also one that has not begun yet, and after a unison the full chord sounds
+  const top = last.find((n) => n.role === 'top') ?? lines.findLast((n) => n.role === 'top' && n.start < at) ?? lines.find((n) => n.role === 'top' || n.role === 'alto');
   for (const role of ['top', 'alto'] as const) if (top && !last.some((n) => n.role === role)) last.push({ ...top, role, start: at, dur: HOLD, ...(top.hand ? { hand: { notes: [], dur: 0 } } : {}) });
   for (const n of last) { const v = n.role === 'tenor' ? viola! : voices[n.role === 'bass' ? 0 : n.role === 'alto' ? 1 : 2]; [n.midi, n.l] = [v.m, v.l]; }
   return [...slice(lines, 0, at), ...last];

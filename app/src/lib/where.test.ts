@@ -33,6 +33,13 @@ describe('where am I', () => {
     expect(away).toBeGreaterThan(30);
     expect(away).toBeLessThan(110);
   }, 20000);
+  it('holds the full chord also where an upper voice has not begun yet', () => {
+    const q = whereRound(all, 'both')[0], last = q.phrase.harmonies[q.stop];
+    for (const role of ['top', 'alto']) {
+      const end = untilStop(q.phrase.lines.filter((n) => n.role !== role || n.start > last.at), q).filter((n) => n.start === last.at);
+      expect(end.map((n) => n.midi).sort()).toEqual(last.voices.map((p) => p.m).sort());
+    }
+  });
   it('offers the neighbours in the circle of fifths, each minor under its relative major', () => {
     const near = (x: number) => ((x % 12) + 12) % 12;
     for (const minor of [false, true]) {
