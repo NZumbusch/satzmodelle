@@ -189,8 +189,9 @@ export function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulat
       to = relatedKey(home, target - 1);
       const all = pivots(home, to), chosen = all.filter(([h, n]) => s.degrees.includes(h) || s.degrees.includes(n));
       both = pick(chosen.length ? chosen : all, r);
-      // usual steps from I to the common chord, then on in the new key; where only the goal is asked it closes at once
-      const most = Math.min(4, both[0] === 1 ? length - 3 : length - 2), rest = s.kind === 'goal' ? 2 : 2 + Math.floor(r() * (most - 1)), tail = pick(TAILS[rest], r);
+      // usual steps from I to the common chord, then on in the new key; where only the goal is asked it closes at once.
+      // I and III need a chord before them: I is not repeated, and III can have its own dominant
+      const most = Math.min(4, [1, 3].includes(both[0]) ? length - 3 : length - 2), rest = s.kind === 'goal' ? 2 : 2 + Math.floor(r() * (most - 1)), tail = pick(TAILS[rest], r);
       list = [...pick(walks(length - rest - 1, both[0]), r), both[0], ...tail];
       starts = length - rest;
     }
