@@ -185,3 +185,4 @@ section.round { max-width: 640px; margin: 0 auto 14px; display: flex; flex-direc
 .pick:has(input:checked) { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .pick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+.btn.change { background: none; border-color: transparent; color: var(--muted); }

@@ -66,7 +66,7 @@ async function lookBack(p, kind, n) {
   assert.equal(await p.locator('.card li').count(), n);
   await p.locator('.card li button').first().click();
   await p.locator('.score svg').first().waitFor();
-  await button(p, 'Ohne Kadenz').click();
+  await hear(p, false);
   await p.getByRole('button', { name: /^Akkord 1 hören/ }).first().click();
 }
 /** one page of the settings */
@@ -74,6 +74,16 @@ const setting = async (p, page) => { await button(p, 'Einstellungen').click(); a
 /** the right degrees of the bass in a solution */
 const bassOf = (p) => p.locator('.steps [data-good]').evaluateAll((x) => x.map((e) => e.dataset.good));
 /** opens everything that is folded up on a screen */
+/** Stops what sounds: the button for playing is the one for stopping meanwhile. */
+async function quiet(p) {
+  await p.locator('.bar .play').waitFor();
+  if (await button(p, 'Stopp').count()) await button(p, 'Stopp').click({ timeout: 3000 }).catch(() => {});
+}
+async function hear(p, cadence) {
+  await quiet(p);
+  await p.getByRole('checkbox', { name: 'Kadenz', exact: true }).setChecked(cadence);
+  await button(p, cadence ? 'Mit Kadenz hören' : 'Ohne Kadenz hören').click();
+}
 const unfold = async (p) => { const closed = p.locator('details.fold:not([open]) > summary'); while (await closed.count()) await closed.first().click(); };
 const area = async (p, id) => { await button(p, 'Start').click(); await p.locator(`[data-area=${id}]`).click(); };
 async function start(p, kind = 'Frei üben') {
@@ -408,21 +418,33 @@ const tests = {
     assert.equal(await button(p, 'Prüfen').isDisabled(), true);
     for (const d of ['1', '4', '5', '6', '1']) await button(p, `Stufe ${d}`).click();
     assert.equal(await button(p, 'Prüfen').isDisabled(), false, 'no question left that would tell about a modulation');
-    // the new key begins in the list of degrees, in a line of its own
-    await button(p, 'Akkord 4: 6').click();
-    await button(p, 'Ab Akkord 4 neue Tonart').click();
-    await p.getByRole('button', { name: /^nach V, / }).click();
-    assert.equal(await p.locator('.lines .slots').count(), 2);
-    assert.equal(await p.locator('.lines .slots').nth(1).locator('.slot').count(), 2);
-    await p.getByRole('button', { name: /^Akkord 3 in .+ zählen$/ }).click();
-    assert.equal(await p.locator('.lines .slots').nth(1).locator('.slot').count(), 3);
-    await p.getByRole('button', { name: /^Akkord 3 in .+ zählen$/ }).click();
-    assert.equal(await p.locator('.lines .slots').nth(1).locator('.slot').count(), 2);
-    await p.getByRole('button', { name: /^Doch in .+ bleiben$/ }).click();
-    assert.equal(await p.locator('.lines .slots').count(), 1);
-    await button(p, 'Akkord 4: 6').click();
-    await button(p, 'Ab Akkord 4 neue Tonart').click();
-    await p.getByRole('button', { name: /^nach V, / }).click();
+    // the new key begins in the band below the degrees
+    const keys = p.locator('.band .part'), dots = p.locator('.band .dot'), begin = async (i) => button(p, `Ab Akkord ${i} neue Tonart`).click();
+    assert.deepEqual([await keys.count(), await dots.count()], [1, 4]);
+    await begin(4);
+    await button(p, 'Abbrechen').click({ position: { x: 5, y: 5 } });
+    assert.equal(await keys.count(), 1, 'closed without a choice');
+    await begin(4);
+    await p.getByRole('menuitemradio', { name: /^nach V, / }).click();
+    assert.deepEqual([await keys.count(), await dots.count()], [2, 2]);
+    const edge = p.getByRole('slider', { name: 'Grenze zwischen den Tonarten' }), at = () => edge.getAttribute('aria-valuenow');
+    const drag = async (chords) => {
+      const e = await edge.boundingBox(), b = await p.locator('.band').boundingBox(), x = e.x + e.width / 2, y = e.y + 12;
+      await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + (chords * b.width) / 5, y, { steps: 4 }); await p.mouse.up();
+    };
+    await drag(-2);
+    assert.equal(await at(), '2');
+    await drag(1);
+    assert.equal(await at(), '3');
+    await drag(3);
+    assert.equal(await keys.count(), 1, 'dragged out: joined');
+    await begin(4);
+    await p.getByRole('menuitemradio', { name: /^nach V, / }).click();
+    await p.getByRole('button', { name: /^Ab Akkord 4 in .+, ändern$/ }).click();
+    await p.getByRole('menuitemradio', { name: /^in .+ bleiben$/ }).click();
+    assert.equal(await keys.count(), 1, 'the same key: joined');
+    await begin(4);
+    await p.getByRole('menuitemradio', { name: /^nach V, / }).click();
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '1.png'), fullPage: true });
     await button(p, 'Prüfen').click();
     assert.match(await p.getByRole('status').innerText(), /Bleibt in|Moduliert nach/);
@@ -557,9 +579,8 @@ const tests = {
     await button(p, 'Gezielt üben: In der alten Tonart weitergezählt').click();
     await p.getByText('Aufgabe 1 von 8').waitFor();
     await p.getByText(/^Diese Folge moduliert nach/).waitFor();
-    await p.locator('.slot').nth(3).click();
-    await p.getByRole('button', { name: /^Ab Akkord 4 in / }).click();
-    assert.equal(await p.locator('.lines .slots').count(), 2);
+    await button(p, 'Ab Akkord 4 neue Tonart').click();
+    assert.equal(await p.locator('.band .part').count(), 2, 'the key is known, no menu');
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-4.png'), fullPage: true });
   },
 
@@ -615,7 +636,7 @@ const tests = {
       // nothing is shown before it was heard
       assert.equal(await button(p, 'Lösung zeigen').isDisabled(), true);
       assert.equal(await p.locator('.score').count(), 0);
-      await button(p, 'Ohne Kadenz').click();
+      await hear(p, false);
       await p.getByText('1-mal gehört').waitFor();
       await button(p, 'Lösung zeigen').click();
       if (!(i % 2)) assert.equal(await p.locator('.part strong', { hasText: 'Halbschluss' }).count(), 0, 'only tuttis are whole ritornellos');
@@ -645,8 +666,8 @@ const tests = {
     await p.getByText('noch 1 von 2').waitFor();
     for (let k = 0; k < 3; k++) await button(p, 'Stufe 1').click();
     await button(p, 'Prüfen').click();
-    await button(p, 'Mit Kadenz hören').click(); // as often as one likes with the solution
-    await button(p, 'Mit Kadenz hören').click();
+    await hear(p, true); // as often as one likes with the solution
+    await hear(p, true);
     await button(p, 'Weiter').click();
     await p.getByText('Aufgabe 2 von 10').waitFor();
     await button(p, 'Stufe 4').click();
@@ -656,12 +677,13 @@ const tests = {
     await button(p, 'Fortsetzen').click();
     await p.getByText('Aufgabe 2 von 10').waitFor();
     await p.getByText('keine Durchgänge mehr').waitFor(); // it is played again when it opens
-    assert.equal(await button(p, 'Ohne Kadenz').isDisabled(), true);
+    await quiet(p);
+    assert.equal(await button(p, 'Mit Kadenz hören').isDisabled(), true);
     assert.equal(await p.locator('.slot').first().innerText(), '4');
     for (let k = 1; k < 3; k++) await button(p, 'Stufe 5').click();
     await button(p, 'Prüfen').click();
     await p.locator('.score svg').first().waitFor();
-    await button(p, 'Ohne Kadenz').click();
+    await hear(p, false);
     await p.locator('.sounding').first().waitFor();
     await button(p, 'Stopp').click();
     await p.waitForFunction(() => !document.querySelector('.sounding'));

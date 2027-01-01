@@ -145,6 +145,9 @@ function walks(length: number, to: number): number[][] {
   return fit.length ? fit : list.filter((w) => w.at(-1) !== to);
 }
 
+/** How it goes on in the new key: the dominant, which only fits there, comes at different places. Closes on I or V. */
+const TAILS: Record<number, number[][]> = { 2: [[5, 1]], 3: [[5, 1, 5]], 4: [[5, 1, 5, 1], [5, 6, 5, 1], [5, 1, 4, 5], [5, 6, 4, 5], [5, 1, 2, 5]] };
+
 /** The degree in the bass of a chord (1–7). */
 const BASS: Record<Shape, number> = { root: 0, sixth: 2, seventh: 0, sixfive: 2, second: 6 };
 const bassOf = (degree: number, shape: Shape) => ((degree - 1 + BASS[shape]) % 7) + 1;
@@ -180,19 +183,21 @@ export function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulat
   const degrees = s.degrees.length ? s.degrees : DEFAULT_DEGREES.degrees, length = s.modulation || modulates ? Math.max(MIN_MODULATING, s.length) : s.length;
   const rich = !!s.decoration && s.decoration !== 'none';
   for (let tries = 0; ; tries++) {
-    let list = progression(degrees, modulates ? 0 : length, r), target = 0, to = home, both: number[] = [];
+    let list = progression(degrees, modulates ? 0 : length, r), target = 0, to = home, both: number[] = [], starts = 0;
     if (modulates) {
       target = pickBy(targets(home), (d) => needOf(need, goalId(home.minor, d - 1)), r);
       to = relatedKey(home, target - 1);
       const all = pivots(home, to), chosen = all.filter(([h, n]) => s.degrees.includes(h) || s.degrees.includes(n));
       both = pick(chosen.length ? chosen : all, r);
-      // usual steps from I to the common chord, then the cadence in the new key
-      list = [...pick(walks(length - 3, both[0]), r), both[0], 5, 1];
+      // usual steps from I to the common chord, then on in the new key; where only the goal is asked it closes at once
+      const most = Math.min(4, both[0] === 1 ? length - 3 : length - 2), rest = s.kind === 'goal' ? 2 : 2 + Math.floor(r() * (most - 1)), tail = pick(TAILS[rest], r);
+      list = [...pick(walks(length - rest - 1, both[0]), r), both[0], ...tail];
+      starts = length - rest;
     }
     // where only the goal is asked, staying at home sounds just like leaving: from I to a cadence
     else if (s.kind === 'goal') list = [...pick(walks(length - 2, 5), r), 5, 1];
-    const newFrom = modulates ? list.length - 2 : undefined, inNew = (i: number) => newFrom !== undefined && i >= newFrom;
-    const form = shapes(list, s, home.minor, r, modulates ? list.length - 3 : -1);
+    const newFrom = modulates ? starts : undefined, inNew = (i: number) => newFrom !== undefined && i >= newFrom;
+    const form = shapes(list, s, home.minor, r, modulates ? starts - 1 : -1);
     // a chord on the way becomes the dominant of the next one, mostly with its leading note in the bass
     const applied = list.map(() => false);
     if (s.leaps) for (let i = (newFrom ?? list.length) - 2; i > 0; i--) {

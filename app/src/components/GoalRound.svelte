@@ -86,7 +86,7 @@
 {#if q && last}
   <section class="card round">
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t('phr.starts', { key: spelledKeyName(q.phrase.key) })}</span>
-    <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
+    {#key round.at}<PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />{/key}
     {#if !checked}
       <Info about={t('goal.ask')} text={t('goal.tip')} first="goal"><h2>{t('goal.ask')}</h2></Info>
       {@render circle()}

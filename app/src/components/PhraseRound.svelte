@@ -74,7 +74,7 @@
 {#if p && g}
   <section class="card round">
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t(`phr.form.${p.form}`)} · {t('phr.starts', { key: spelledKeyName(p.key) })}</span>
-    <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={round.checked ? undefined : round.plays[round.at]} />
+    {#key round.at}<PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={round.checked ? undefined : round.plays[round.at]} />{/key}
     {#if !round.checked}
       <h2>{t(p.form === 'tutti' ? 'phr.ask.tutti' : 'phr.ask.solo')}</h2>
       <div class="foot"><button class="btn primary big" disabled={!round.plays[round.at]} onclick={solve}>{t('phr.solve')}</button></div>

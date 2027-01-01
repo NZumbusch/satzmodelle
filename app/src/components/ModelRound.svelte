@@ -265,9 +265,9 @@
     {#if speed && !checked}
       <Info about={t('deg.kind.speed')} text={`${t('speed.rule')}${s.lead || s.hidden ? ` ${t('mod.lead.speed')}` : ''}`} first={s.lead || s.hidden ? 'speed.lead' : 'speed'}><span class="muted">{t('speed.once')}</span></Info>
     {:else}
-      <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]}>
+      {#key round.at}<PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]}>
         {#if checked && q.lead}<button class="btn big" onclick={() => playItself(q)}>{t('mod.lead.only')}</button>{/if}
-      </PlayBar>
+      </PlayBar>{/key}
     {/if}
 
     {#if !checked}

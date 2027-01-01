@@ -85,9 +85,12 @@ follow from that and from feedback while using it on a tablet.
 - **Very hard Satzmodelle are hidden in passages** (`hidden.ts`): between other chords, often from other degrees, of different length and
   position, with diminutions, at a medium tempo. Otherwise one learns the shape of the voices by heart instead of the harmony. The degrees of the bass are not asked.
 - **Modulations are asked with their goal.** The common chord counts in either key, what follows in the new one.
-- **A modulation is written into the degrees, not asked below them.** There is one line per key, as on paper. "New key from here"
-  is always offered, so nothing tells whether it modulates; without it the progression stays. The solution shows the common
-  chord on both lines. Beginning the new key earlier is right as long as every chord from there on belongs to it.
+- **A modulation is written into the degrees, not asked below them.** A band under the degrees names the key. A dot under a chord
+  begins a new key there, the edge can be dragged, choosing the old key joins them. The band looks the same for every progression,
+  so nothing tells whether it modulates. Beginning the new key earlier is right as long as every chord from there on belongs to it.
+- **The new key begins at different places**, up to four chords before the end, and closes on I or V. It always used to be V–I at
+  the very end, which gave the place away. Only "where does it go?" still closes with V–I at once.
+- **Play is one round button** that stops while it sounds; a switch beside it takes the cadence away. It is back on for each question.
 - **Satzmodelle are asked in up to three short steps**: what the bass does (by step or in leaps, down or up), then the name, then the
   variant, which mostly differs in the upper voices (`GROUPS` in `models.ts`). A step with only one answer is left out. One model has one
   name in the whole app; chromatic versions are variants. Easy asks only the first question, against the clock medium does too; hard asks

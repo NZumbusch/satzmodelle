@@ -97,10 +97,9 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     for (const d of ['1', '4', '5']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
     await shot('9degrees');
     for (const d of ['5', '1']) await p.getByRole('button', { name: `Stufe ${d}`, exact: true }).click();
-    await p.getByRole('button', { name: /^Akkord 4: / }).click();
     await p.getByRole('button', { name: 'Ab Akkord 4 neue Tonart' }).click();
     await shot('9degrees-key');
-    await p.getByRole('button', { name: /^nach V, / }).click();
+    await p.getByRole('menuitemradio', { name: /^nach V, / }).click();
     await shot('9degrees-lines');
     await p.getByRole('button', { name: 'Prüfen' }).click();
     await shot('9degrees-answer');

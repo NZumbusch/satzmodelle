@@ -152,7 +152,7 @@
 {#if q && a && sol}
   <section class="card round">
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })} · {t('phr.starts', { key: spelledKeyName(q.phrase.key) })}</span>
-    <PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />
+    {#key round.at}<PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />{/key}
 
     {#if !checked}
       <Info about={t('where.ask')} text={modulating ? `${t('where.count')}${s.foreign ? ` ${t('where.foreign.note')}` : ''}` : undefined} first="where"><h2>{t('where.ask')}</h2></Info>
