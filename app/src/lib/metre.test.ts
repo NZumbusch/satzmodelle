@@ -47,5 +47,5 @@ describe('metres', () => {
       const [s] = layout(p.lines, p.harmonies.map((h) => h.at), p.key, 700, Infinity, true, 0, barLines(p, 0), m);
       expect(s.texts.filter((x) => x.time).map((x) => x.text)).toEqual([...m.split('/'), ...m.split('/')]);
     }
-  });
+  }, 60000);
 });

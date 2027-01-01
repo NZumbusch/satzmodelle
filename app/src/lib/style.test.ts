@@ -44,6 +44,10 @@ describe('styles', () => {
     expect(xml.match(/<tuplet type="start"/g)).toHaveLength(2);
     expect(xml.match(/<tuplet type="stop"/g)).toHaveLength(2);
   });
+  it('a chord that begins within a rest keeps its degree', () => {
+    const note = (at: number, dur: number, hand: 0 | 1) => ({ at, dur, l: hand ? 28 : 35, m: hand ? 48 : 60, hand }), xml = pianoXml({ metre: '4/4', notes: [note(0, 1, 0), note(3, 1, 0), note(0, 2, 1), note(2, 2, 1)], starts: [0, 2], length: 4 }, { l: 0, pc: 0, minor: false }, [{ at: 0, top: '1', bass: '1' }, { at: 2, top: '5', bass: '7' }]);
+    expect(xml.match(/<words[^>]*>[^<]*/g)!.map((x) => x.at(-1))).toEqual(['1', '5', '1', '7']);
+  });
   it('the score fills every bar of both hands', () => {
     expect([fifths({ l: 0, pc: 0, minor: false }), fifths({ l: 6, pc: 10, minor: false }), fifths({ l: 1, pc: 2, minor: true }), fifths({ l: 4, pc: 7, minor: false }), fifths({ l: 3, pc: 5, minor: true })]).toEqual([0, -2, -1, 1, -4]);
     for (const metre of ['4/4', '3/4', '6/8'] as const) for (let i = 0; i < 40; i++) {

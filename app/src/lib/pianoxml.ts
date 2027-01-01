@@ -55,13 +55,19 @@ export function pianoXml(p: Piece, key: SpelledKey, labels: { at: number; top: s
     const sixteenth = (left: boolean, right: boolean, any: boolean) => `<beam number="2">${right ? (left ? 'continue' : 'begin') : left ? 'end' : any ? 'backward hook' : 'forward hook'}</beam>`;
     const named = new Set<number>();
     const label = (at: number) => { if (!named.has(at)) for (const d of labels) if (Math.round(d.at * DIV) === at) out += words(h ? d.bass : d.top, !h); named.add(at); };
+    /** silence until then, cut where a chord begins, so that its degree can be written */
+    const rest = (to: number) => {
+      for (const at of [...new Set(labels.map((d) => Math.round(d.at * DIV)))].filter((x) => x >= t && x < to).sort((x, y) => x - y)) { if (at > t) write([], at - t); label(at); }
+      if (to > t) write([], to - t);
+    };
     starts.forEach((s, i) => {
       label(t);
-      if (s > t) { write([], s - t); label(t); }
+      rest(s);
+      label(t);
       const here = own.filter((n) => Math.max(from, Math.round(n.at * DIV)) === s).sort((a, b) => a.m - b.m);
       write(here, Math.min(Math.round((here[0].at + here[0].dur) * DIV), starts[i + 1] ?? from + full, from + full) - s);
     });
-    if (t < from + full) write([], from + full - t);
+    rest(from + full);
     return out;
   };
   const bars = Array.from({ length: Math.ceil(p.length / bar - 1e-6) }, (_, i) => `<measure number="${i + 1}">${i ? '' : `<attributes><divisions>${DIV}</divisions><key><fifths>${fifths(key)}</fifths><mode>${key.minor ? 'minor' : 'major'}</mode></key><time><beats>${beats}</beats><beat-type>${unit * 1}</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>`}${hand(0, i * full)}<backup><duration>${full}</duration></backup>${hand(1, i * full)}</measure>`);
