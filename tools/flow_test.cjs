@@ -999,7 +999,7 @@ const tests = {
     const file = path.join(require('os').tmpdir(), `flow-l-${process.pid}.zip`);
     await d.saveAs(file);
     await button(p, 'OK').click();
-    await p.locator('[data-page=erase]').click();
+    await setting(p, 'erase');
     await button(p, 'Fortschritt zurücksetzen').click(); await dialog(p).getByRole('button', { name: 'Fortschritt zurücksetzen' }).click();
     await dialog(p).waitFor({ state: 'detached' });
     await button(p, 'Verlauf').click(); await p.getByText('Noch nichts geübt.').waitFor();
