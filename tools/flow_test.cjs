@@ -363,6 +363,52 @@ const tests = {
     await part(p, 'Ganzes').getByText('0× gehört').waitFor();
   },
 
+  async 'concert: a whole movement is tapped along, put right and compared'(p) {
+    await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Satz' }).click();
+    await p.getByRole('checkbox', { name: 'Kadenzen' }).check();
+    await button(p, 'Beginnen').click();
+    await p.getByText('Zu finden: Tonarten 3 · Besondere Akkorde 1 · Kadenzen 4').waitFor();
+    const keys = group(p, 'Tonarten');
+    assert.equal(await keys.getByRole('button', { name: 'G-Dur' }).isDisabled(), true, 'nothing sounds yet');
+    await p.getByRole('button', { name: /abspielen/ }).click();
+    await p.waitForFunction(() => parseFloat(document.querySelector('.head')?.style.left) > 7);
+    await button(p, 'Neapolitaner').click();
+    await keys.getByRole('button', { name: 'F-Dur' }).click();
+    await button(p, 'Rückgängig').click();
+    await button(p, 'Pause').click();
+    // afterwards: a place on the time line, the key, then its edge
+    const at = async (share) => { const b = await p.locator('.track').boundingBox(); await p.locator('.track').click({ position: { x: b.width * share, y: 10 } }); };
+    for (const [share, name] of [[0.27, 'G-Dur'], [0.52, 'a-Moll'], [0.9, 'C-Dur']]) { await at(share); await keys.getByRole('button', { name, exact: true }).click(); }
+    const edge = p.getByRole('slider', { name: 'Beginn von C-Dur' });
+    const before = Number(await edge.getAttribute('aria-valuenow'));
+    await edge.press('ArrowLeft');
+    await p.waitForFunction((n) => Number(document.querySelector('.edge:last-of-type')?.getAttribute('aria-valuenow')) < n, before);
+    await p.reload();
+    await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Satz' }).click();
+    await p.getByRole('slider').nth(2).waitFor(); // the taps are kept
+    await button(p, 'Fertig').click();
+    await dialog(p).getByRole('button', { name: 'Fertig' }).click();
+    await p.getByRole('heading', { name: 'Ergebnis' }).waitFor();
+    assert.deepEqual(await p.locator('.points b').allInnerTexts().then((x) => x.slice(0, 3)), ['3/3', '1/1', '0/4']);
+    await p.locator('.finding.missed').first().click();
+    await p.locator('.bars svg').first().waitFor();
+    await button(p, 'Fortschritt').click(); await p.getByRole('tab', { name: 'Ganze Stücke' }).click();
+    await p.getByRole('cell', { name: '4', exact: true }).waitFor();
+  },
+
+  async 'concert: in the very hard level nothing can be changed after the only play'(p) {
+    await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Satz' }).click();
+    await button(p, 'sehr schwer').click();
+    await button(p, 'Beginnen').click();
+    await p.getByRole('button', { name: /abspielen/ }).click();
+    await group(p, 'Tonarten').getByRole('button', { name: 'G-Dur' }).click();
+    await button(p, 'Stopp').click();
+    await p.getByText('Jetzt lässt sich nichts mehr ändern.').waitFor();
+    assert.equal(await p.getByRole('button', { name: /abspielen/ }).isDisabled(), true);
+    assert.equal(await group(p, 'Tonarten').getByRole('button', { name: 'F-Dur' }).isDisabled(), true);
+    assert.equal(await p.getByRole('slider').count(), 0);
+  },
+
   async 'concert: giving up shows no solution; attempts can be deleted'(p) {
     await openConcert(p);
     await button(p, 'Diktat beginnen').click();
@@ -373,7 +419,7 @@ const tests = {
     await button(p, 'Diktat beginnen').waitFor();
     assert.equal(await p.getByRole('heading', { name: 'Lösung' }).count(), 0);
     await p.getByText('abgebrochen').waitFor();
-    await area(p, 'concerts'); await p.getByText('neu', { exact: true }).waitFor();
+    await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Konzert' }).getByText('neu', { exact: true }).waitFor();
     await p.locator('.item', { hasText: 'Demo-Konzert' }).click();
     await button(p, 'Diktat beginnen').click();
     await part(p, 'Tutti 1').getByRole('button').click();
@@ -388,7 +434,7 @@ const tests = {
       await p.waitForFunction((n) => document.querySelectorAll('.past li').length === n, left);
     }
     await button(p, 'Diktat beginnen').waitFor();
-    await area(p, 'concerts'); await p.getByText('neu', { exact: true }).waitFor();
+    await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Konzert' }).getByText('neu', { exact: true }).waitFor();
   },
 
   async 'degrees: a round of bass notes with feedback, then the result'(p) {
@@ -985,12 +1031,12 @@ const tests = {
       await p.getByText('3 von 10 beantwortet').waitFor();
       await p.locator('.arow', { hasText: 'Satzmodelle' }).click();
       await p.getByText('Ganzes 0× · Abschnitte zusammen 1×').waitFor();
-      await button(p, 'Konzerte').click();
+      await button(p, 'Ganze Stücke').click();
       assert.equal(await p.locator('.arow').count(), 1);
       await button(p, 'Fortschritt').click();
       await p.getByRole('tab', { name: 'Hören' }).click();
       await p.locator('[data-kind=model] summary').getByText('leicht').waitFor();
-      await p.getByRole('tab', { name: 'Konzerte' }).click();
+      await p.getByRole('tab', { name: 'Ganze Stücke' }).click();
       await p.getByText(/^1 von \d+ Konzerten geschrieben/).waitFor();
     };
     await check();

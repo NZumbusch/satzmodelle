@@ -97,6 +97,7 @@ CATEGORIES = [
 ]
 
 PROG_A = [['C3', 'E3', 'G3', 'C4'], ['F2', 'F3', 'A3', 'C4'], ['G2', 'D3', 'G3', 'B3'], ['C3', 'E3', 'G3', 'C4']]
+PROG_G = [['G2', 'D3', 'G3', 'B3'], ['C3', 'E3', 'G3', 'C4'], ['D3', 'F#3', 'A3', 'D4'], ['G2', 'D3', 'G3', 'B3']]
 PROG_B = [['A2', 'E3', 'A3', 'C4'], ['D3', 'F3', 'A3', 'D4'], ['G2', 'D3', 'G3', 'B3'], ['C3', 'G3', 'C4', 'E4'],
           ['F2', 'C3', 'F3', 'A3'], ['B2', 'D3', 'F3', 'B3'], ['E3', 'G#3', 'B3', 'E4'], ['A2', 'E3', 'A3', 'C4']]
 
@@ -203,6 +204,29 @@ def concert(out: Path, fmt: str):
         'parts': parts, 'solution': ['solution.webp']}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
+def movement(out: Path, fmt: str):
+    """A whole movement to tap along: C major, G major, A minor and back, one chord marked as special, cadences."""
+    d = out / 'demo_satz'
+    d.mkdir(parents=True)
+    beat = 0.75
+    plan = [({'l': 0, 'pc': 0, 'minor': False}, PROG_A * 2), ({'l': 4, 'pc': 7, 'minor': False}, PROG_G * 2),
+            ({'l': 5, 'pc': 9, 'minor': True}, PROG_B), ({'l': 0, 'pc': 0, 'minor': False}, PROG_A * 2)]
+    chords = [c for _, p in plan for c in p]
+    whole = write_audio(d / 'full', render(chords, beat, True), fmt)
+    (d / 'score.musicxml').write_text(musicxml('Demo-Satz', chords, 0, 'major', True), encoding='utf-8')
+    at, keys, cadences = 0.0, [], []
+    for key, p in plan:
+        keys.append({'at': at, 'key': key})
+        at += len(p) * beat
+        cadences.append({'at': at - beat, 'kind': 'full'})
+    (d / 'analysis.json').write_text(json.dumps({
+        'schema': 1, 'length': at, 'keys': keys, 'touched': [], 'chords': [{'at': 1.5, 'end': 2.25, 'kind': 'neapolitan', 'label': 'bII6'}], 'cadences': cadences,
+        'bars': [{'at': i * beat, 'n': str(i + 1)} for i in range(len(chords))]}) + '\n', encoding='utf-8')
+    (d / 'concert.json').write_text(json.dumps({
+        'schema': 2, 'id': 'DS01', 'title': 'Demo-Satz in C', 'composer': 'Demo', 'full': whole.name, 'parts': [], 'solution': [],
+        'analysis': 'analysis.json', 'score': 'score.musicxml'}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
 def build(out: Path, fmt: str):
     if out.exists() and any(out.iterdir()):
         sys.exit(f'refusing to write into non-empty {out}')
@@ -240,6 +264,7 @@ def build(out: Path, fmt: str):
         model(out, c2, 'D900205', 'demo_sources', title='Nur Quellen', composer='', key='', fmt=fmt, extras=['Quelle.sib']),
     ]
     concert(out, fmt)
+    movement(out, fmt)
     cats = []
     for c in CATEGORIES:
         ms = [m for m in models if m['category'] == c['id']]

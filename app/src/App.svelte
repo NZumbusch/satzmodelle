@@ -6,6 +6,7 @@
   import Practice from './components/practice/Practice.svelte';
   import ConcertsScreen from './components/ConcertsScreen.svelte';
   import ConcertDictation from './components/ConcertDictation.svelte';
+  import Movement from './components/Movement.svelte';
   import DegreesScreen from './components/DegreesScreen.svelte';
   import LibraryBrowser from './components/LibraryBrowser.svelte';
   import ModelDetail from './components/ModelDetail.svelte';
@@ -104,7 +105,8 @@
     {:else if route.name === 'concerts'}
       <ConcertsScreen />
     {:else if route.name === 'concert'}
-      <ConcertDictation id={route.id} />
+      {@const c = lib.concerts.find((x) => x.id === route.id)}
+      {#if c?.analysis}{#key c.id}<Movement concert={c} />{/key}{:else}<ConcertDictation id={route.id} />{/if}
     {:else if route.name === 'degrees'}
       <DegreesScreen aim={route.aim} drill={route.drill} />
     {:else if route.name === 'library'}

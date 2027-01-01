@@ -1,5 +1,6 @@
 // Concerts: a recording in sections for dictation on paper, with a limited number of plays (pure, tested).
 import { ManifestError, cleanRel } from './library';
+import type { Focus, Mark, Score, TapLevel } from './movement';
 
 interface ConcertPart { label: string; file: string }
 
@@ -14,6 +15,10 @@ interface ConcertManifest {
   parts: ConcertPart[];
   /** pictures shown after finishing */
   solution: string[];
+  /** keys, chords and cadences with their times: a whole movement to tap along instead of a dictation */
+  analysis?: string;
+  /** MusicXML of it, for the solution */
+  score?: string;
 }
 
 export interface StoredConcert extends ConcertManifest { dir: string; pack: string }
@@ -37,6 +42,8 @@ export interface Dictation {
   plays: Record<string, number>;
   /** counted by the person while comparing; missing = not noted */
   mistakes?: Mistakes;
+  /** a whole movement: what to listen for, the taps, and how many were right */
+  tapping?: { level: TapLevel; focus: Focus; marks: Mark[]; score?: Score };
   updatedAt: string;
 }
 
@@ -56,6 +63,8 @@ export function parseConcert(json: unknown, dir: string): Omit<StoredConcert, 'p
     ...(typeof o.composer === 'string' ? { composer: o.composer } : {}),
     full: cleanRel(o.full as string), parts,
     solution: (Array.isArray(o.solution) ? o.solution : []).filter((s): s is string => typeof s === 'string').map(cleanRel),
+    ...(typeof o.analysis === 'string' ? { analysis: cleanRel(o.analysis) } : {}),
+    ...(typeof o.score === 'string' ? { score: cleanRel(o.score) } : {}),
     dir,
   };
 }

@@ -50,7 +50,7 @@
       <thead><tr><th>{t('prog.col.concert')}</th><th>{t('prog.col.date')}</th><th class="n">{t('prog.col.plays')}</th><th class="n">{t('err.col')}</th></tr></thead>
       <tbody>
         {#each rows as x (x.id)}{#each x.done as d, i (d.at)}
-          <tr class:same={i > 0}><td>{i ? '' : x.title}</td><td>{day(d.at)}</td><td class="n">{d.full} + {d.parts}</td><td class="n">{count(d.mistakes) ?? '–'}</td></tr>
+          <tr class:same={i > 0}><td>{i ? '' : x.title}</td><td>{day(d.at)}</td><td class="n">{d.full} + {d.parts}</td><td class="n">{d.missed ?? count(d.mistakes) ?? '–'}</td></tr>
         {/each}{/each}
       </tbody>
     </table></div>

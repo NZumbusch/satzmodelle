@@ -28,7 +28,7 @@ follow from that and from feedback while using it on a tablet.
 - **The key is not a hint.** It is part of the task, shown quietly under "Aufgabe" ("a-Moll · normal")
   and follows transposition, so it always names the key you hear. Tapping it plays a short cadence
   (I–IV–V–I) in that key, on demand, never automatically; it does not use up a play in an exam.
-- **The app is called "Gehörbildung" and has three exercises**: *Hören*, *Konzerte* and *Nachspielen*, each a card
+- **The app is called "Gehörbildung" and has three exercises**: *Hören*, *Ganze Stücke* (until 2026 *Konzerte*) and *Nachspielen*, each a card
   on the start page. The library belongs to *Nachspielen*. The top bar keeps to Start, Verlauf, Fortschritt and
   Einstellungen. Package id, database name and storage keys keep the old name, so updates and data are unaffected.
 - **Three ways to start** *Nachspielen*: *Heute* (spaced repetition), *Frei üben* (own selection, order and length) and
@@ -67,6 +67,11 @@ follow from that and from feedback while using it on a tablet.
   attempt. Unlimited recordings can be paused and sought.
 - **The solution opens only after "Fertig"**; then everything can be played freely to compare.
 - **Mistakes are counted by hand** after the solution (model, key, bass note); *Fortschritt* adds them up.
+- **Whole movements are tapped, not written**: keys as buttons in fifths around the home key (relative minors below, the home key always at the same place),
+  special chords, and cadences only on request because there are many. A tap may come late; it is compared with room around the event, and the
+  solution says how late it was. A key that is only touched by an applied chord is no mistake. Easy: as often as you like, with the number to find;
+  medium 4 plays, hard 2, both with changes on the time line in between; very hard one play without changes. Schemata in real movements come later:
+  their annotations are not complete.
 - **An attempt can be given up without the solution.** It stays in the history as "abgebrochen", so new plays
   are never gained silently. Attempts can be deleted from the history one by one.
 

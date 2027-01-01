@@ -14,6 +14,7 @@ app/
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
 │   │   ├── StatsScreen         progress per exercise (HearingStats, ConcertStats; plain CSS bar charts, tap readouts)
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
+│   │   ├── Movement, Timeline, BarsView   a whole movement to tap along: marks, time line, bars of the score
 │   │   ├── DegreesScreen       listening: exercise, level and settings, or the round that was left
 │   │   ├── DegreeRound         bass notes, chords or progressions after a cadence
 │   │   ├── ModelRound          hearing Satzmodelle: what the bass does, which variant, its degrees
@@ -66,6 +67,7 @@ backup imported twice give the same attempts.
 | `library.ts` | manifest parsing, filter, hints, solution, task/score selection (pure, tested) |
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
+| `movement.ts` | a whole movement: taps, and how they are compared with the annotations (pure, tested) |
 | `levels.ts` | easy, medium, hard as ready-made settings for the listening exercises (pure, tested) |
 | `hidden.ts` | a Satzmodell hidden in a passage with diminutions (pure, tested) |
 | `where.ts` | where a passage may stop, and which degree and key that is (pure, tested) |

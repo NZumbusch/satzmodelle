@@ -90,7 +90,7 @@ Order and selection of the hints are configuration in the app, not part of the d
 
 ## concert.json
 
-A folder with a `concert.json` is a **concert** for dictation on paper (*Konzerte*). Concerts and models
+A folder with a `concert.json` is a **concert** for dictation on paper (*Ganze Stücke*). Concerts and models
 can be in the same library or in separate ones; "Bibliothek ersetzen" replaces only the kind the new zip contains.
 
 ```jsonc
@@ -104,6 +104,26 @@ can be in the same library or in separate ones; "Bibliothek ersetzen" replaces o
   "solution": [ "solution.webp" ]                                // pictures, shown after finishing
 }
 ```
+
+### A whole movement to tap along (concert.json, schema 2)
+
+With `"analysis": "analysis.json"` the piece is not written on paper: you tap while it plays, as soon as the key changes, a special
+chord or a cadence comes. `"score": "score.mxl"` (optional) is its MusicXML, of which the solution shows a few bars. `parts` and `solution` stay empty.
+
+```jsonc
+// analysis.json; all times in seconds of the recording in "full"
+{
+  "schema": 1,
+  "length": 118.4,
+  "keys": [ { "at": 0, "key": { "l": 0, "pc": 0, "minor": false } } ],       // l = letter (0 = C … 6 = B), pc = pitch class; the first one is the home key
+  "touched": [ { "at": 16, "end": 17, "key": { "l": 4, "pc": 7, "minor": false } } ],   // keys that only an applied chord belongs to
+  "chords": [ { "at": 108, "end": 110, "kind": "diminished", "label": "viio7/V" } ],  // neapolitan, augmented, diminished
+  "cadences": [ { "at": 40.5, "kind": "full" } ],                            // full, half, deceptive, evaded (nobody has to tap it)
+  "bars": [ { "at": 0, "n": "1" } ]                                         // every bar of the score, in its order
+}
+```
+
+`tools/build_movements.py` makes such folders from annotated scores and plays them with the piano of the app.
 
 ## Adding new material
 

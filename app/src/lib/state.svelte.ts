@@ -10,6 +10,7 @@ import { DEFAULT_MODELS, type ModelSettings, type Tempo } from './models';
 import { chooseRoom, chooseTunes, DEFAULT_ROOM, DEFAULT_TUNES, type RoomChoice, type Tunes } from './room';
 import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_LEVELS, type Difficulty, type Drill, type HearingKind } from './levels';
+import type { Focus, TapLevel } from './movement';
 import type { HearingRound } from './rounds';
 import type { SequenceId } from './sequences';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
@@ -38,6 +39,8 @@ export interface Settings {
   exam: Conditions;
   /** plays allowed in a dictation, chosen before it starts */
   concerts: DictationLimits;
+  /** tapping along with a whole movement */
+  tapping: { level: TapLevel; focus: Focus };
   /** hearing degrees: what is asked */
   degrees: DegreeSettings;
   /** hearing Satzmodelle (kind "model"): which ones, with the bass or not, how fast */
@@ -76,6 +79,7 @@ const DEFAULTS: Settings = {
   sessionSize: 10,
   exam: { plays: 3, timerMin: 0, timerAllow: 'none' },
   concerts: { full: 4, part: 5 },
+  tapping: { level: 'easy', focus: { key: true, chord: true, cadence: false } },
   degrees: DEFAULT_DEGREES,
   models: DEFAULT_MODELS,
   phrases: { ...DEFAULT_PHRASES, tempo: 'medium' },
