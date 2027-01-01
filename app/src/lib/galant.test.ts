@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { faults, linesOf } from './classic';
-import { GALANT, galantQuestion, galantRound, onlyMajor } from './galant';
+import { GALANT, SPECIAL, galantQuestion, galantRound, onlyMajor, type GalantId } from './galant';
+import { mod } from './sequences';
 
 const seeded = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 describe('models of the classical style', () => {
-  const all = GALANT.flatMap((m) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((i) => (['4/4', '3/4', '6/8'] as const).map((metre) => ({ m, metre, q: galantQuestion([m], { pc: (i * 5) % 12, minor: !onlyMajor(m) && i % 3 === 0 }, { dress: i % 2 ? 'rich' : 'simple', context: i > 1 }, seeded(i * 7 + m.length), metre) }))));
+  const all = ([...GALANT, ...SPECIAL] as GalantId[]).flatMap((m) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((i) => (['4/4', '3/4', '6/8'] as const).map((metre) => ({ m, metre, q: galantQuestion([m], { pc: (i * 5) % 12, minor: !onlyMajor(m) && i % 3 === 0 }, { dress: i % 2 ? 'rich' : 'simple', context: i > 1 }, seeded(i * 7 + m.length), metre) }))));
 
   const rows = galantRound({ models: GALANT, dress: 'rich', context: true, row: true, quarter: 0.5 }, 'both', true, seeded(5), 60);
   for (const q of rows) all.push({ m: q.models[0], metre: q.metre, q });
@@ -36,6 +37,30 @@ describe('models of the classical style', () => {
   it('no parallels with the bass, nothing that cannot be sung', () => {
     const found = all.flatMap(({ q, m, metre }) => faults(q.piece, q.stages).map((f) => `${q.models} ${metre} ${f} ${q.key.pc}${q.key.minor} ${q.piece.notes.filter((n) => !n.hand && Math.abs(n.at - Number(f.split(' ')[1])) < 2).map((n) => n.m)}`));
     expect(found).toEqual([]);
+  });
+  it('a special chord sounds with all its notes, none raised twice at a time, and the augmented sixth opens to the octave', () => {
+    const list = galantRound({ models: [...SPECIAL], dress: 'rich', context: true, quarter: 0.5 }, 'both', true, seeded(3), 400);
+    expect(list.some((q) => q.key.minor && q.models[0] === 'neapolitan')).toBe(true);
+    const size = { neapolitan: 3, italian: 3, german: 4, french: 4, diminished: 4, applied: 4, minorfour: 3 } as Record<string, number>;
+    for (const q of list) for (const p of [q.piece, q.plain]) {
+      const i = q.spans[0].from + 1, from = p.starts[i], to = p.starts[i + 1], s = q.stages[i], now = p.notes.filter((n) => n.at >= from - 1e-6 && n.at < to - 1e-6);
+      for (const t of s.tones) expect(now.some((n) => mod(n.m, 12) === t.pc), `${q.models} ${q.metre}`).toBe(true);
+      if (size[q.models[0]]) expect(s.tones).toHaveLength(size[q.models[0]]);
+      if (['italian', 'german', 'french', 'augmented'].includes(q.models[0])) {
+        const home = mod(q.key.pc, 12), next = q.stages[i + 1];
+        expect(mod(s.bass.m - home, 12)).toBe(8);
+        expect(mod(next.bass.m - home, 12)).toBe(7);
+        expect(s.bass.m - next.bass.m).toBe(1);
+        expect(s.tones.some((t) => mod(t.pc - home, 12) === 6)).toBe(true);
+      }
+      if (p === q.plain) for (const pc of s.lone ?? []) expect(now.filter((n) => mod(n.m, 12) === pc).length).toBe(1);
+    }
+  });
+  it('the left hand sometimes has the melody, and starts it on the bass', () => {
+    const list = galantRound({ models: GALANT, dress: 'rich', context: true, row: true, quarter: 0.5 }, 'both', true, seeded(9), 60), led = list.filter((q) => q.piece.notes.some((n) => n.lead));
+    expect(led.length).toBeGreaterThan(10);
+    expect(led.length).toBeLessThan(55);
+    for (const q of led) for (const s of q.stages.keys()) { const at = q.piece.starts[s], lead = q.piece.notes.find((n) => n.lead && n.at === at); if (lead) expect(lead.m).toBe(q.stages[s].bass.m); }
   });
   it('a round asks every model, and rows of several', () => {
     const s = { models: GALANT, dress: 'rich' as const, context: true, quarter: 0.5 };

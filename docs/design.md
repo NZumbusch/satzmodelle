@@ -71,6 +71,10 @@ follow from that and from feedback while using it on a tablet.
   (later perhaps a third one). Progress and history stay together. Classical so far: degrees, chords and progressions with a piano accompaniment,
   eleven models named after Gjerdingen, and whole movements. Each model is played where it belongs (a Quiescenza after a cadence), the buttons
   show only its name, and the advice waits behind the question mark. Easy: four models by themselves; medium eight and hard all eleven, with bars around them; very hard three in a row.
+- **Special chords** (classical): Neapolitan, augmented sixths, diminished seventh, later applied dominants and the minor subdominant, and the
+  augmented sixths told apart; very hard two in a row. They stand where they mostly stand in Mozart's sonatas.
+- **Classical music is made from counts, not from memory**: motifs, their order, the left hand and special chords follow the Annotated Mozart
+  Sonatas (CC BY-NC-SA, counted only). Only abstract patterns that occur in several movements are kept.
 - **Whole movements are tapped, not written**: keys as buttons in fifths around the home key (relative minors below, the home key always at the same place),
   special chords, and cadences only on request because there are many. A tap may come late; it is compared with room around the event, and the
   solution says how late it was. A key that is only touched by an applied chord is no mistake. Easy: as often as you like, with the number to find;

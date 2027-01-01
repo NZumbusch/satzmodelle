@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A round of classical models by ear: which one is it, or which three follow one another; then the solution with its score.
+  // A round of classical models or special chords by ear: which one is it, or which follow one another; then the solution with its score.
   import { onDestroy, onMount } from 'svelte';
   import Fold from './Fold.svelte';
   import Info from './Info.svelte';
@@ -8,7 +8,7 @@
   import RoundEnd from './RoundEnd.svelte';
   import Verdict, { type AnswerRow } from './Verdict.svelte';
   import { cut, linesOf } from '../lib/classic';
-  import { ROLES, ROLE_IDS, beatOfGalant, galantQuestion, galantRound, type GalantId, type GalantQuestion } from '../lib/galant';
+  import { GALANT, SPECIAL, beatOfGalant, galantQuestion, galantRound, type GalantId, type GalantQuestion } from '../lib/galant';
   import type { Difficulty, HearingSetup } from '../lib/levels';
   import { Round, silence, sound } from '../lib/listening.svelte';
   import { bassInFront } from '../lib/mix';
@@ -20,7 +20,7 @@
   import { lib, settings, t } from '../lib/state.svelte';
   import { tunedNeed } from '../lib/tune';
 
-  let { setup, level, run, onleave }: { setup: HearingSetup; level: Difficulty; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
+  let { kind, setup, level, run, onleave }: { kind: 'galant' | 'special'; setup: HearingSetup; level: Difficulty; /** goes on with this round */ run?: Run | null; onleave: () => void } = $props();
   interface Answer { models: (GalantId | null)[] }
   const FOLLOWING = 5;
   const s = $derived(setup.galant!);
@@ -42,14 +42,15 @@
   const dressed = (x: GalantQuestion, solved: boolean): LineNote[] => { const l = solved && plain ? linesOf(x.plain) : x.lines; return solved && front ? bassInFront(l) : l; };
   // svelte-ignore state_referenced_locally
   const round = new Round<GalantQuestion, Answer>({
-    kind: 'galant', level, setup, auto: true, key: (x) => x.key, music: (x, solved) => ({ lines: dressed(x, solved), beat: beatOf(x) }),
+    kind, level, setup, auto: true, key: (x) => x.key, music: (x, solved) => ({ lines: dressed(x, solved), beat: beatOf(x) }),
     opened: () => { slot = Math.max(0, round.a?.models.indexOf(null) ?? 0); plain = front = false; part = 0; compared = null; },
   });
   const q = $derived(round.q), a = $derived(round.a), checked = $derived(round.checked), shown = $derived(compared ?? q);
   const row = $derived((q?.models.length ?? 1) > 1);
   const ok = (i: number) => round.list[i].models.map((m, k) => m === round.answers[i].models[k]);
   const result = $derived(q && a ? ok(round.at) : []);
-  const offered = $derived(ROLE_IDS.flatMap((g) => (ROLES[g] as readonly GalantId[]).filter((m) => s.models.includes(m))));
+  const offered = $derived(([...GALANT, ...SPECIAL] as GalantId[]).filter((m) => s.models.includes(m)));
+  const say = $derived(kind === 'special' ? ({ ask: 'spec.ask', row: 'spec.ask.row', help: 'spec.help', slot: 'spec.slot', others: 'spec.others' } as const) : ({ ask: 'gal.ask', row: 'gal.ask.row', help: 'gal.help', slot: 'gal.slot', others: 'sol.other.models' } as const));
   const name = (m: GalantId | null) => (m ? t(`gal.${m}`) : '–');
 
   onMount(() => (run ? round.resume(run) : start()));
@@ -57,7 +58,7 @@
 
   const empty = (x: GalantQuestion): Answer => ({ models: x.models.map(() => null) });
   function start() {
-    const list = galantRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, setup.drill ? 8 : 10, settings.focus && !setup.drill ? tunedNeed(lib.rounds, 'galant') : undefined);
+    const list = galantRound($state.snapshot(s), setup.degrees.mode, setup.degrees.newKey, Math.random, setup.drill ? 8 : 10, settings.focus && !setup.drill ? tunedNeed(lib.rounds, kind) : undefined);
     round.begin(list, list.map(empty));
   }
   /** Five more with what was missed and what it was taken for. */
@@ -89,7 +90,7 @@
     const [from, to] = times(q, i);
     sound({ lines: slice(dressed(q, true), from / 2, to / 2), beat: beatOf(q), voice: 'piano' });
   }
-  const rows = $derived.by((): AnswerRow[] => (!q || !a ? [] : q.models.map((m, i) => ({ label: row ? t('gal.slot', { i: i + 1 }) : t('gal.ask'), given: name(a.models[i]), good: name(m), ok: result[i], hearGiven: a.models[i] ? () => compare(a.models[i]!) : undefined, hearGood: () => hearSpan(i) }))));
+  const rows = $derived.by((): AnswerRow[] => (!q || !a ? [] : q.models.map((m, i) => ({ label: row ? t(say.slot, { i: i + 1 }) : t(say.ask), given: name(a.models[i]), good: name(m), ok: result[i], hearGiven: a.models[i] ? () => compare(a.models[i]!) : undefined, hearGood: () => hearSpan(i) }))));
 
   const right = $derived(round.list.slice(0, round.done).filter((_, i) => ok(i).every(Boolean)).length);
   const items = $derived(tally(round.list.slice(0, round.done).flatMap((x, i) => x.models.map((m, k) => ({ id: m, ok: ok(i)[k], given: round.answers[i].models[k] })))));
@@ -109,7 +110,7 @@
 
 {#snippet keys()}
   {#if q && a}
-    <div class="models" class:three={offered.length % 3 !== 1} role="group" aria-label={t('gal.ask')}>
+    <div class="models" class:long={kind === 'special'} class:three={kind === 'galant' && offered.length % 3 !== 1} role="group" aria-label={t(say.ask)}>
       {#each offered as m (m)}
         <button class="model" class:on={!checked && a.models[slot] === m} class:good={checked && q.models.includes(m)} class:bad={checked && a.models.includes(m) && !q.models.includes(m)} onclick={() => choose(m)}>{name(m)}</button>
       {/each}
@@ -122,9 +123,9 @@
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })}</span>
     {#key round.at}<PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />{/key}
     {#if !checked}
-      <Info about={t('gal.ask')} text={t('gal.help')}><h2>{t(row ? 'gal.ask.row' : 'gal.ask')}</h2></Info>
+      <Info about={t(say.ask)} text={t(say.help)}><h2>{t(row ? say.row : say.ask)}</h2></Info>
       {#if row}<div class="slots" style:--n={a.models.length}>
-        {#each a.models as m, i}<button class="slot wide" class:on={slot === i} aria-label={`${t('gal.slot', { i: i + 1 })}: ${name(m)}`} onclick={() => (slot = i)}>{m ? name(m) : i + 1}</button>{/each}
+        {#each a.models as m, i}<button class="slot wide" class:on={slot === i} aria-label={`${t(say.slot, { i: i + 1 })}: ${name(m)}`} onclick={() => (slot = i)}>{m ? name(m) : i + 1}</button>{/each}
       </div>{/if}
       {@render keys()}
       {#if row}<div class="foot"><button class="btn primary big" disabled={a.models.includes(null)} onclick={solve}>{t('deg.check')}</button></div>{/if}
@@ -140,20 +141,22 @@
         <PianoScore xml={sheet} />
         <p class="muted small">{t('gal.legend')}</p>
       </div>
-      <Fold title={t('sol.other.models')}>{@render keys()}</Fold>
+      <Fold title={t(say.others)}>{@render keys()}</Fold>
       <div class="foot">{#if !result.every(Boolean) && round.mayFollow}<button class="btn big more" aria-label={t('more.like', { n: FOLLOWING })} onclick={follow}>{t('more.like.short', { n: FOLLOWING })}</button>{/if}<button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {/if}
   </section>
   <button class="btn change" onclick={onleave}>{t('deg.change')}</button>
 {:else if round.list.length}
-  <RoundEnd title={t('deg.result', { ok: right, n: round.list.length })} kind="galant" {level} {secure} {items} onstart={start} {onleave} />
+  <RoundEnd title={t('deg.result', { ok: right, n: round.list.length })} {kind} {level} {secure} {items} onstart={start} {onleave} />
 {/if}
 
 <style>
   /* rows of two or three; two that are left over share the last row */
   .models { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .model { grid-column: span 3; min-height: 48px; padding: 6px 4px; border: 2px solid transparent; border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
-  .three .model { grid-column: span 2; }
+  .model:last-child:nth-child(odd) { grid-column: span 6; }
+  .long .model { font-size: 13px; }
+  .three .model, .three .model:last-child:nth-child(odd) { grid-column: span 2; }
   .three .model:nth-last-child(2):nth-child(3n + 1), .three .model:nth-child(3n + 2):last-child { grid-column: span 3; }
   .on { border-color: var(--accent); }
   .good { border-color: var(--good); }

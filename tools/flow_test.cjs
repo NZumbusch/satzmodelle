@@ -433,6 +433,15 @@ const tests = {
     for (const n of ['Meyer', 'Fonte', 'Ponte']) await p.getByRole('button', { name: n, exact: true }).click();
     await button(p, 'Prüfen').click(); await p.locator('.sheet svg').first().waitFor();
     await button(p, 'Auswahl ändern').click();
+    // special chords: one, then two in a row
+    await button(p, 'Besondere Akkorde').click(); await button(p, 'mittel').click(); await p.getByRole('button', { name: /Aufgaben starten/ }).click();
+    const chords = group(p, 'Welcher besondere Akkord?');
+    assert.equal(await chords.getByRole('button').count(), 5);
+    await chords.getByRole('button', { name: 'Übermässiger Sextakkord' }).click(); await p.locator('.sheet svg').first().waitFor();
+    await button(p, 'Auswahl ändern').click(); await button(p, 'sehr schwer').click(); await p.getByRole('button', { name: /Aufgaben starten/ }).click();
+    for (const n of ['Deutscher Sextakkord', 'Neapolitaner']) await p.getByRole('button', { name: n, exact: true }).click();
+    await button(p, 'Prüfen').click(); await p.locator('.sheet svg').first().waitFor();
+    await button(p, 'Auswahl ändern').click();
     await button(p, 'Folgen').click(); await p.getByRole('button', { name: /Aufgaben starten/ }).click();
     await p.getByRole('button', { name: 'Anhalten' }).or(p.getByRole('button', { name: 'Stopp' })).first().waitFor();
     // another style while an exercise of this one was the last

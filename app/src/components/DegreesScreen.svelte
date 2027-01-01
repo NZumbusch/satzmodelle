@@ -121,7 +121,7 @@
   {#key playing}
   {@const x = { setup: playing.setup, level: playing.level, run: playing.run, onleave: leave }}
   {#if isModel(playing.kind)}<ModelRound {...x} speed={playing.kind === 'speed'} />
-  {:else if playing.kind === 'galant'}<GalantRound {...x} />
+  {:else if playing.kind === 'galant' || playing.kind === 'special'}<GalantRound {...x} kind={playing.kind} />
   {:else if playing.kind === 'goal'}<GoalRound {...x} />
   {:else if playing.kind === 'where'}<WhereRound {...x} />
   {:else if playing.kind === 'phrase'}<PhraseRound {...x} />
@@ -139,12 +139,12 @@
     {#each MENU[settings.style] as g (g.id)}
       <div role="group" aria-label={t(`deg.group.${g.id}`)}>
         {#if MENU[settings.style].length > 1}<span class="lbl">{t(`deg.group.${g.id}`)}</span>{/if}
-        <div class="kinds" style:--n={g.kinds.length} style:--few={g.kinds.length % 2 ? 3 : 2}>
+        <div class="kinds" class:five={g.kinds.length === 5} style:--n={g.kinds.length} style:--few={g.kinds.length % 2 ? 3 : 2}>
           {#each g.kinds as k}<button class="kind" class:on={shown === k} aria-pressed={shown === k} onclick={() => { if (shown !== k) { s.kind = k; saveSettings(); } }}>{t(`deg.kind.${k}`)}</button>{/each}
         </div>
       </div>
     {/each}
-    <Info about={t(`deg.kind.${s.kind}`)} text={t(s.kind === 'galant' ? 'gal.intro' : s.kind === 'goal' ? 'goal.intro' : s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}><p>{t(`deg.about.${s.kind}`)}</p></Info>
+    <Info about={t(`deg.kind.${s.kind}`)} text={t(s.kind === 'galant' ? 'gal.intro' : s.kind === 'special' ? 'spec.intro' : s.kind === 'goal' ? 'goal.intro' : s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}><p>{t(`deg.about.${s.kind}`)}</p></Info>
     <div>
       <Choice label={t('lvl.title')} value={level} options={levelsOf(s.kind).map((x) => ({ id: x, text: t(`lvl.${x}`) }))} onpick={(x) => { settings.levels[s.kind] = x; saveSettings(); }} />
       {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}` as I18nKey)}</p>{/if}
@@ -233,6 +233,8 @@
   .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .kinds { display: grid; grid-template-columns: repeat(var(--few), minmax(0, 1fr)); gap: 8px; }
+  /* three, and two that share the second row */
+  @media (max-width: 559px) { .five { grid-template-columns: repeat(6, minmax(0, 1fr)); } .five .kind { grid-column: span 2; } .five .kind:nth-child(n + 4) { grid-column: span 3; } }
   @media (min-width: 560px) { .kinds { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
   .kind { min-height: 52px; padding: 6px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 500; line-height: 1.2; cursor: pointer; }
   .kind.on { border-color: var(--accent); color: var(--accent); background: var(--surface); }

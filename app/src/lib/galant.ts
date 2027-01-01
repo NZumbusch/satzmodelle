@@ -3,7 +3,7 @@
 import { linesOf, METRES, scaleOf, setPiano, type Dress, type Metre, type Piece, type Stage } from './classic';
 import type { Key } from './keys';
 import { spelled, type LineNote } from './models';
-import { share, shuffle, type Need, type Random } from './need';
+import { pickBy, share, shuffle, type Need, type Random } from './need';
 import { NATURAL, SCALES, mod, type Pitch, type SpelledKey } from './sequences';
 
 /** What they do, and the models that do it. */
@@ -14,15 +14,21 @@ export const ROLES = {
   closes: ['quiescenza'],
 } as const;
 export type GalantRole = keyof typeof ROLES;
-export type GalantId = (typeof ROLES)[GalantRole][number];
+type SchemaId = (typeof ROLES)[GalantRole][number];
+/** Chords that stand out. `augmented` is any of the three sixth chords. */
+export const SPECIAL = ['neapolitan', 'augmented', 'italian', 'german', 'french', 'diminished', 'applied', 'minorfour'] as const;
+export type SpecialId = (typeof SPECIAL)[number];
+/** What can be asked as piano music: a model or a special chord. */
+export type GalantId = SchemaId | SpecialId;
+export const isSpecial = (x: string): x is SpecialId => (SPECIAL as readonly string[]).includes(x);
 export const ROLE_IDS = Object.keys(ROLES) as GalantRole[];
-export const GALANT: GalantId[] = ROLE_IDS.flatMap((x) => [...ROLES[x]]);
-export const isGalant = (x: string): x is GalantId => (GALANT as string[]).includes(x);
-export const roleOfModel = (m: GalantId) => ROLE_IDS.find((x) => (ROLES[x] as readonly string[]).includes(m))!;
+export const GALANT: SchemaId[] = ROLE_IDS.flatMap((x) => [...ROLES[x]]);
+export const isGalant = (x: string): x is GalantId => (GALANT as string[]).includes(x) || isSpecial(x);
+export const roleOfModel = (m: GalantId) => ROLE_IDS.find((x) => (ROLES[x] as readonly string[]).includes(m));
 
 /** A step of the scale from the tonic (7 = an octave higher) with its alteration. */
 type S = number | [number, number];
-interface Plan { bass: S; top: S; /** steps of the chord */ chord: S[]; /** other notes of the scale that change here */ alter?: Record<number, number>; /** how many times as long */ long?: number; trill?: boolean; close?: boolean }
+interface Plan { bass: S; top: S; /** steps of the chord */ chord: S[]; /** other notes of the scale that change here */ alter?: Record<number, number>; /** how many times as long */ long?: number; trill?: boolean; close?: boolean; whole?: boolean }
 const p = (bass: S, top: S, chord: S[], more: Partial<Plan> = {}): Plan => ({ bass, top, chord, ...more });
 const I: S[] = [0, 2, 4], II: S[] = [1, 3, 5], IV: S[] = [3, 5, 0], V: S[] = [4, 6, 1], V7: S[] = [4, 6, 1, 3], VI: S[] = [5, 0, 2];
 /** the dominants of II, IV and V */
@@ -30,7 +36,7 @@ const TO2: S[] = [5, [0, 1], 2, 4], TO4: S[] = [0, 2, 4, [6, -1]], TO5: S[] = [1
 const D2 = { 0: 1, 6: -1 }, D4 = { 6: -1 }, D5 = { 3: 1 };
 
 /** Every model with one or more melodies; the bass is what makes it. */
-const PLANS: Record<GalantId, Plan[][]> = {
+const PLANS: Record<SchemaId, Plan[][]> = {
   romanesca: [
     [p(0, 7, I), p(-1, 11, V), p(-2, 7, VI), p(-5, 7, I)],
     [p(0, 9, I), p(-1, 8, V), p(-2, 7, VI), p(-5, 4, I)],
@@ -46,8 +52,58 @@ const PLANS: Record<GalantId, Plan[][]> = {
   indugio: [[p(3, 8, [1, 3, 5, 0]), p(3, 10, [1, 3, 5, 0]), p(3, 12, [1, 3, 5, 0]), p([3, 1], 7, [[3, 1], 5, 0, 2], { alter: D5 }), p(4, 6, V, { alter: D5 })]],
   quiescenza: [[p(0, [13, -1], TO4, { alter: D4 }), p(0, 12, IV, { alter: D4 }), p(0, 13, [6, 1, 3]), p(0, 14, I)]],
 };
+/**
+ * A special chord between the chord before it and its resolution. Where they stand and how often is taken from the Annotated Mozart
+ * Sonatas: the augmented sixth mostly after the subdominant with the sixth in the bass and always before the dominant; German and
+ * Italian equally often, the French one rarely; the Neapolitan as a sixth chord.
+ */
+function special(id: SpecialId, minor: boolean, r: Random): Plan[] {
+  /** the steps as they are in minor, and as they are in major */
+  const low = (s: number): S => (minor ? s : [s, -1]), high = (s: number): S => (minor ? [s, 1] : s), up = (...list: number[]) => Object.fromEntries(list.filter(() => minor).map((s) => [s, 1])), down = (...list: number[]) => Object.fromEntries(list.filter(() => !minor).map((s) => [s, -1]));
+  const six: S[] = [4, 0, 2];
+  if (id === 'augmented') return special(pickBy(['german', 'italian', 'french'] as const, (x) => ({ german: 62, italian: 56, french: 7 })[x], r), minor, r);
+  if (id === 'german' || id === 'italian' || id === 'french') {
+    const chord: S[] = [low(5), 0, [3, 1], ...(id === 'german' ? [low(2)] : id === 'french' ? [1] : [])], alter = { 3: 1, ...down(5, ...(id === 'german' ? [2] : [])) };
+    return pick([
+      [p(-2, 10, IV), p(low(-2), [10, 1], chord, { alter }), p(-3, 11, V)],
+      [p(0, 7, I), p(low(-2), 7, chord, { alter }), p(-3, 6, V)],
+      ...(id === 'german' ? [[p(0, 9, I), p(low(-2), low(9), chord, { alter }), p(-3, 9, six), p(-3, 8, V7)]] : []),
+    ], r);
+  }
+  if (id === 'neapolitan') {
+    const chord: S[] = [[1, -1], 3, low(5)], alter = { 1: -1, ...down(5) };
+    return pick([
+      [p(2, 7, I), p(3, [8, -1], chord, { alter }), p(4, 6, V)],
+      [p(2, 7, I), p(3, [8, -1], chord, { alter }), p(4, 7, six), p(4, 6, V7)],
+      [p(0, 9, I), p(3, low(12), chord, { alter }), p(4, 11, six), p(4, 10, V7)],
+    ], r);
+  }
+  if (id === 'diminished') {
+    const five: S[] = [[3, 1], high(5), 0, low(2)], own: S[] = [6, 1, 3, low(5)], a5 = { 3: 1, ...up(5), ...down(2) }, a1 = down(5);
+    return pick([
+      [p(3, 8, II), p([3, 1], 7, five, { alter: a5 }), p(4, 6, V)],
+      [p(0, 9, I), p([3, 1], low(9), five, { alter: a5 }), p(4, 8, V)],
+      [p(0, 11, I), p(-1, low(12), own, { alter: a1 }), p(0, 11, I)],
+      [p(0, 9, I), p(-1, 10, own, { alter: a1 }), p(0, 9, I)],
+      ...(minor ? [] : [[p(0, 11, I), p([0, 1], [13, -1], [[0, 1], 2, 4, [6, -1]], { alter: D2 }), p(1, 12, II)]]),
+    ], r);
+  }
+  if (id === 'applied') return pick([
+    [p(0, 9, I), p([3, 1], 7, [1, [3, 1], high(5), 0], { alter: { 3: 1, ...up(5) } }), p(4, 6, V)],
+    ...(minor ? [] : [
+      [p(0, 11, I), p([0, 1], 11, TO2, { alter: D2 }), p(1, 10, II)],
+      [p(-3, 8, V), p([-3, 1], 8, [2, [4, 1], 6, 1], { alter: { 4: 1 } }), p(-2, 7, VI)],
+      [p(0, 11, I), p(2, [13, -1], TO4, { alter: D4 }), p(3, 12, IV)],
+    ]),
+  ], r);
+  const chord: S[] = [3, [5, -1], 0], alter = { 5: -1 };
+  return pick([
+    [p(3, 12, IV), p(3, [12, -1], chord, { alter }), p(0, 11, I)],
+    [p(0, 11, I), p(3, [12, -1], chord, { alter }), p(4, 11, six), p(4, 10, V7)],
+  ], r);
+}
 /** In minor their alterations would make another model. */
-const MAJOR: GalantId[] = ['romanesca', 'fonte', 'monte', 'quiescenza'];
+const MAJOR: GalantId[] = ['romanesca', 'fonte', 'monte', 'quiescenza', 'minorfour'];
 export const onlyMajor = (m: GalantId) => MAJOR.includes(m);
 
 /** Chords before and after; the last one of a half close is the dominant. */
@@ -84,6 +140,7 @@ const degree = (x: S) => { const { s, a } = step(x); return `${a > 0 ? '♯' : a
 
 /** What may stand where, for several models in a row: an opening, something that goes on, something that waits or closes. */
 function rowOf(among: GalantId[], r: Random): GalantId[] {
+  if (among.some(isSpecial)) return shuffle(among, r).slice(0, 2);
   const of = (x: GalantRole, not: GalantId[] = []) => { const own = among.filter((m) => roleOfModel(m) === x && !not.includes(m)); return own.length ? [pick(own, r)] : []; };
   const first = of('opens'), second = of('continues'), third = r() < 0.5 ? of('continues', second) : r() < 0.5 ? of('waits') : of('closes');
   return [...first, ...second, ...(third.length ? third : of('continues', second))];
@@ -102,6 +159,12 @@ export function galantQuestion(models: GalantId[], key: Key, s: Pick<GalantSetti
   /** the one that goes on where the melody is */
   const near = (list: Plan[][]) => { const { top, bass } = plans[plans.length - 1], gap = (x: Plan[]) => Math.abs(flat(x[0].top) - flat(top)) + Math.abs(flat(x[0].bass) - flat(bass)); const least = Math.min(...list.map(gap)); return pick(list.filter((x) => gap(x) <= least + 2), r); };
   models.forEach((m, i) => {
+    if (isSpecial(m)) {
+      // after an opening, in the richer style one of the models
+      if (!i) add(pick(s.dress === 'rich' && r() < 0.5 ? (k.minor ? [...PLANS.doremi, ...PLANS.meyer, ...PLANS.solfami] : ROLES.opens.flatMap((x) => PLANS[x])) : BEFORE, r));
+      add(special(m, k.minor, r).map((x, j) => (j === 1 ? { ...x, whole: true } : x)), m);
+      return;
+    }
     const role = roleOfModel(m), list = pick(PLANS[m], r);
     if (s.context && !i && role !== 'opens') add(m === 'ponte' ? pick(HALF, r).map((x) => ({ ...x, close: false, long: 1 })) : m === 'quiescenza' ? pick(FULL, r).map((x) => ({ ...x, long: 1, close: false })) : pick(BEFORE, r));
     else if (s.context && i && m === 'quiescenza') add(near(FULL).map((x) => ({ ...x, long: 1, close: false })));
@@ -110,7 +173,10 @@ export function galantQuestion(models: GalantId[], key: Key, s: Pick<GalantSetti
     if (m === 'quiescenza') { const at = spans.length - 1; plans.push(...plans.slice(spans[at].from)); spans[at].to = plans.length; }
   });
   const last = models[models.length - 1];
-  if (s.context && last !== 'quiescenza' && last !== 'indugio') add(near(last === 'ponte' ? HOME : FULL));
+  /** a special chord that has led to the dominant only needs the tonic */
+  const open = plans[plans.length - 1].chord.some((x) => flat(x) === 6);
+  if (isSpecial(last)) add(near(open ? HOME : FULL));
+  else if (s.context && last !== 'quiescenza' && last !== 'indugio') add(near(last === 'ponte' ? HOME : FULL));
   // the last chord is long
   const end = plans[plans.length - 1];
   plans[plans.length - 1] = { ...end, close: true };
@@ -137,7 +203,7 @@ export function galantQuestion(models: GalantId[], key: Key, s: Pick<GalantSetti
   const stages: Stage[] = plans.map((x, i) => {
     const leading = x.chord.some((c) => flat(c) === 6);
     const tones = x.chord.map((c) => { const q = place(k, 60 + key.pc, c, leading); return { l: mod(q.l, 7), pc: mod(q.m, 12) }; });
-    return { bass: place(k, low, x.bass, leading), top: place(k, high, x.top, leading), tones, scale: scaleOf(k, { ...(k.minor && leading ? { 6: 1 } : {}), ...x.alter } as Record<number, number>), dur: durs[i], part: x.part, close: x.close, trill: x.trill };
+    return { bass: place(k, low, x.bass, leading), top: place(k, high, x.top, leading), tones, scale: scaleOf(k, { ...(k.minor && leading ? { 6: 1 } : {}), ...x.alter } as Record<number, number>), dur: durs[i], part: x.part, close: x.close, trill: x.trill, whole: x.whole, lone: x.chord.filter((c) => step(c).a > 0).map((c) => mod(place(k, 60 + key.pc, c, leading).m, 12)) };
   });
   const piece = setPiano(stages, metre, s.dress, r), plain = setPiano(stages, metre, 'plain', r);
   const degrees = spans.flatMap((x) => plans.slice(x.from, x.to).map((y, i) => ({ at: piece.starts[x.from + i], top: degree(y.top), bass: degree(y.bass) })));
@@ -151,7 +217,7 @@ export function galantRound(s: GalantSettings, mode: 'major' | 'minor' | 'both',
   if (need) ids.push(...share([...s.models], n, need, r)); else while (ids.length < n) ids.push(...shuffle([...s.models], r));
   return shuffle(ids.slice(0, n), r).map((id) => {
     const models = s.row ? rowOf(s.models, r) : [id];
-    const minor = mode !== 'major' && !models.some(onlyMajor) && r() < (mode === 'minor' ? 1 : 0.35);
+    const minor = mode !== 'major' && !models.some(onlyMajor) && r() < (mode === 'minor' ? 1 : models.some(isSpecial) ? 0.5 : 0.35);
     return galantQuestion(models, minor || newKey ? make(minor) : first, s, r);
   });
 }

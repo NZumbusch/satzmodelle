@@ -7,7 +7,7 @@ export type Style = (typeof STYLES)[number];
 /** The listening exercises of a style, as the menu groups them. Against the clock is a switch of the Satzmodelle. */
 export const MENU: Record<Style, { id: 'basics' | 'context'; kinds: HearingKind[] }[]> = {
   baroque: [{ id: 'basics', kinds: ['bass', 'chord', 'progression', 'model'] }, { id: 'context', kinds: ['phrase', 'where', 'goal'] }],
-  classic: [{ id: 'basics', kinds: ['bass', 'chord', 'progression', 'galant'] }],
+  classic: [{ id: 'basics', kinds: ['bass', 'chord', 'progression', 'galant', 'special'] }],
 };
 /** The exercise itself if the style has it, else what comes nearest. */
 export const kindIn = (style: Style, kind: HearingKind): HearingKind => (MENU[style].some((g) => g.kinds.includes(kind === 'speed' ? 'model' : kind)) ? kind : style === 'classic' ? 'galant' : 'model');

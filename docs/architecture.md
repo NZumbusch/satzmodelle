@@ -70,8 +70,9 @@ backup imported twice give the same attempts.
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
 | `style.ts` | baroque or classical: which exercises and pieces belong to which (pure, tested) |
-| `galant.ts` | the models of the classical style (after Gjerdingen), the excerpts around them, questions (pure, tested) |
-| `classic.ts` | classical piano music from a skeleton of two voices: figures of the left hand, motifs of the melody, checks (pure, tested) |
+| `galant.ts` | the models of the classical style (after Gjerdingen) and the special chords, the excerpts around them, questions (pure, tested) |
+| `classic.ts` | classical piano music from a skeleton of two voices: motifs, figures and melodies of the left hand in the frequencies of `mozart.ts`, checks (pure, tested) |
+| `mozart.ts` | made by `tools/count_mozart.py`: how often abstract patterns occur in Mozart's piano sonatas, what follows what, which left hand goes with how busy a right one |
 | `pianoxml.ts`, `engrave.ts` | that music as MusicXML (pure, tested), and OpenSheetMusicDisplay as it draws it |
 | `movement.ts` | a whole movement: taps, and how they are compared with the annotations (pure, tested) |
 | `levels.ts` | easy, medium, hard as ready-made settings for the listening exercises (pure, tested) |

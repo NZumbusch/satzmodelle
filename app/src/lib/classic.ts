@@ -1,7 +1,8 @@
 // The classical style: a skeleton of two outer voices becomes piano music, with an accompaniment of broken chords in the left hand
-// and a melody of short motifs in the right one. It knows nothing of models; galant.ts and the progressions give it their chords. Pure.
+// and a melody of short motifs in the right one, as often and in such an order as they occur in Mozart's sonatas (mozart.ts). It knows nothing of models; galant.ts and the progressions give it their chords. Pure.
 import type { LineNote } from './models';
-import type { Random } from './need';
+import { MOZART } from './mozart';
+import { pickBy, type Random } from './need';
 import { NATURAL, SCALES, mod, type Pitch } from './sequences';
 
 /** One harmony of the skeleton. */
@@ -19,6 +20,10 @@ export interface Stage {
   trill?: boolean;
   /** begins a new part with its own motifs */
   part?: boolean;
+  /** pitch classes that must not be doubled, such as the raised fourth */
+  lone?: number[];
+  /** every note of the chord has to sound */
+  whole?: boolean;
 }
 export type Metre = '4/4' | '3/4' | '6/8';
 export const METRES: Record<Metre, { /** quarters */ bar: number; beats: number; unit: number }> = { '4/4': { bar: 4, beats: 4, unit: 4 }, '3/4': { bar: 3, beats: 3, unit: 4 }, '6/8': { bar: 3, beats: 6, unit: 8 } };
@@ -26,7 +31,7 @@ export const METRES: Record<Metre, { /** quarters */ bar: number; beats: number;
 export type Dress = 'plain' | 'simple' | 'rich';
 
 /** A written note; at and dur in quarters. Left hand: `hand` 1. */
-export interface Written { at: number; dur: number; l: number; m: number; hand: 0 | 1; trill?: boolean; /** the note of the skeleton */ core?: boolean }
+export interface Written { at: number; dur: number; l: number; m: number; hand: 0 | 1; trill?: boolean; /** the note of the skeleton */ core?: boolean; /** a chord note in the right hand below a held melody */ soft?: boolean; /** the left hand has the melody */ lead?: boolean }
 
 /** Pitch classes for the letters C to B of a key; `alter` changes steps of it. */
 export function scaleOf(key: { l: number; pc: number; minor: boolean }, alter: Record<number, number> = {}): number[] {
@@ -51,54 +56,38 @@ function chordal(s: Stage, from: Pitch, by: number): Pitch {
 
 /**
  * Motifs: [sixteenths, tone]. s = tone of the skeleton, s+1 s-1 = its neighbours, x = the semitone below it, c+1 c-1 = next chord tones,
- * n+1 n-1 = a step above or below the next tone of the skeleton, 1 2 3 = on the way to it, r = rest.
+ * d+3 = so many steps of the scale away, r = rest. Left hand: [sixteenths, notes]; 0 = bass, 1 2 = the chord above it, r = rest.
  */
-type Tone = string;
-type Motif = [number, Tone][];
-const M = (text: string): Motif => text.split(' ').map((x) => { const [d, t] = x.split(':'); return [Number(d), t]; });
-/** by length in sixteenths; the 12 of a 6/8 bar are their own */
-const MOTIFS: Record<string, { simple: Motif[]; rich: Motif[] }> = {
-  8: {
-    simple: ['8:s', '4:s 4:s', '4:s 2:c-1 2:s', '6:s 2:n+1', '4:s+1 4:s', '4:s 4:c-1'].map(M),
-    rich: ['3:s 1:s+1 2:s 2:c-1', '4:s 1:s+1 1:s 1:x 1:s', '2:s 2:c-1 2:s 2:n+1', '1:s+1 1:s 1:x 1:s 4:c+1', '4:s 1:1 1:2 1:3 1:4', '2:s 2:s 2:s 2:n+1', '2:s+1 2:s 2:c-1 2:s', '2:r 2:s 2:s 2:s', '4:s+1 2:s 2:n-1', '1:s 1:c-1 1:s 1:c+1 2:s 2:n+1', '3:s 1:x 3:s 1:n+1'].map(M),
-  },
-  16: {
-    simple: ['8:s 4:c-1 4:s', '12:s 4:n+1', '8:s+1 8:s', '6:s 2:c-1 4:s 4:n+1', '6:s 2:s+1 4:s 4:c-1', '4:s 4:c-1 4:s 4:c+1'].map(M),
-    rich: ['6:s 1:s+1 1:s 4:c-1 4:s', '4:s 2:s+1 2:s 1:s+1 1:s 1:x 1:s 4:c+1', '2:s 2:c-1 2:s 2:c+1 4:s 2:s+1 2:n+1', '8:s 1:s 1:s+1 1:s 1:x 4:s', '4:s+1 4:s 1:1 1:2 1:3 1:4 1:5 1:6 1:7 1:8', '3:s 1:s+1 4:s 3:c-1 1:s 4:c-1', '2:r 2:s 2:s 2:s 4:s+1 4:s', '4:s 1:s+1 1:s 1:x 1:s 2:c+1 2:s 2:c-1 2:n+1', '6:s 2:c-1 2:s 2:c+1 2:s 2:n-1'].map(M),
-  },
-  12: {
-    simple: ['12:s', '8:s 4:n+1', '4:s 4:c-1 4:s', '4:s 4:s 4:s', '8:s+1 4:s', '6:s 2:s+1 4:s'].map(M),
-    rich: ['4:s 2:s+1 2:s 2:c-1 2:s', '6:s 1:s+1 1:s 4:c-1', '4:s+1 4:s 1:1 1:2 1:3 1:4', '4:s 1:s+1 1:s 1:x 1:s 4:c+1', '2:s 2:c-1 2:s 2:c+1 2:s 2:n+1', '3:s 1:s+1 4:s 4:c-1', '2:r 2:s 2:s 2:s 2:s 2:n+1', '8:s 1:1 1:2 1:3 1:4'].map(M),
-  },
-  12.5: {
-    simple: ['12:s', '6:s 6:c-1', '4:s 2:s 4:s 2:n+1', '6:s+1 6:s', '6:s 4:s 2:n+1'].map(M),
-    rich: ['3:s 1:s+1 2:s 4:c+1 2:s', '2:s 2:c-1 2:s 2:c+1 2:s 2:n+1', '4:s 2:s+1 2:s 2:x 2:s', '6:s 1:s+1 1:s 1:x 1:s 2:c-1', '4:s 2:c-1 1:1 1:2 1:3 1:4 1:5 1:6', '2:s 2:s 2:s 4:s+1 2:s'].map(M),
-  },
-};
-
-/** Left hand: [sixteenths, notes]; 0 = bass, 1 2 = the chord above it, r = rest. */
-type Figure = [number, number[]][];
-const F = (text: string): Figure => text.split(' ').map((x) => { const [d, n] = x.split(':'); return [Number(d), n === 'r' ? [] : [...n].map(Number)]; });
-/** One half of a bar in 4/4, a whole one in the others. */
-export const TEXTURES: Record<Metre, { simple: Record<string, Figure>; rich: Record<string, Figure> }> = {
-  '4/4': {
-    simple: { held: F('8:012'), struck: F('4:0 4:12'), alberti: F('2:0 2:2 2:1 2:2') },
-    rich: { alberti: F('2:0 2:2 2:1 2:2'), quick: F('1:0 1:2 1:1 1:2 1:0 1:2 1:1 1:2'), drum: F('2:0 2:12 2:12 2:12'), broken: F('2:0 2:1 2:2 2:1') },
-  },
-  '3/4': {
-    simple: { held: F('12:012'), struck: F('4:0 4:12 4:12'), broken: F('2:0 2:1 2:2 2:1 2:2 2:1') },
-    rich: { alberti: F('2:0 2:2 2:1 2:2 2:1 2:2'), struck: F('4:0 4:12 4:12'), broken: F('2:0 2:1 2:2 2:1 2:2 2:1'), drum: F('2:0 2:12 2:12 2:12 2:12 2:12') },
-  },
-  '6/8': {
-    simple: { held: F('6:012 6:012'), struck: F('4:0 2:12 4:0 2:12') },
-    rich: { broken: F('2:0 2:1 2:2 2:0 2:1 2:2'), turning: F('2:0 2:2 2:1 2:0 2:2 2:1'), drum: F('2:0 2:12 2:12 2:0 2:12 2:12') },
-  },
-};
+type Motif = [number, string][];
+interface Sung { text: Motif; rhythm: string; weight: number; count: number }
+interface Figure { text: Motif; weight: number; fit: number[]; count: number; /** of how many voices */ voices: number }
+const parse = (text: string): Motif => text.split(' ').map((x) => { const [d, t] = x.split(':'); return [Number(d), t]; });
+/** as tools/count_mozart.py writes them */
+const rhythmOf = (m: Motif) => m.map(([d, t]) => `${d}${t === 'r' ? 'r' : ''}`).join(' ');
+const sounding = (m: Motif) => m.filter(([, t]) => t !== 'r').length;
+const sung = (list: [string, number][]): Sung[] => list.map(([x, weight]) => { const text = parse(x); return { text, rhythm: rhythmOf(text), weight, count: sounding(text) }; });
+/** Sixteenths of a cell: half a bar, in 3/4 a whole one. */
+const CELL = { '4/4': 8, '3/4': 12, '6/8': 6 } as const;
+type Cell = (typeof CELL)[Metre];
+/** Seldom enough in the sonatas that few melodies of the left hand occur twice; it also sings what the right one does. */
+const leadsOf = (cell: Cell) => [...sung(MOZART[cell].leads).map((m) => ({ ...m, weight: 3 * m.weight })), ...sung(MOZART[cell].right).filter((m) => m.count > 2 && m.text[0][1] === 's' && m.text.every(([, t]) => t !== 'r'))];
+const bankOf = (cell: Cell) => ({ right: sung(MOZART[cell].right), leads: leadsOf(cell), left: MOZART[cell].left.map(([x, weight, fit]): Figure => { const text = parse(x); return { text, weight, fit, count: sounding(text), voices: new Set(text.flatMap(([, t]) => (t === 'r' ? [] : [...t]))).size }; }) });
+export const BANK = { 6: bankOf(6), 8: bankOf(8), 12: bankOf(12) };
+/** Held notes and lone chords are as frequent in the sonatas as they can be; where ornaments are to be practised they come less often. */
+const PLAIN = 0.25, MOVING = 2;
+/** A rhythm that comes again brings the same motif again, or another one of this rhythm. */
+const SAME = 0.6;
+/** The figure of the left hand stays from one cell to the next. */
+const STAYS = 0.85;
+/** The left hand takes the melody, and then often what the right one has just sung (in the sonatas half of the time). */
+const LEADS = 0.1, ECHO = 0.5;
+/** The chord stays and the melody goes on, as counted: on the same tone, a lower or a higher one of the chord. */
+const CORE: [number, number][] = [[0, 0.27], [-1, 0.28], [1, 0.45]];
 
 /** Two chord tones for the left hand, above the bass and below the melody. Leading notes and sevenths of the melody are not doubled. */
 function inner(s: Stage, last: Pitch[] | null): Pitch[] {
   const own = s.tones.filter((t) => t.pc !== mod(s.bass.m, 12)), tense = s.tones.length > 3 || s.tones.some((t) => s.tones.some((u) => mod(t.pc - u.pc, 12) === 6));
-  const free = own.filter((t) => !(tense && t.pc === mod(s.top.m, 12))), use = free.length >= 2 ? free : own;
+  const free = own.filter((t) => !((tense || s.lone?.includes(t.pc)) && t.pc === mod(s.top.m, 12))), use = free.length >= 2 || (s.lone && free.length) ? free : own;
   const above = use.map((t) => { let l = s.bass.l + 1; while (mod(l, 7) !== t.l) l++; return at(Array.from({ length: 7 }, () => t.pc), l); }).filter((p) => p.m < s.top.m - 1);
   // no room: fewer notes rather than crossing the melody
   while (above.length < 2) above.push(above[0] ?? s.bass);
@@ -107,91 +96,117 @@ function inner(s: Stage, last: Pitch[] | null): Pitch[] {
   return pairs.sort((a, b) => far(a) - far(b))[0];
 }
 
-/** The motif on the notes of a stage. */
-function sing(m: Motif, s: Stage, next: Stage | undefined, from: number, limit: number): Written[] {
-  const aim = next?.top ?? s.top, out: Written[] = [];
-  const runs = m.filter(([, t]) => /^\d$/.test(t)).length;
+/** The motif around a tone; what would leave the range stays on that tone. */
+function sing(m: Motif, s: Stage, core: Pitch, from: number, low: number, high: number, more: Partial<Written> = {}): Written[] {
+  const out: Written[] = [];
   let t = from;
   for (const [d, tone] of m) {
     const dur = d / 4;
     if (tone !== 'r') {
       let p: Pitch;
-      if (tone === 's') p = s.top;
-      else if (tone === 'x') { const n = at(s.scale, s.top.l - 1); p = { l: n.l, m: Math.max(n.m, s.top.m - 1) }; }
-      else if (tone[0] === 's') p = at(s.scale, s.top.l + Number(tone.slice(1)));
-      else if (tone[0] === 'c') p = chordal(s, s.top, Number(tone.slice(1)));
-      else if (tone[0] === 'n') p = at(s.scale, aim.l + Number(tone.slice(1)));
-      // a run: by step into the next note of the skeleton, from below if that is nearer
-      else { const up = aim.l > s.top.l || (aim.l === s.top.l && s.top.l % 2 === 0); p = at(s.scale, aim.l + (up ? -1 : 1) * (runs + 1 - Number(tone))); }
-      out.push({ at: t, dur, ...p, hand: 0, ...(tone === 's' ? { core: true } : {}) });
+      if (tone === 's') p = core;
+      else if (tone === 'x') { const n = at(s.scale, core.l - 1); p = { l: n.l, m: Math.max(n.m, core.m - 1) }; }
+      else if (tone[0] === 'c') p = chordal(s, core, Number(tone.slice(1)));
+      else p = at(s.scale, core.l + Number(tone.slice(1)));
+      if (p.m < low || p.m > high) p = core;
+      out.push({ at: t, dur, ...p, hand: 0, ...(tone === 's' ? { core: true } : {}), ...more });
     }
     t += dur;
   }
-  // notes that would cross the left hand or climb too high stay on the skeleton
-  for (const n of out) if (n.m <= Math.max(limit, 57) || n.m > 88) Object.assign(n, s.top);
   return out;
 }
 
-const pick = <T>(list: readonly T[], r: Random) => list[Math.floor(r() * list.length)];
 export interface Piece { metre: Metre; notes: Written[]; /** where each stage begins, in quarters */ starts: number[]; length: number }
 
+/** What belongs together: four cells whose rhythms return as they do in the sonatas, each new one a usual neighbour of the one before. */
+function phraseOf(cell: Cell, rich: boolean, r: Random): Sung[] {
+  const bank = BANK[cell].right.filter((m) => rich || (m.count < 4 && m.text.every(([, t]) => t !== 'x'))), { follow, order } = MOZART[cell];
+  const weight = (m: Sung) => m.weight * (!rich ? 1 : m.count < 2 ? PLAIN : Math.sqrt(m.count / 3));
+  const names: Sung[] = [], kinds = Object.keys(order), kind = pickBy(kinds, (k) => order[k], r);
+  return [...kind].map((letter) => {
+    const i = letter.charCodeAt(0) - 65;
+    if (names[i]) {
+      const like = bank.filter((m) => m.rhythm === names[i].rhythm);
+      return r() < SAME ? names[i] : pickBy(like, weight, r);
+    }
+    const after = names[names.length - 1], next = after && follow[after.rhythm], fresh = bank.filter((m) => names.every((n) => n.rhythm !== m.rhythm));
+    // never seen after it: seldom, but not impossible
+    const m = pickBy(fresh, (x) => weight(x) * (next ? 0.05 + (next[x.rhythm] ?? 0) / bank.filter((y) => y.rhythm === x.rhythm).reduce((a, y) => a + weight(y), 0) : 1), r);
+    names.push(m);
+    return m;
+  });
+}
+const pick = <T>(list: readonly T[], r: Random) => list[Math.floor(r() * list.length)];
+const busy = (n: number) => (n < 2 ? 0 : n < 4 ? 1 : n < 6 ? 2 : 3);
+/** A figure for the left hand that goes with what the right one does. */
+const figureFor = (cell: Cell, phrase: Sung[], rich: boolean, r: Random, whole = false) => {
+  const level = busy(phrase.reduce((a, m) => a + m.count, 0) / phrase.length);
+  return pickBy(BANK[cell].left.filter((f) => (rich || f.count < 5) && (!whole || f.voices > 2)), (f) => f.weight * f.fit[level] * (rich && f.count > 2 ? MOVING : 1), r);
+};
+
 function attempt(stages: Stage[], metre: Metre, dress: Dress, r: Random): Piece {
-  const notes: Written[] = [], starts: number[] = [], rich = dress === 'rich';
-  const figures = TEXTURES[metre][rich ? 'rich' : 'simple'], unit = metre === '4/4' ? 2 : 3;
-  let figure = pick(Object.values(figures), r), calm = TEXTURES[metre].simple.struck;
-  let t = 0, last: Pitch[] | null = null, own = new Map<string, Motif[]>(), order = [0, 1, 0, 1], n = 0;
-  const motifs = (len: number) => {
-    const id = metre === '6/8' && len === 12 ? '12.5' : String(len), have = own.get(id);
-    if (have) return have;
-    const bank = MOTIFS[id], list = rich ? (r() < 0.88 ? bank.rich : bank.simple) : bank.simple, a = pick(list, r);
-    let b = pick(list, r);
-    for (let i = 0; i < 4 && b === a; i++) b = pick(list, r);
-    own.set(id, [a, b]);
-    return [a, b];
-  };
+  const notes: Written[] = [], starts: number[] = [], rich = dress === 'rich', cell = CELL[metre], unit = cell / 4;
+  let phrase = phraseOf(cell, rich, r), figure = figureFor(cell, phrase, rich, r), n = 0, t = 0, last: Pitch[] | null = null, before: Sung | null = null;
   stages.forEach((s, i) => {
     starts.push(t);
-    if (s.part) { own = new Map(); order = pick([[0, 1, 0, 1], [0, 0, 1, 1], [0, 0, 0, 1]], r); n = 0; if (r() < 0.5) figure = pick(Object.values(figures), r); }
-    const pair = inner(s, last), next = stages[i + 1];
+    if (s.part && i) { phrase = phraseOf(cell, rich, r); figure = figureFor(cell, phrase, rich, r); n = 0; before = null; }
+    const pair = inner(s, last), chord = [...new Map([s.bass, ...pair].map((p) => [p.m, p])).values()];
     last = pair;
-    if (dress === 'plain') {
-      notes.push({ at: t, dur: s.dur, ...s.top, hand: 0, core: true }, ...[...new Set([s.bass, ...pair])].map((p) => ({ at: t, dur: s.dur, ...p, hand: 1 as const })));
+    const block = (from: number, dur: number) => notes.push(...chord.map((p) => ({ at: from, dur, ...p, hand: 1 as const })));
+    if (dress === 'plain' || s.close || s.trill || Math.abs((s.dur / unit) % 1) > 1e-6) {
+      notes.push({ at: t, dur: s.dur, ...s.top, hand: 0, core: true, ...(s.trill && rich ? { trill: true } : {}) });
+      if (s.trill && dress !== 'plain') for (let x = 0; x < s.dur - 1e-6; x++) notes.push(...(x ? pair.filter((p, k) => !k || p.m !== pair[0].m) : [s.bass]).map((p) => ({ at: t + x, dur: Math.min(1, s.dur - x), ...p, hand: 1 as const })));
+      else block(t, s.dur);
       t += s.dur;
       return;
     }
-    // left hand
-    if (s.close) notes.push(...[...new Set([s.bass, ...pair])].map((p) => ({ at: t, dur: s.dur, ...p, hand: 1 as const })));
-    else for (let x = 0; x < s.dur - 1e-6; x += unit) {
+    // two voices: the bass and the note that tells most about the chord, not an empty fifth and not what the melody has
+    const telling = [...pair].sort((a, b) => dull(a, s) - dull(b, s))[0];
+    for (let x = 0; x < s.dur - 1e-6; x += unit, n++) {
+      const from = t + x, floor = Math.max(pair[1].m + 1, 58), next = stages[i + 1];
+      const other = x ? chordal(s, s.top, s.top.m > 82 ? -1 : pickBy(CORE, (c) => c[1], r)[0]) : s.top, core = other.m < floor ? s.top : other;
+      if (n % 4 === 0 && n) figure = figureFor(cell, phrase, rich, r);
+      else if (n && r() > STAYS) figure = figureFor(cell, phrase, rich, r);
+      // below a held note the left hand sings
+      const hand = s.whole && figure.voices < 3 ? figureFor(cell, phrase, rich, r, true) : figure;
+      if (rich && before && !s.whole && r() < LEADS && pair[0].m > s.bass.m + 4) {
+        const echo: Sung | null = before.count > 2 && before.text[0][1] === 's' && r() < ECHO ? before : null, own: Sung = echo ?? pickBy(BANK[cell].leads, (y) => y.weight, r);
+        notes.push(...sing(own.text, s, s.bass, from, 36, s.top.m - 3, { hand: 1, lead: true }));
+        notes.push({ at: from, dur: unit, ...s.top, hand: 0, core: !x });
+        // the rest of the chord where the right hand can reach it
+        const high = Math.max(...notes.filter((y) => y.lead && y.at >= from).map((y) => y.m));
+        for (const p of pair) { let { l, m: q } = p; while (q + 12 < s.top.m) { q += 12; l += 7; } if (q > Math.max(high, 57) && s.top.m - q > 2 && s.top.m - q < 13 && !notes.some((y) => y.soft && y.at === from && y.m === q)) notes.push({ at: from, dur: unit, l, m: q, hand: 0, soft: true }); }
+        before = null;
+        continue;
+      }
       let k = 0;
-      const use = s.dur - x < unit ? [[(s.dur - x) * 4, [0, 1, 2]] as [number, number[]]] : s.trill ? calm : figure;
-      for (const [d, which] of use) {
-        for (const w of which.length === 2 && pair[0] === pair[1] ? [1] : which) notes.push({ at: t + x + k, dur: d / 4, ...(w === 0 ? s.bass : pair[w - 1]), hand: 1 });
+      for (const [d, which] of hand.text) {
+        const use = which === 'r' ? [] : [...which].map(Number).map((w) => (!w ? s.bass : hand.voices < 3 ? telling : pair[w - 1]));
+        for (const p of new Map(use.map((p) => [p.m, p])).values()) notes.push({ at: from + k, dur: d / 4, ...p, hand: 1 });
         k += d / 4;
       }
-    }
-    // right hand
-    const len = s.dur * 4;
-    if (s.close || !(MOTIFS[len] || len === 24 || len === 32)) notes.push({ at: t, dur: s.dur, ...s.top, hand: 0, core: true });
-    else if (s.trill) notes.push({ at: t, dur: s.dur, ...s.top, hand: 0, core: true, trill: rich });
-    else {
-      // a long stage is made of several motifs, the later ones on other notes of the chord
-      const parts = MOTIFS[len] ? [len] : len === 24 ? [12, 12] : [16, 16];
-      let x = 0;
-      parts.forEach((p, j) => {
-        const here: Stage = j ? { ...s, top: chordal(s, s.top, r() < 0.6 || s.top.m > 82 ? -1 : 1) } : s, m = motifs(p)[order[n % 4]];
-        notes.push(...sing(m, here, j < parts.length - 1 ? s : next, t + x, pair[1].m).map((w) => (j ? { ...w, core: undefined } : w)));
-        x += p / 4;
-      });
-      n++;
+      // the motif whose turn it is, or what comes closest to it and can be sung here
+      const melody = notes.filter((w) => !w.hand && !w.soft), prev = melody[melody.length - 1], m = phrase[n % 4];
+      const like = () => pick(BANK[cell].right.filter((y) => y.rhythm === m.rhythm), r), held = BANK[cell].right.find((y) => y.count === 1 && y.text.length === 1)!;
+      let best: Written[] = [], least = Infinity;
+      for (const y of [m, like(), like(), ...phrase, pick(phrase, r), held]) {
+        const line = sing(y.text, s, y === held ? s.top : core, from, floor, 88), ahead = x + unit > s.dur - 1e-6 && next ? [{ at: t + s.dur, dur: 1, ...next.top, hand: 0 as const }] : [];
+        const wrong = faults({ metre, notes: [...(prev ? [prev] : []), ...line, ...ahead], starts: [...starts, t + s.dur], length: 0 }, [...stages.slice(0, i + 1), next ?? s]).length;
+        if (wrong < least) { [best, least, before] = [line, wrong, y]; }
+        if (!wrong) break;
+      }
+      notes.push(...best.map((w) => (x ? { ...w, core: undefined } : w)));
     }
     t += s.dur;
   });
   return { metre, notes: notes.sort((a, b) => a.at - b.at || a.hand - b.hand || a.m - b.m), starts, length: t };
 }
+/** How little a note says above the bass. */
+const dull = (p: Pitch, s: Stage) => { const over = mod(p.m - s.bass.m, 12); return (over === 7 ? 2 : over < 3 ? 3 : 0) + (mod(p.m - s.top.m, 12) ? 0 : 1); };
 
 /** Faults that one hears: parallel fifths and octaves with the bass, leaps that are hard to sing, notes that do not fit the harmony on a beat. */
 export function faults(p: Piece, stages: Stage[]): string[] {
-  const out: string[] = [], top = p.notes.filter((n) => !n.hand);
+  const out: string[] = [], top = p.notes.filter((n) => !n.hand && !n.soft);
   const bassAt = (t: number) => { let i = p.starts.length - 1; while (i && p.starts[i] > t + 1e-6) i--; return stages[i].bass.m; };
   top.forEach((n, i) => {
     const b = top[i + 1];
@@ -206,11 +221,14 @@ export function faults(p: Piece, stages: Stage[]): string[] {
   return out;
 }
 
+/** A melody mostly goes on near where it was: in the sonatas fewer than one cell in ten begin more than a sixth away. */
+const jumps = (p: Piece) => p.notes.filter((n) => !n.hand && !n.soft).reduce((sum, n, i, all) => sum + (i && Math.abs(n.l - all[i - 1].l) > 5 ? 0.25 : 0), 0);
+
 /** The best of several attempts. */
 export function setPiano(stages: Stage[], metre: Metre, dress: Dress, r: Random = Math.random): Piece {
   let best: Piece | null = null, least = Infinity;
   for (let i = 0; i < (dress === 'plain' ? 1 : 24) && least; i++) {
-    const p = attempt(stages, metre, dress, r), n = faults(p, stages).length;
+    const p = attempt(stages, metre, dress, r), n = faults(p, stages).length + (dress === 'plain' ? 0 : jumps(p));
     if (n < least) [best, least] = [p, n];
   }
   return best!;
@@ -221,8 +239,8 @@ export function linesOf(p: Piece): LineNote[] {
   const bar = METRES[p.metre].bar, lowest = new Map<number, number>();
   for (const n of p.notes) if (n.hand) lowest.set(n.at, Math.min(lowest.get(n.at) ?? 999, n.m));
   return p.notes.flatMap((n): LineNote[] => {
-    const strong = n.at % bar < 1e-6, bass = !!n.hand && lowest.get(n.at) === n.m && (n.dur >= 1 || strong || p.starts.some((s) => Math.abs(s - n.at) < 1e-6));
-    const base = { midi: n.m, l: n.l, start: n.at / 2, dur: n.dur / 2, role: n.hand ? (bass ? 'bass' as const : 'tenor' as const) : 'top' as const, level: n.hand ? (bass ? 0.72 : 0.4) : strong ? 1 : 0.9, ...(n.dur < 0.3 && !n.hand ? {} : { gate: 0.96 }) };
+    const strong = n.at % bar < 1e-6, bass = !!n.hand && lowest.get(n.at) === n.m && !(n.lead && n.at % 1) && (n.dur >= 1 || strong || p.starts.some((s) => Math.abs(s - n.at) < 1e-6));
+    const base = { midi: n.m, l: n.l, start: n.at / 2, dur: n.dur / 2, role: n.soft ? 'tenor' as const : n.hand ? (bass ? 'bass' as const : 'tenor' as const) : 'top' as const, level: n.lead ? 0.9 : n.soft ? 0.4 : n.hand ? (bass ? 0.72 : 0.4) : strong ? 1 : 0.9, ...(n.dur < 0.3 && !n.hand ? {} : { gate: 0.96 }) };
     if (!n.trill) return [base];
     // from the note above
     const count = Math.max(6, 2 * Math.round(n.dur * 3)), up = upper(n, p);

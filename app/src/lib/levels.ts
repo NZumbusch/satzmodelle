@@ -8,15 +8,17 @@ import { COMMON, VIVALDI } from './sequences';
 import type { Style } from './style';
 
 export type HearingKind = DegreeSettings['kind'];
-export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'galant', 'speed', 'goal', 'where', 'phrase'];
+export const KINDS: HearingKind[] = ['bass', 'chord', 'progression', 'model', 'galant', 'special', 'speed', 'goal', 'where', 'phrase'];
 /** Exercises on the Satzmodelle, and on passages. */
 export const isModel = (k: HearingKind): k is 'model' | 'speed' => k === 'model' || k === 'speed';
 export const isPassage = (k: HearingKind): k is 'phrase' | 'where' => k === 'phrase' || k === 'where';
+/** Classical piano music: models, or special chords. */
+export const isPiano = (k: HearingKind): k is 'galant' | 'special' => k === 'galant' || k === 'special';
 export const DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'own'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 /** Progressions and Satzmodelle have a fourth level, with diminutions. */
-export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => (k === 'goal' || k === 'galant' ? x !== 'own' : x !== 'expert' || k === 'progression' || isModel(k)));
-export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', galant: 'easy', speed: 'easy', phrase: 'easy', where: 'easy', goal: 'easy' };
+export const levelsOf = (k: HearingKind) => DIFFICULTIES.filter((x) => (k === 'goal' || isPiano(k) ? x !== 'own' : x !== 'expert' || k === 'progression' || isModel(k)));
+export const DEFAULT_LEVELS: Record<HearingKind, Difficulty> = { bass: 'easy', chord: 'easy', progression: 'easy', model: 'easy', galant: 'easy', special: 'easy', speed: 'easy', phrase: 'easy', where: 'easy', goal: 'easy' };
 
 /** A round on one mistake: a cause from mistakes.ts, or something that was asked. */
 export interface Drill { id: string; /** the exercise in which it showed, and its level */ kind: HearingKind; level: Difficulty; /** right, given instead; most frequent first */ pairs: [string, string][] }
@@ -26,7 +28,7 @@ export interface HearingSetup {
   drill?: Drill;
   /** missing: baroque */
   style?: Style;
-  /** models of the classical style */
+  /** models or special chords of the classical style */
   galant?: GalantSettings;
   degrees: DegreeSettings;
   models: ModelSettings;
@@ -62,15 +64,24 @@ const GALANT_LEVELS: Record<Exclude<Difficulty, 'own'>, GalantSettings> = {
   expert: { models: [...GALANT], dress: 'rich', context: true, row: true, quarter: 0.42 },
 };
 
+const HARD_CHORDS: GalantSettings['models'] = ['neapolitan', 'italian', 'german', 'french', 'diminished', 'applied', 'minorfour'];
+/** Special chords: three that are far from the key, then those that are closer to it and the kinds of the augmented sixth. */
+const SPECIAL_LEVELS: typeof GALANT_LEVELS = {
+  easy: { models: ['neapolitan', 'augmented', 'diminished'], dress: 'simple', context: true, quarter: 0.6 },
+  medium: { models: ['neapolitan', 'augmented', 'diminished', 'applied', 'minorfour'], dress: 'simple', context: true, quarter: 0.5 },
+  hard: { models: HARD_CHORDS, dress: 'rich', context: true, quarter: 0.46 },
+  expert: { models: HARD_CHORDS, dress: 'rich', context: true, row: true, quarter: 0.42 },
+};
+
 /** The settings of a round. The own choice is never changed by a level. */
 export function setupFor(kind: HearingKind, level: Difficulty, own: HearingSetup): HearingSetup {
   // against the clock only the name is asked
   if (level === 'own') return kind === 'speed' || (kind === 'model' && own.models.hidden) ? { ...own, models: { ...own.models, bass: false } } : own;
-  const degrees = { ...BASE, ...(isModel(kind) || isPassage(kind) || kind === 'galant' ? {} : DEGREES[kind][level]), kind, ...(kind === 'progression' && own.degrees.leaps ? { leaps: true } : {}) };
-  if (level !== 'easy') Object.assign(degrees, isModel(kind) || isPassage(kind) || kind === 'galant' ? { mode: 'both', newKey: level !== 'medium' } : {});
+  const degrees = { ...BASE, ...(isModel(kind) || isPassage(kind) || isPiano(kind) ? {} : DEGREES[kind][level]), kind, ...(kind === 'progression' && own.degrees.leaps ? { leaps: true } : {}) };
+  if (level !== 'easy') Object.assign(degrees, isModel(kind) || isPassage(kind) || isPiano(kind) ? { mode: 'both', newKey: level !== 'medium' } : {});
   const byLevel = <T>(easy: T, medium: T, hard: T) => ({ easy, medium, hard, expert: hard })[level];
   return {
-    ...(own.style ? { style: own.style } : {}), ...(kind === 'galant' ? { galant: GALANT_LEVELS[level] } : {}),
+    ...(own.style ? { style: own.style } : {}), ...(isPiano(kind) ? { galant: (kind === 'special' ? SPECIAL_LEVELS : GALANT_LEVELS)[level] } : {}),
     degrees,
     // hard to recognise because of the figures, not because of the tempo
     models: level === 'expert' ? { models: [...MODELS], bass: false, tempo: 'medium', hidden: true, chromatic: true } : byLevel<ModelSettings>(
