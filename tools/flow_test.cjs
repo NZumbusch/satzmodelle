@@ -1038,6 +1038,7 @@ const tests = {
     await button(p, 'Basston falsch: einer mehr').click(); await row.getByText('1', { exact: true }).waitFor();
     await button(p, 'Basston falsch: einer mehr').click(); await row.getByText('2', { exact: true }).waitFor();
     await button(p, 'Basston falsch: einer weniger').click(); await row.getByText('1', { exact: true }).waitFor();
+    await p.waitForTimeout(500); // the count is shown before it is stored
     await p.reload();
     await openConcert(p); await row.getByText('1', { exact: true }).waitFor();
     await unfold(p);

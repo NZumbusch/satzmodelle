@@ -37,10 +37,17 @@ describe('styles', () => {
       expect(Math.max(...lines.map((n) => n.start + n.dur))).toBeCloseTo(q.phrase!.beats);
     }
   });
+  it('triplets are written as three in the time of two', () => {
+    const at = [0, 1 / 3, 2 / 3, 1, 5 / 3, 2], notes = at.map((x, i) => ({ at: x, dur: (at[i + 1] ?? 3) - x, l: 35, m: 60, hand: 0 as const })), xml = pianoXml({ metre: '3/4', notes: [...notes, { at: 0, dur: 3, l: 28, m: 48, hand: 1 }], starts: [0], length: 3 }, { l: 0, pc: 0, minor: false });
+    const right = xml.match(/<note>.*?<\/note>/g)!.filter((n) => n.includes('<voice>1</voice>'));
+    expect(right.map((n) => [n.match(/<duration>(\d+)/)![1], n.match(/<type>(\w+)/)![1], n.includes('time-modification')])).toEqual([['4', 'eighth', true], ['4', 'eighth', true], ['4', 'eighth', true], ['8', 'quarter', true], ['4', 'eighth', true], ['12', 'quarter', false]]);
+    expect(xml.match(/<tuplet type="start"/g)).toHaveLength(2);
+    expect(xml.match(/<tuplet type="stop"/g)).toHaveLength(2);
+  });
   it('the score fills every bar of both hands', () => {
     expect([fifths({ l: 0, pc: 0, minor: false }), fifths({ l: 6, pc: 10, minor: false }), fifths({ l: 1, pc: 2, minor: true }), fifths({ l: 4, pc: 7, minor: false }), fifths({ l: 3, pc: 5, minor: true })]).toEqual([0, -2, -1, 1, -4]);
-    for (const metre of ['4/4', '3/4', '6/8'] as const) {
-      const q = galantQuestion(['prinner'], { pc: 2, minor: false }, { dress: 'rich', context: true }, Math.random, metre), xml = pianoXml(q.piece, spelled(q.key), q.degrees), full = metre === '4/4' ? 16 : 12;
+    for (const metre of ['4/4', '3/4', '6/8'] as const) for (let i = 0; i < 40; i++) {
+      const q = galantQuestion(['prinner'], { pc: 2, minor: false }, { dress: 'rich', context: true }, Math.random, metre), xml = pianoXml(q.piece, spelled(q.key), q.degrees), full = metre === '4/4' ? 48 : 36;
       for (const bar of xml.match(/<measure .*?<\/measure>/g)!) for (const v of [1, 2]) {
         const notes = bar.match(/<note>.*?<\/note>/g)!.filter((n) => n.includes(`<voice>${v}</voice>`) && !n.includes('<chord/>'));
         expect(notes.reduce((n, x) => n + Number(x.match(/<duration>(\d+)/)![1]), 0)).toBe(full);

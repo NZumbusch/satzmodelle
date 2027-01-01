@@ -62,6 +62,18 @@ describe('models of the classical style', () => {
     expect(led.length).toBeLessThan(55);
     for (const q of led) for (const s of q.stages.keys()) { const at = q.piece.starts[s], lead = q.piece.notes.find((n) => n.lead && n.at === at); if (lead) expect(lead.m).toBe(q.stages[s].bass.m); }
   });
+  it('there are triplets, and never notes between them in the other hand', () => {
+    const list = galantRound({ models: GALANT, dress: 'rich', context: true, row: true, quarter: 0.5 }, 'both', true, seeded(4), 200), found = new Set<string>();
+    for (const q of list) {
+      const beats = [new Map<number, Set<number>>(), new Map<number, Set<number>>()];
+      for (const n of q.piece.notes) { const t = Math.round(n.at * 12), b = Math.floor(t / 12); beats[n.hand].set(b, (beats[n.hand].get(b) ?? new Set()).add(t % 12)); }
+      for (const h of [0, 1]) for (const [b, on] of beats[h]) if ([...on].some((x) => x % 3)) {
+        found.add(q.metre + h);
+        expect([...(beats[1 - h].get(b) ?? [])].filter((x) => x && !on.has(x)), `${q.models} ${q.metre} ${b}`).toEqual([]);
+      }
+    }
+    expect([...found].sort()).toEqual(['3/4' + 0, '3/4' + 1, '4/4' + 0, '4/4' + 1]);
+  });
   it('a round asks every model, and rows of several', () => {
     const s = { models: GALANT, dress: 'rich' as const, context: true, quarter: 0.5 };
     expect(new Set(galantRound(s, 'both', true, seeded(1), 11).map((q) => q.models[0])).size).toBe(11);

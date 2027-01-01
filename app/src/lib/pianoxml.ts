@@ -2,8 +2,10 @@
 import { METRES, type Piece, type Written } from './classic';
 import { NATURAL, mod, type SpelledKey } from './sequences';
 
-const DIV = 4; // a sixteenth is 1
-const TYPES: [number, string, boolean][] = [[16, 'whole', false], [12, 'half', true], [8, 'half', false], [6, 'quarter', true], [4, 'quarter', false], [3, 'eighth', true], [2, 'eighth', false], [1, '16th', false]];
+const DIV = 12; // a quarter; a sixteenth is 3, an eighth of a triplet 4
+const TYPES: [number, string, boolean][] = [[48, 'whole', false], [36, 'half', true], [24, 'half', false], [18, 'quarter', true], [12, 'quarter', false], [9, 'eighth', true], [6, 'eighth', false], [3, '16th', false]];
+/** three in the time of two */
+const TRIPLET: typeof TYPES = [[8, 'quarter', false], [4, 'eighth', false], [2, '16th', false]];
 const LETTERS = 'CDEFGAB';
 /** Sharps of the key signature, flats negative. */
 export const fifths = (k: SpelledKey) => { const major = k.minor ? k.l + 2 : k.l, alter = mod(k.pc + (k.minor ? 3 : 0) - NATURAL[mod(major, 7)] + 6, 12) - 6; return [0, 2, 4, -1, 1, 3, 5][mod(major, 7)] + 7 * alter; };
@@ -12,22 +14,28 @@ const words = (text: string, above: boolean) => `<direction placement="${above ?
 
 /** `labels`: written above and below the staves at their time, in quarters. */
 export function pianoXml(p: Piece, key: SpelledKey, labels: { at: number; top: string; bass: string }[] = []): string {
-  const { bar, beats, unit } = METRES[p.metre], full = bar * DIV, beat = p.metre === '6/8' ? 6 : 4;
+  const { bar, beats, unit } = METRES[p.metre], full = bar * DIV, beat = p.metre === '6/8' ? 18 : 12;
   /** one hand in one bar: groups of notes that begin together, rests between them, cut where no single note is long enough */
   const hand = (h: 0 | 1, from: number): string => {
     const own = p.notes.filter((n) => n.hand === h && n.at + n.dur > from / DIV + 1e-6 && n.at < (from + full) / DIV - 1e-6);
     const starts = [...new Set(own.map((n) => Math.max(from, Math.round(n.at * DIV))))].sort((a, b) => a - b);
     let out = '', t = from;
+    /** quarters that are divided into triplets */
+    const threes = new Set<number>();
+    for (const n of own) for (const x of [n.at, n.at + n.dur]) { const at = Math.round(x * DIV); if (at % 3) threes.add(Math.floor(at / DIV)); }
     const write = (notes: Written[], length: number) => {
       let left = length, first = true;
       while (left > 0) {
-        const [size, type, dot] = TYPES.find(([d]) => d <= left)!, more = left > size, v = h + 1;
-        const tail = `<voice>${v}</voice><type>${type}</type>${dot ? '<dot/>' : ''}`;
-        if (!notes.length) out += `<note><rest/><duration>${size}</duration>${tail}<staff>${v}</staff></note>`;
+        const now = Math.floor(t / DIV), three = threes.has(now), ahead = three ? now * DIV + DIV : Math.min(...[...threes].filter((x) => x > now).map((x) => x * DIV), Infinity);
+        const [size, type, dot] = (three ? TRIPLET : TYPES).find(([d]) => d <= Math.min(left, ahead - t)) ?? [DIV, 'quarter', false], more = left > size, v = h + 1;
+        const ratio = three && size < DIV ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : '';
+        const group = !ratio ? '' : t % DIV === 0 ? '<tuplet type="start" bracket="yes"/>' : (t + size) % DIV === 0 ? '<tuplet type="stop"/>' : '';
+        const tail = `<voice>${v}</voice><type>${type}</type>${dot ? '<dot/>' : ''}${ratio}`;
+        if (!notes.length) out += `<note><rest/><duration>${size}</duration>${tail}<staff>${v}</staff>${group ? `<notations>${group}</notations>` : ''}</note>`;
         notes.forEach((n, i) => {
           const before = !first || Math.round(n.at * DIV) < from, after = more || Math.round((n.at + n.dur) * DIV) > from + full;
           const l = mod(n.l, 7), natural = 12 * Math.floor(n.l / 7) + NATURAL[l], alter = n.m - natural;
-          const marks = `${before ? '<tied type="stop"/>' : ''}${after ? '<tied type="start"/>' : ''}${n.trill && !before ? '<ornaments><trill-mark/></ornaments>' : ''}`;
+          const marks = `${i ? '' : group}${before ? '<tied type="stop"/>' : ''}${after ? '<tied type="start"/>' : ''}${n.trill && !before ? '<ornaments><trill-mark/></ornaments>' : ''}`;
           out += `<note>${i ? '<chord/>' : ''}<pitch><step>${LETTERS[l]}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${Math.floor(n.l / 7) - 1}</octave></pitch><duration>${size}</duration>${before ? '<tie type="stop"/>' : ''}${after ? '<tie type="start"/>' : ''}${tail}<staff>${v}</staff>${beam(t, size, from, starts, i)}${marks ? `<notations>${marks}</notations>` : ''}</note>`;
         });
         t += size;
@@ -37,11 +45,12 @@ export function pianoXml(p: Piece, key: SpelledKey, labels: { at: number; top: s
     };
     /** quavers and shorter notes of a beat are joined (in 4/4 two beats of equal quavers) */
     const beam = (at: number, size: number, bar0: number, all: number[], i: number) => {
-      if (size > 3 || i) return '';
+      if (size > 9 || size === 8 || i) return '';
       const b = Math.floor((at - bar0) / beat), ends = bar0 + (b + 1) * beat, next = all.find((x) => x > at), prev = all.filter((x) => x < at).at(-1);
       const lengthOf = (x: number) => (all.find((y) => y > x) ?? bar0 + full) - x;
-      const right = next !== undefined && next < ends && lengthOf(next) <= 3 && next === at + size, left = prev !== undefined && prev >= bar0 + b * beat && lengthOf(prev) <= 3;
-      return right || left ? `<beam number="1">${right ? (left ? 'continue' : 'begin') : 'end'}</beam>${size === 1 ? sixteenth(left && lengthOf(prev!) === 1, right && lengthOf(next!) === 1, left) : ''}` : '';
+      const short = (x: number) => lengthOf(x) <= 9 && lengthOf(x) !== 8;
+      const right = next !== undefined && next < ends && short(next) && next === at + size, left = prev !== undefined && prev >= bar0 + b * beat && short(prev);
+      return right || left ? `<beam number="1">${right ? (left ? 'continue' : 'begin') : 'end'}</beam>${size < 4 ? sixteenth(left && lengthOf(prev!) < 4, right && lengthOf(next!) < 4, left) : ''}` : '';
     };
     const sixteenth = (left: boolean, right: boolean, any: boolean) => `<beam number="2">${right ? (left ? 'continue' : 'begin') : left ? 'end' : any ? 'backward hook' : 'forward hook'}</beam>`;
     const named = new Set<number>();

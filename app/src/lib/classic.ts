@@ -1,7 +1,7 @@
 // The classical style: a skeleton of two outer voices becomes piano music, with an accompaniment of broken chords in the left hand
-// and a melody of short motifs in the right one, as often and in such an order as they occur in Mozart's sonatas (mozart.ts). It knows nothing of models; galant.ts and the progressions give it their chords. Pure.
+// and a melody of short motifs in the right one, as often and in such an order as they occur in the sonatas of Mozart and Haydn (sonatas.ts). It knows nothing of models; galant.ts and the progressions give it their chords. Pure.
 import type { LineNote } from './models';
-import { MOZART } from './mozart';
+import { SONATAS } from './sonatas';
 import { pickBy, type Random } from './need';
 import { NATURAL, SCALES, mod, type Pitch } from './sequences';
 
@@ -55,24 +55,33 @@ function chordal(s: Stage, from: Pitch, by: number): Pitch {
 }
 
 /**
- * Motifs: [sixteenths, tone]. s = tone of the skeleton, s+1 s-1 = its neighbours, x = the semitone below it, c+1 c-1 = next chord tones,
- * d+3 = so many steps of the scale away, r = rest. Left hand: [sixteenths, notes]; 0 = bass, 1 2 = the chord above it, r = rest.
+ * Motifs: [length, tone], lengths in twelfths of a quarter: 3 = sixteenth, 4 = eighth of a triplet. s = tone of the skeleton, s+1 s-1 = its neighbours, x = the semitone below it, c+1 c-1 = next chord tones,
+ * d+3 = so many steps of the scale away, r = rest; a third number: the tone is counted from
+ * another chord tone, so many away. Left hand: [length, notes]; 0 = bass, 1 2 = the chord above it, r = rest.
  */
-type Motif = [number, string][];
+type Motif = [number, string, number?][];
+const TICKS = 12;
 interface Sung { text: Motif; rhythm: string; weight: number; count: number }
 interface Figure { text: Motif; weight: number; fit: number[]; count: number; /** of how many voices */ voices: number }
-const parse = (text: string): Motif => text.split(' ').map((x) => { const [d, t] = x.split(':'); return [Number(d), t]; });
-/** as tools/count_mozart.py writes them */
+/** as tools/count_sonatas.py writes them */
+function parse(text: string): Motif {
+  const [first, ...more] = text.split(' | '), own = (x: string): [number, string][] => x.split(' ').map((y) => { const [d, t] = y.split(':'); return [Number(d), t]; });
+  return [...own(first), ...more.flatMap((x): Motif => { const at = x.indexOf(' '); return own(x.slice(at + 1)).map(([d, t]) => [d, t, Number(x.slice(0, at))]); })];
+}
 const rhythmOf = (m: Motif) => m.map(([d, t]) => `${d}${t === 'r' ? 'r' : ''}`).join(' ');
 const sounding = (m: Motif) => m.filter(([, t]) => t !== 'r').length;
 const sung = (list: [string, number][]): Sung[] => list.map(([x, weight]) => { const text = parse(x); return { text, rhythm: rhythmOf(text), weight, count: sounding(text) }; });
-/** Sixteenths of a cell: half a bar, in 3/4 a whole one. */
-const CELL = { '4/4': 8, '3/4': 12, '6/8': 6 } as const;
+/** Length of a cell: half a bar, in 3/4 a whole one. */
+const CELL = { '4/4': 24, '3/4': 36, '6/8': 18 } as const;
 type Cell = (typeof CELL)[Metre];
 /** Seldom enough in the sonatas that few melodies of the left hand occur twice; it also sings what the right one does. */
-const leadsOf = (cell: Cell) => [...sung(MOZART[cell].leads).map((m) => ({ ...m, weight: 3 * m.weight })), ...sung(MOZART[cell].right).filter((m) => m.count > 2 && m.text[0][1] === 's' && m.text.every(([, t]) => t !== 'r'))];
-const bankOf = (cell: Cell) => ({ right: sung(MOZART[cell].right), leads: leadsOf(cell), left: MOZART[cell].left.map(([x, weight, fit]): Figure => { const text = parse(x); return { text, weight, fit, count: sounding(text), voices: new Set(text.flatMap(([, t]) => (t === 'r' ? [] : [...t]))).size }; }) });
-export const BANK = { 6: bankOf(6), 8: bankOf(8), 12: bankOf(12) };
+const leadsOf = (cell: Cell) => [...sung(SONATAS[cell].leads).map((m) => ({ ...m, weight: 3 * m.weight })), ...sung(SONATAS[cell].right).filter((m) => m.count > 2 && m.text[0][1] === 's' && m.text.every(([, t]) => t !== 'r'))];
+const bankOf = (cell: Cell) => ({ right: sung(SONATAS[cell].right), leads: leadsOf(cell), left: SONATAS[cell].left.map(([x, weight, fit]): Figure => { const text = parse(x); return { text, weight, fit, count: sounding(text), voices: new Set(text.flatMap(([, t]) => (t === 'r' ? [] : [...t]))).size }; }) });
+export const BANK = { 18: bankOf(18), 24: bankOf(24), 36: bankOf(36) };
+/** Triplets in one hand and notes in the other that fall between them, in the same quarter, do not go together. */
+const begins = (m: Motif) => { let t = 0; return m.map(([d]) => (t += d) - d); };
+const clash = (a: number[], b: number[]) => a.some((x) => x % 3 && b.some((y) => Math.floor(y / TICKS) === Math.floor(x / TICKS) && y % TICKS && !a.includes(y)));
+const together = (m: Motif, n: Motif) => { const a = begins(m), b = begins(n); return !clash(a, b) && !clash(b, a); };
 /** Held notes and lone chords are as frequent in the sonatas as they can be; where ornaments are to be practised they come less often. */
 const PLAIN = 0.25, MOVING = 2;
 /** A rhythm that comes again brings the same motif again, or another one of this rhythm. */
@@ -97,18 +106,19 @@ function inner(s: Stage, last: Pitch[] | null): Pitch[] {
 }
 
 /** The motif around a tone; what would leave the range stays on that tone. */
-function sing(m: Motif, s: Stage, core: Pitch, from: number, low: number, high: number, more: Partial<Written> = {}): Written[] {
+function sing(m: Motif, s: Stage, home: Pitch, from: number, low: number, high: number, more: Partial<Written> = {}): Written[] {
   const out: Written[] = [];
   let t = from;
-  for (const [d, tone] of m) {
-    const dur = d / 4;
+  for (const [d, tone, away] of m) {
+    const dur = d / TICKS;
     if (tone !== 'r') {
+      const core = away ? chordal(s, home, away) : home;
       let p: Pitch;
       if (tone === 's') p = core;
       else if (tone === 'x') { const n = at(s.scale, core.l - 1); p = { l: n.l, m: Math.max(n.m, core.m - 1) }; }
       else if (tone[0] === 'c') p = chordal(s, core, Number(tone.slice(1)));
       else p = at(s.scale, core.l + Number(tone.slice(1)));
-      if (p.m < low || p.m > high) p = core;
+      if (p.m < low || p.m > high) p = core.m < low || core.m > high ? home : core;
       out.push({ at: t, dur, ...p, hand: 0, ...(tone === 's' ? { core: true } : {}), ...more });
     }
     t += dur;
@@ -120,7 +130,7 @@ export interface Piece { metre: Metre; notes: Written[]; /** where each stage be
 
 /** What belongs together: four cells whose rhythms return as they do in the sonatas, each new one a usual neighbour of the one before. */
 function phraseOf(cell: Cell, rich: boolean, r: Random): Sung[] {
-  const bank = BANK[cell].right.filter((m) => rich || (m.count < 4 && m.text.every(([, t]) => t !== 'x'))), { follow, order } = MOZART[cell];
+  const bank = BANK[cell].right.filter((m) => rich || (m.count < 4 && m.text.every(([, t]) => t !== 'x'))), { follow, order } = SONATAS[cell];
   const weight = (m: Sung) => m.weight * (!rich ? 1 : m.count < 2 ? PLAIN : Math.sqrt(m.count / 3));
   const names: Sung[] = [], kinds = Object.keys(order), kind = pickBy(kinds, (k) => order[k], r);
   return [...kind].map((letter) => {
@@ -141,11 +151,11 @@ const busy = (n: number) => (n < 2 ? 0 : n < 4 ? 1 : n < 6 ? 2 : 3);
 /** A figure for the left hand that goes with what the right one does. */
 const figureFor = (cell: Cell, phrase: Sung[], rich: boolean, r: Random, whole = false) => {
   const level = busy(phrase.reduce((a, m) => a + m.count, 0) / phrase.length);
-  return pickBy(BANK[cell].left.filter((f) => (rich || f.count < 5) && (!whole || f.voices > 2)), (f) => f.weight * f.fit[level] * (rich && f.count > 2 ? MOVING : 1), r);
+  return pickBy(BANK[cell].left.filter((f) => (rich || f.count < 5) && (!whole || f.voices > 2) && phrase.every((m) => together(m.text, f.text))), (f) => f.weight * f.fit[level] * (rich && f.count > 2 ? MOVING : 1), r);
 };
 
 function attempt(stages: Stage[], metre: Metre, dress: Dress, r: Random): Piece {
-  const notes: Written[] = [], starts: number[] = [], rich = dress === 'rich', cell = CELL[metre], unit = cell / 4;
+  const notes: Written[] = [], starts: number[] = [], rich = dress === 'rich', cell = CELL[metre], unit = cell / TICKS;
   let phrase = phraseOf(cell, rich, r), figure = figureFor(cell, phrase, rich, r), n = 0, t = 0, last: Pitch[] | null = null, before: Sung | null = null;
   stages.forEach((s, i) => {
     starts.push(t);
@@ -182,8 +192,8 @@ function attempt(stages: Stage[], metre: Metre, dress: Dress, r: Random): Piece 
       let k = 0;
       for (const [d, which] of hand.text) {
         const use = which === 'r' ? [] : [...which].map(Number).map((w) => (!w ? s.bass : hand.voices < 3 ? telling : pair[w - 1]));
-        for (const p of new Map(use.map((p) => [p.m, p])).values()) notes.push({ at: from + k, dur: d / 4, ...p, hand: 1 });
-        k += d / 4;
+        for (const p of new Map(use.map((p) => [p.m, p])).values()) notes.push({ at: from + k, dur: d / TICKS, ...p, hand: 1 });
+        k += d / TICKS;
       }
       // the motif whose turn it is, or what comes closest to it and can be sung here
       const melody = notes.filter((w) => !w.hand && !w.soft), prev = melody[melody.length - 1], m = phrase[n % 4];
