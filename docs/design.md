@@ -77,6 +77,8 @@ follow from that and from feedback while using it on a tablet.
   Sonatas, motifs and the left hand also Sapp's Haydn edition (both CC BY-NC-SA, counted only). Only abstract patterns that occur in several movements are kept.
   Whole bars seldom return exactly, above all in 3/4. Their common rhythms are therefore also filled quarter by quarter with motifs that are common
   by themselves. Triplets come as often as in the sonatas, and the other hand has no notes that fall between them.
+- **Fortepianos are imported, not shipped**: good recordings exist, but without a licence to pass them on. So whoever has them makes a sound pack
+  for their own devices, and the app shows the choice only where there is one.
 - **Whole movements are tapped, not written**: keys as buttons in fifths around the home key (relative minors below, the home key always at the same place),
   special chords, and cadences only on request because there are many. A tap may come late; it is compared with room around the event, and the
   solution says how late it was. A key that is only touched by an applied chord is no mistake. Easy: as often as you like, with the number to find;

@@ -88,6 +88,7 @@ backup imported twice give the same attempts.
 | `tape.ts`, `tape.worklet.ts` | that audio thread: SoundTouch (tempo, pitch), jumps and loops without a click (pure, tested) and its AudioWorklet |
 | `sources.ts` | track sources: file, blob (recording) or score (synthesised and cached per transposition) |
 | `musicxml.ts`, `synth.ts` | MusicXML parser (partwise, ties, chords, backup/forward, tempo map) and offline rendering of scores |
+| `sounds.ts` | piano sounds the user imports (zip made by `tools/make_sound_pack.py`), stored only on the device |
 | `sampler.ts`, `sampledata.ts` | instruments: single notes from `public/samples`, pitch-shifted by at most a few semitones; bowed and blown notes are short strokes, or begin with one (`SHORT`, never the same recording twice in a row); instruments are loaded when some music needs them and let go when memory is short; synthesised fallback |
 | `stage.ts` | seats of the players, the measured halls (impulse responses for the places on the stage), distance of the listener, limiter |
 | `tips.ts` | which explanations were already seen: they open by themselves only once |

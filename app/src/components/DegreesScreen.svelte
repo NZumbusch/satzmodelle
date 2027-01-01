@@ -11,6 +11,7 @@
   import PhraseRound from './PhraseRound.svelte';
   import type { DrillContext } from './RoundEnd.svelte';
   import Toggle from './Toggle.svelte';
+  import PianoPicker from './PianoPicker.svelte';
   import VoicePicker from './VoicePicker.svelte';
   import WhereRound from './WhereRound.svelte';
   import { MIN_MODULATING, ROUND } from '../lib/degrees';
@@ -26,7 +27,7 @@
   import { readRun, runAhead, type Run } from '../lib/running';
   import { MENU, kindIn } from '../lib/style';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { go, nav, saveSettings, settings, t } from '../lib/state.svelte';
+  import { go, lib, nav, saveSettings, settings, t } from '../lib/state.svelte';
 
   let { aim, drill }: { /** a round at once */ aim?: SequenceId | 'modulation'; /** a round on one mistake at once */ drill?: Drill } = $props();
   const FORMS = ['tutti', 'solo', 'both'] as const;
@@ -213,11 +214,11 @@
         </Fold>
       {/if}
     {/if}
-    <Fold title={t(s.kind === 'speed' ? 'set.fold.sound.once' : 'set.fold.sound')} value={[t(`set.voice.${settings.style === 'classic' ? 'piano' : settings.synthVoice}`), ...(s.kind === 'speed' ? [] : [settings.plays ? t('play.max', { n: settings.plays }) : t('play.any')])].join(' · ')} bind:open={folds.sound}>
+    <Fold title={t(s.kind === 'speed' ? 'set.fold.sound.once' : 'set.fold.sound')} value={[settings.style === 'classic' ? lib.sounds.find((x) => x.id === settings.piano)?.name ?? t('set.voice.piano') : t(`set.voice.${settings.synthVoice}`), ...(s.kind === 'speed' ? [] : [settings.plays ? t('play.max', { n: settings.plays }) : t('play.any')])].join(' · ')} bind:open={folds.sound}>
       {#if settings.style === 'baroque'}<div>
         <span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} />
         {#if isPassage(s.kind) && settings.synthVoice !== 'ensemble'}<p class="note">{t('voice.suggest')}</p>{/if}
-      </div>{/if}
+      </div>{:else}<PianoPicker />{/if}
       {#if s.kind !== 'speed'}<Choice label={t('play.limit')} value={settings.plays} options={[0, 1, 2, 3, 4, 6].map((n) => ({ id: n, text: n ? `${n}×` : '∞', say: n ? undefined : t('con.any') }))} onpick={(n) => { settings.plays = n; saveSettings(); }} />{/if}
       <button class="btn" onclick={() => go({ name: 'settings', page: 'sound' })}>{t('set.more.sound')}</button>
     </Fold>

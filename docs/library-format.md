@@ -155,6 +155,12 @@ Schema 1 reserved a single `"score": {...}` object; the app still accepts it.
 Exercises made in the app ("Eigene Übungen", category `U`) use the same structure; they are stored in the
 app, not in the library, and are never touched by library imports.
 
+## Sound packs
+
+A zip with `sound.json` (`{ "format": 1, "id": "…", "name": "…" }`) and recordings of single notes, `<midi>.mp3`, is a piano sound and no
+library. `tools/make_sound_pack.py` makes one from a sampled instrument (Decent Sampler, SFZ, SF2). It is imported like material, plays wherever
+the app plays a piano, and can be chosen and removed in the settings. It stays on the device: it is in no backup and no synchronisation.
+
 ## Privacy
 
 The library lives only in the app's private storage on the device (Android: app-private data

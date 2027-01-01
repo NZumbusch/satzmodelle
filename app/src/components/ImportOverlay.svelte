@@ -19,6 +19,9 @@
           <details><summary>{t('import.warnings')}</summary><ul>{#each importUi.error.warnings as w}<li>{w}</li>{/each}</ul></details>
         {/if}
         <button class="btn primary" onclick={() => (importUi.open = false)}>{t('import.ok')}</button>
+      {:else if importUi.sound}
+        <p>{t('import.doneSound', { name: importUi.sound })}</p>
+        <button class="btn primary" onclick={() => (importUi.open = false)}>{t('import.ok')}</button>
       {:else if importUi.result}
         <p>{#if importUi.result.models || !importUi.result.concerts}{t('import.done', { n: importUi.result.models })}{/if}
           {#if importUi.result.concerts}{t('import.doneConcerts', { n: importUi.result.concerts })}{/if}

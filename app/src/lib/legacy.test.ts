@@ -69,7 +69,7 @@ describe('database upgrade', () => {
     expect(list.map((a) => a.state)).not.toContain('practising');
     expect(await allRecordings()).toHaveLength(old.recordings.length);
     const d = await db();
-    expect([...d.objectStoreNames]).toEqual(['attempts', 'concerts', 'dictations', 'examples', 'files', 'models', 'overrides', 'packs', 'recordings', 'rounds', 'session', 'userfiles']);
+    expect([...d.objectStoreNames]).toEqual(['attempts', 'concerts', 'dictations', 'examples', 'files', 'models', 'overrides', 'packs', 'recordings', 'rounds', 'session', 'sounds', 'userfiles']);
     expect(await d.count('files')).toBe(1);
   });
   it('puts the recording filed under the next piece back where it belongs', async () => {
@@ -102,7 +102,7 @@ describe('database upgrade', () => {
     for (const s of stores) for (const id of ['a', 'b']) await d5.put(s, { id, modelId: 'S1', x: s }, outside.includes(s) ? id : undefined);
     d5.close();
     const d = await db();
-    expect(d.version).toBe(7);
+    expect(d.version).toBe(8);
     for (const s of stores) expect(await d.getAll(s as 'attempts'), s).toEqual(['a', 'b'].map((id) => ({ id, modelId: 'S1', x: s })));
     expect(await d.count('rounds')).toBe(0);
   });

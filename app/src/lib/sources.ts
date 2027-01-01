@@ -2,7 +2,7 @@
 import { decode, forgetRecordings } from './player';
 import { getFile } from './db';
 import { musicXmlText, parseMusicXml, type Score } from './musicxml';
-import type { Voice } from './sampler';
+import { pianoSound, type Voice } from './sampler';
 import { renderScore } from './synth';
 
 type TrackSource = { kind: 'file'; path: string } | { kind: 'blob'; blob: Blob } | { kind: 'score'; path: string };
@@ -36,7 +36,7 @@ export async function bufferFor(src: TrackSource, semitones: number, voice: Voic
     if (!b) throw new MissingFile(src.path);
     return decode(b, src.path);
   }
-  const key = `${src.path}|${semitones}|${voice}`;
+  const key = `${src.path}|${semitones}|${voice}|${voice === 'piano' ? pianoSound() : ''}`;
   let p = renderCache.get(key);
   if (!p) {
     p = loadScore(src.path).then((s) => renderScore(s, semitones, voice));

@@ -2,6 +2,7 @@
 // strokes and with the small differences of people playing together. If samples cannot be loaded, a synthesiser plays.
 import { chordal, orchestrate, playedInRole, strings, type Continuo, type Played, type Player, type Role } from './ensemble';
 import { SAMPLES, SHORT, type SampleSet } from './sampledata';
+import { getSound } from './db';
 import { roomForSamples } from './quality';
 import { roomOf } from './room';
 import { hallReady, hasHall, loadHall, type Stage } from './stage';
@@ -15,7 +16,7 @@ const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'e
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
-interface Part { set: SampleSet; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
+interface Part { set: SampleSet; /** the piano sound it was loaded for */ own?: string; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
 export interface Instrument { voice: Voice; parts: Partial<Record<SampleSet, Part>> }
 
 const BOWED = [0, 1, 0.6, 0.4, 0.25, 0.15, 0.1];
@@ -38,6 +39,17 @@ const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsicho
 /** What is loaded; the instruments played last are at the end. */
 const loading = new Map<SampleSet, Promise<Part>>(), loaded = new Map<SampleSet, Part>();
 const bytes = (p: Part) => [...(p.samples ?? []), ...(p.short ?? [])].reduce((n, x) => n + x.buffer.length * x.buffer.numberOfChannels * 4, 0);
+/** The piano sound: '' = the one of the app, otherwise one the user imported (sounds.ts). */
+let piano = '';
+export const pianoSound = () => piano;
+/** `again`: its recordings may have changed. */
+export function choosePiano(id: string, again = false) {
+  if (id === piano && !again) return;
+  piano = id;
+  loading.delete('piano');
+  loaded.delete('piano');
+}
+const current = (p: Part) => p.set !== 'piano' || p.own === piano;
 /** Lets go of instruments that have not played for a while. */
 function tidy(needed: SampleSet[]) {
   let sum = 0;
@@ -67,13 +79,23 @@ export async function loadInstrument(voice: Voice, ctx: BaseAudioContext, sets =
     if (!p) loading.set(set, (p = load(set, ctx)));
     return p;
   }), ...(hasHall(voice) ? [loadHall(ctx, room.hall)] : [])]);
-  for (const p of parts.slice(0, sets.length) as Part[]) { loaded.set(p.set, p); loading.set(p.set, Promise.resolve(p)); }
-  const inst = assembled(voice, sets)!;
+  const mine = parts.slice(0, sets.length) as Part[], inst: Instrument = { voice, parts: Object.fromEntries(mine.map((p) => [p.set, p])) };
+  // another piano sound may have been chosen meanwhile
+  for (const p of mine) if (current(p)) { loaded.delete(p.set); loaded.set(p.set, p); loading.set(p.set, Promise.resolve(p)); }
   tidy(sets);
   return inst;
 }
 
 async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
+  const own = set === 'piano' ? piano : undefined;
+  if (own) {
+    try {
+      const notes = (await getSound(own))?.notes ?? [];
+      if (notes.length) return { set, own, samples: await Promise.all(notes.map(async ({ midi, blob }) => ({ midi, buffer: await ctx.decodeAudioData(await blob.arrayBuffer()) }))) };
+    } catch (e) {
+      console.warn('piano sound not readable, using the one of the app', e);
+    }
+  }
   try {
     const recording = async (folder: string, midi: number, take = '') => {
       const r = await fetch(`samples/${folder}/${midi}${take}.mp3`);
@@ -84,12 +106,12 @@ async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
       Promise.all(SAMPLES[set].map(async ([midi, from, to]): Promise<Sample> => ({ ...(await recording(set, midi)), ...(to ? { loop: [from!, to] as [number, number] } : {}) }))),
       Promise.all((SHORT[set] ?? []).flatMap(([midi, takes]) => [...'abcd'].slice(0, takes).map((take) => recording(`short-${set}`, midi, take)))),
     ]);
-    return { set, samples, short };
+    return { set, own, samples, short };
   } catch (e) {
     console.warn('samples missing, using the synthesiser', set, e);
     // the next passage tries again
     setTimeout(() => { loading.delete(set); loaded.delete(set); }, 0);
-    return { set, samples: null };
+    return { set, own, samples: null };
   }
 }
 

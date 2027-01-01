@@ -1102,6 +1102,30 @@ const tests = {
     await check();
   },
 
+  async 'piano sound of one\'s own: imported, chosen, removed'(p) {
+    const { zipSync, strToU8 } = require('../app/node_modules/fflate'), samples = path.join(__dirname, '../app/public/samples/piano');
+    const zip = (about, notes) => Buffer.from(zipSync({ 'sound.json': strToU8(JSON.stringify(about)), ...Object.fromEntries(notes.map((n) => [`${n}.mp3`, new Uint8Array(fs.readFileSync(path.join(samples, `${n}.mp3`)))])) }));
+    const add = async (buffer) => {
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Material hinzufügen (ZIP)').click()]);
+      await fc.setFiles({ name: 'klang.zip', mimeType: 'application/zip', buffer });
+    };
+    await setting(p, 'sound');
+    assert.equal(await group(p, 'Klavierklang').count(), 0, 'no choice without a sound of one\'s own');
+    await setting(p, 'material');
+    await add(zip({ format: 1, id: 'x', name: 'Leer' }, [])); await p.getByText('kein vollständiges Klangpaket').waitFor(); await button(p, 'OK').click();
+    await add(zip({ format: 1, id: 'probe', name: 'Probeklavier' }, [48, 60, 72])); await p.getByText('„Probeklavier“ ist importiert').waitFor(); await button(p, 'OK').click();
+    await p.reload(); await setting(p, 'sound');
+    const sounds = group(p, 'Klavierklang'), chosen = (name) => sounds.getByRole('button', { name, pressed: true }).waitFor();
+    await chosen('Probeklavier');
+    await sounds.getByRole('button', { name: 'Flügel' }).click(); await chosen('Flügel');
+    await sounds.getByRole('button', { name: 'Probeklavier' }).click(); await chosen('Probeklavier');
+    await setting(p, 'material');
+    await p.locator('li', { hasText: 'Probeklavier' }).getByRole('button', { name: 'Paket entfernen' }).click();
+    await dialog(p).getByRole('button', { name: 'Paket entfernen' }).click();
+    await p.locator('li', { hasText: 'Probeklavier' }).waitFor({ state: 'detached' });
+    await setting(p, 'sound'); assert.equal(await sounds.count(), 0);
+  },
+
   async 'settings: on a phone a list, then one page, and back'(p) {
     await p.setViewportSize({ width: 412, height: 915 });
     await button(p, 'Einstellungen').click();

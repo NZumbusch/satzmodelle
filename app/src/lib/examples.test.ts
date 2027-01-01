@@ -52,6 +52,6 @@ describe('questions of earlier rounds', () => {
     old.close();
     expect(await allAttempts()).toEqual([a]);
     expect(await allRounds()).toEqual([round(7)]);
-    expect((await db()).version).toBe(7);
+    expect((await db()).version).toBe(8);
   });
 });

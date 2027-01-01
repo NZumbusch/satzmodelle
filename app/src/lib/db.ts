@@ -17,6 +17,9 @@ export interface Pack {
   categories: Category[];
 }
 
+/** A piano sound the user imported (see sounds.ts). */
+export interface PianoSound { id: string; name: string; importedAt: string; bytes: number; notes: { midi: number; blob: Blob }[] }
+
 interface Schema extends DBSchema {
   files: { key: string; value: Blob };
   models: { key: string; value: StoredModel & { pack: string } };
@@ -30,6 +33,7 @@ interface Schema extends DBSchema {
   rounds: { key: string; value: HearingRound };
   /** questions of the last rounds, only on this device (see examples.ts) */
   examples: { key: string; value: StoredExample };
+  sounds: { key: string; value: PianoSound };
   /** one entry, key 'current' */
   session: { key: string; value: PracticeSession };
 }
@@ -49,7 +53,7 @@ export function db() {
 async function open(): Promise<IDBPDatabase<Schema>> {
   let failure: unknown;
   try {
-    return await openDB<Schema>(DB_NAME, 7, {
+    return await openDB<Schema>(DB_NAME, 8, {
       async upgrade(d, _old, _new, tx) {
         try {
           const has = (name: string) => (d.objectStoreNames as unknown as DOMStringList).contains(name);
@@ -65,6 +69,7 @@ async function open(): Promise<IDBPDatabase<Schema>> {
           if (!has('dictations')) d.createObjectStore('dictations', { keyPath: 'id' });
           if (!has('rounds')) d.createObjectStore('rounds', { keyPath: 'id' });
           if (!has('examples')) d.createObjectStore('examples', { keyPath: 'key' });
+          if (!has('sounds')) d.createObjectStore('sounds', { keyPath: 'id' });
           if (has('progress')) await convert(d, tx as Upgrade, has('history'));
         } catch (e) {
           // all or nothing: the old database stays exactly as it was
@@ -121,6 +126,22 @@ export async function allOverrides() {
 
 export async function allAttempts(): Promise<Attempt[]> {
   return (await db()).getAll('attempts');
+}
+
+export async function allSounds() {
+  return (await db()).getAll('sounds');
+}
+
+export async function getSound(id: string) {
+  return (await db()).get('sounds', id);
+}
+
+export async function putSound(s: PianoSound) {
+  await (await db()).put('sounds', s);
+}
+
+export async function deleteSound(id: string) {
+  await (await db()).delete('sounds', id);
 }
 
 export async function allConcerts() {
@@ -283,7 +304,7 @@ export async function gcPacks() {
 /** Wipe everything: library, attempts, edits, user files, recordings. */
 export async function deleteAllData() {
   const d = await db();
-  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings', 'concerts', 'dictations', 'rounds', 'examples'] as const;
+  const stores = ['files', 'models', 'packs', 'attempts', 'session', 'overrides', 'userfiles', 'recordings', 'concerts', 'dictations', 'rounds', 'examples', 'sounds'] as const;
   const tx = d.transaction([...stores], 'readwrite');
   await Promise.all(stores.map((s) => tx.objectStore(s).clear()));
   await tx.done;

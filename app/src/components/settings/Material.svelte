@@ -1,7 +1,7 @@
 <script lang="ts">
   // The imported packages.
   import Info from '../Info.svelte';
-  import { deletePack } from '../../lib/db';
+  import { deletePack, deleteSound } from '../../lib/db';
   import { ask } from '../../lib/dialog.svelte';
   import { formatBytes } from '../../lib/i18n';
   import { runImport } from '../../lib/importUi.svelte';
@@ -16,11 +16,16 @@
     await reloadLibrary();
     syncNow(false);
   }
+  async function removeSound(id: string) {
+    if (!(await ask({ text: t('set.deletePack.confirm'), ok: 'set.deletePack', danger: true }))) return;
+    await deleteSound(id);
+    await reloadLibrary();
+  }
   const hasFolderPicker = 'webkitdirectory' in document.createElement('input') && !/Android/i.test(navigator.userAgent);
   const pieces = (id: string) => [...lib.raw, ...lib.concerts].filter((m) => (m as { pack?: string }).pack === id).length;
 </script>
 
-{#if lib.packs.length}
+{#if lib.packs.length || lib.sounds.length}
   <div class="part">
     <h3>{t('set.packs')}</h3>
     <ul>
@@ -28,6 +33,12 @@
         <li>
           <span class="two"><b>{p.name}</b><span class="muted small">{new Date(p.importedAt).toLocaleDateString(settings.lang)} · {t(pieces(p.id) === 1 ? 'set.pieces1' : 'set.pieces', { n: pieces(p.id) })} · {formatBytes(p.bytes)}</span></span>
           <button class="chip" onclick={() => removePack(p.id)}>{t('set.deletePack')}</button>
+        </li>
+      {/each}
+      {#each lib.sounds as s (s.id)}
+        <li>
+          <span class="two"><b>{s.name}</b><span class="muted small">{new Date(s.importedAt).toLocaleDateString(settings.lang)} · {t('set.piano')} · {formatBytes(s.bytes)}</span></span>
+          <button class="chip" onclick={() => removeSound(s.id)}>{t('set.deletePack')}</button>
         </li>
       {/each}
     </ul>

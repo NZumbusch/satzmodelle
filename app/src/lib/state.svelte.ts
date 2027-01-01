@@ -1,7 +1,7 @@
 // Reactive app state (Svelte 5 runes).
 import { translate, type I18nKey, type Lang } from './i18n';
 import { DEFAULT_FILTER, DEFAULT_HINTS, applyOverride, normalizeHints, type Filter, type HintConfig } from './library';
-import { allAttempts, allConcerts, allDictations, allModels, allOverrides, allPacks, allRounds, type Pack } from './db';
+import { allAttempts, allConcerts, allDictations, allModels, allOverrides, allPacks, allRounds, allSounds, type Pack, type PianoSound } from './db';
 import { byModel } from './attempt';
 import { compareConcerts, type Dictation, type DictationLimits, type StoredConcert } from './concerts';
 import { convertSettings } from './legacy';
@@ -16,7 +16,7 @@ import type { Style } from './style';
 import type { SequenceId } from './sequences';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import { chooseQuality, type QualityChoice } from './quality';
-import type { Voice } from './sampler';
+import { choosePiano, type Voice } from './sampler';
 import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredModel } from './types';
 
 export interface Settings {
@@ -31,6 +31,8 @@ export interface Settings {
   rememberSpeed: boolean;
   audioSource: 'recordings' | 'generated';
   synthVoice: Voice;
+  /** the piano sound: '' = the one of the app, otherwise the id of an imported one; belongs to the device */
+  piano: string;
   /** how much the device calculates for it, see quality.ts */
   quality: QualityChoice;
   /** the hall, the seats of the players and of the listener */ room: RoomChoice;
@@ -75,6 +77,7 @@ const DEFAULTS: Settings = {
   rememberSpeed: true,
   audioSource: 'recordings',
   synthVoice: 'piano',
+  piano: '',
   quality: 'auto',
   room: DEFAULT_ROOM,
   tunes: DEFAULT_TUNES,
@@ -133,11 +136,13 @@ export const settings = $state<Settings>(load());
 chooseQuality(settings.quality);
 chooseRoom(settings.room);
 chooseTunes(settings.tunes);
+choosePiano(settings.piano);
 
 export function saveSettings() {
   chooseQuality(settings.quality);
   chooseRoom(settings.room);
   chooseTunes(settings.tunes);
+  choosePiano(settings.piano);
   try {
     localStorage.setItem(KEY, JSON.stringify($state.snapshot(settings)));
   } catch {
@@ -145,11 +150,12 @@ export function saveSettings() {
   }
 }
 
-/** Settings from a backup. The Drive connection and the sound quality belong to the device; its own speeds win. */
+/** Settings from a backup. The Drive connection, the sound quality and the piano sound belong to the device; its own speeds win. */
 export function applySettings(s: Record<string, unknown>) {
-  const { drive: _drive, quality: _quality, speeds, ...rest } = s as Partial<Settings>;
+  const { drive: _drive, quality: _quality, piano: _piano, speeds, ...rest } = s as Partial<Settings>;
   void _drive;
   void _quality;
+  void _piano;
   Object.assign(settings, complete(rest, $state.snapshot(settings) as Settings));
   settings.speeds = { ...speeds, ...settings.speeds };
   saveSettings();
@@ -171,6 +177,8 @@ export const lib = $state({
   categories: [] as Category[],
   catMap: new Map<string, Category>(),
   packs: [] as Pack[],
+  /** imported piano sounds, without their recordings */
+  sounds: [] as Omit<PianoSound, 'notes'>[],
   /** every attempt, oldest first, per piece */
   attempts: new Map<string, Attempt[]>(),
   overrides: new Map<string, ModelOverride>(),
@@ -183,12 +191,12 @@ export const lib = $state({
 export async function reloadLibrary() {
   let loaded;
   try {
-    loaded = await Promise.all([allModels(), allPacks(), allAttempts(), allOverrides(), allConcerts(), allDictations(), allRounds()]);
+    loaded = await Promise.all([allModels(), allPacks(), allAttempts(), allOverrides(), allConcerts(), allDictations(), allRounds(), allSounds()]);
   } catch (e) {
     lib.error = e instanceof Error ? e.message || e.name : String(e);
     return;
   }
-  const [raw, packs, attempts, overrides, concerts, dictations, rounds] = loaded;
+  const [raw, packs, attempts, overrides, concerts, dictations, rounds, sounds] = loaded;
   lib.error = '';
   const ov = new Map(overrides.map((o) => [o.id, o]));
   const models = raw.map((m) => applyOverride(m, ov.get(m.id)));
@@ -204,6 +212,8 @@ export async function reloadLibrary() {
   lib.categories = [...cats.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
   lib.catMap = cats;
   lib.packs = packs;
+  lib.sounds = sounds.map(({ notes: _, ...x }) => x);
+  if (settings.piano && !sounds.some((x) => x.id === settings.piano)) { settings.piano = ''; saveSettings(); }
   lib.attempts = byModel(attempts);
   lib.overrides = ov;
   lib.concerts = concerts.sort(compareConcerts);

@@ -74,7 +74,7 @@ interface Clip { parts: { at: number; sound: Promise<AudioBuffer> }[]; /** compu
 const clips = new Map<string, Clip>();
 /** So few notes, like a chord that was tapped, are no work and sound at once. */
 export const FEW = 12;
-const keyOf = (inst: Instrument, m: Music, rate: number, room: Room, tune: Tune) => JSON.stringify([inst.voice, rate, m, room, tune]);
+const keyOf = (inst: Instrument, m: Music, rate: number, room: Room, tune: Tune) => JSON.stringify([inst.voice, inst.voice === 'piano' ? inst.parts.piano?.own : '', rate, m, room, tune]);
 /** The clip that is heard is calculated first. */
 let wanted: string | null = null, working = Promise.resolve();
 const waiting: { key: string; run: () => Promise<void> }[] = [];
