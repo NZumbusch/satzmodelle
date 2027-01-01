@@ -2,8 +2,10 @@
 export type Lang = 'de' | 'en';
 
 const de = {
+  'say.one': 'Es gibt nur einen Wechsel, nach {key}.',
+  'deg.sol.then': ', dann nach {d} ({key})',
   'deg.band.note': 'Hörst du einen Tonartwechsel, tippe auf den Punkt unter der Ziffer, ab der du neu zählst. Die Kante kannst du ziehen.',
-  'deg.band.edge': 'Grenze zwischen den Tonarten',
+  'deg.band.edge': 'Grenze vor {key}',
   'deg.band.stay': 'in {key} bleiben',
   'deg.band.to': 'nach {d}, {key}',
   'deg.band.pick': 'Neue Tonart',
@@ -12,7 +14,6 @@ const de = {
   'deg.cadence': 'Kadenz',
   'say.late': 'Schon ab Akkord {i} gilt {key}.',
   'say.early': 'Zu früh neu gezählt: Vor Akkord {i} passt noch nicht alles zu {key}.',
-  
   'deg.sol.from': 'ab Akkord {i}',
   'deg.sol.place': 'Neue Tonart',
   'deg.sol.home': 'Bleibt in {key}',
@@ -286,7 +287,7 @@ const de = {
   'lvl.chord.hard': 'Alle Stufen in Dur und Moll, auch Sextakkorde, jedes Mal eine neue Tonart.',
   'lvl.progression.easy': 'Drei Akkorde aus I, IV und V in Dur.',
   'lvl.progression.medium': 'Vier Akkorde aus I, II, IV, V und VI in Dur und Moll.',
-  'lvl.progression.expert': 'Sechs Akkorde wie in einem Vivaldi-Abschnitt: Diminutionen, Umkehrungen, Septakkorde, Modulationen, grosse Sprünge im Bass.',
+  'lvl.progression.expert': 'Acht Akkorde wie in einem Vivaldi-Abschnitt, mit bis zu drei Tonarten: Diminutionen, Umkehrungen, Septakkorde, grosse Sprünge im Bass.',
   'lvl.progression.hard': 'Fünf Akkorde aus allen Stufen, mit Sextakkorden, Modulationen, grossen Sprüngen im Bass und leiterfremden Tönen.',
   'lvl.model.easy': 'Nur die Bassbewegung: schrittweise oder in Sprüngen, ab oder auf. In Dur, langsam.',
   'lvl.model.medium': 'Bassbewegung, Name und Variante, die Modelle aus dem Kurs in Dur und Moll, mit Bassstufen.',
@@ -1041,8 +1042,10 @@ const de = {
 type Key = keyof typeof de;
 
 const en: Record<Key, string> = {
+  'say.one': 'There is only one change, to {key}.',
+  'deg.sol.then': ', then to {d} ({key})',
   'deg.band.note': 'When you hear the key change, tap the dot below the number from which you count anew. The edge can be dragged.',
-  'deg.band.edge': 'Edge between the keys',
+  'deg.band.edge': 'Edge before {key}',
   'deg.band.stay': 'stay in {key}',
   'deg.band.to': 'to {d}, {key}',
   'deg.band.pick': 'New key',
@@ -1051,7 +1054,6 @@ const en: Record<Key, string> = {
   'deg.cadence': 'Cadence',
   'say.late': '{key} counts from chord {i} on.',
   'say.early': 'Counted anew too early: before chord {i} not everything fits {key}.',
-  
   'deg.sol.from': 'from chord {i}',
   'deg.sol.place': 'New key',
   'deg.sol.home': 'Stays in {key}',
@@ -1325,7 +1327,7 @@ const en: Record<Key, string> = {
   'lvl.chord.hard': 'All degrees in major and minor, also first inversions, a new key every time.',
   'lvl.progression.easy': 'Three chords out of I, IV and V in major.',
   'lvl.progression.medium': 'Four chords out of I, II, IV, V and VI in major and minor.',
-  'lvl.progression.expert': 'Six chords like in a passage by Vivaldi: diminutions, inversions, sevenths, modulations, large leaps in the bass.',
+  'lvl.progression.expert': 'Eight chords like in a passage by Vivaldi, in up to three keys: diminutions, inversions, sevenths, large leaps in the bass.',
   'lvl.progression.hard': 'Five chords out of all degrees, with first inversions, modulations, large leaps in the bass and notes outside the key.',
   'lvl.model.easy': 'Only the movement of the bass: by step or in leaps, down or up. In major, slow.',
   'lvl.model.medium': 'Movement of the bass, name and variant, the models of the course in major and minor, with the degrees of the bass.',

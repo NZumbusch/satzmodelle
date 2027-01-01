@@ -51,7 +51,7 @@ export function tunesOf(rounds: HearingRound[], s: DegreeSettings): Tuned[] {
 /** Nothing the level does not have, but one step up or down in it. */
 function fitted(s: DegreeSettings, share: number): DegreeSettings {
   if (share >= OFTEN) return { ...s, decoration: s.decoration === 'both' ? 'upper' : 'none' };
-  return share < SELDOM ? { ...s, length: Math.min(6, s.length + 1) } : s;
+  return share < SELDOM ? { ...s, length: Math.max(s.length, Math.min(6, s.length + 1)) } : s;
 }
 
 /** Another question that puts the same thing to the test: with the same beginning where the key matters, else with the same trap. */

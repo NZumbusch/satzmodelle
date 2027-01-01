@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earliest, goalOf, lastChord, measured, DEFAULT_DEGREES, bassDegrees, LOWERED, RAISED, check, chordOn, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, noteDegree, pivots, progression, solution, targetKey, targets, triad, type DegreeSettings, type Question } from './degrees';
+import { changesOf, partsOf, type Answer, earliest, goalOf, lastChord, measured, DEFAULT_DEGREES, bassDegrees, LOWERED, RAISED, check, chordOn, degreeName, degreePc, emptyAnswer, example, makeRound, nextDegree, noteDegree, pivots, progression, solution, targetKey, targets, triad, type DegreeSettings, type Question } from './degrees';
 import type { Key } from './keys';
 import { relatedKey } from './phrases';
 import { setupFor, type HearingSetup } from './levels';
@@ -261,7 +261,7 @@ describe('where the new key begins', () => {
       const first = earliest(q), to = relatedKey(q.phrase!.key, q.target - 1);
       for (const from of [q.newFrom!, q.newFrom! - 1, first]) {
         const s = solution(q, { degrees: q.accepted.map(() => 1), target: q.target, from }, true);
-        expect(s.from).toBe(from);
+        expect(s.changes).toEqual([{ target: q.target, from }]);
         expect(check(q, { degrees: s.degrees, target: q.target, from }, true).all).toBe(true);
         // the names of the chords belong to the same key as the numbers; V and VII in minor can have the natural seventh
         s.chords!.forEach((x, i) => {
@@ -270,8 +270,8 @@ describe('where the new key begins', () => {
           expect(triad(i >= from ? to : q.phrase!.key, x.degrees[0]).filter((p) => old.includes(p)).length).toBeGreaterThan(to.minor && [5, 7].includes(x.degrees[0]) ? 1 : 2);
         });
       }
-      expect(solution(q, { degrees: [], target: q.target, from: q.newFrom! + 1 }, true).from).toBe(q.newFrom);
-      expect(solution(q, { degrees: [], target: 0, from: null }, true).from).toBe(q.newFrom);
+      expect(solution(q, { degrees: [], target: q.target, from: q.newFrom! + 1 }, true).changes[0].from).toBe(q.newFrom);
+      expect(solution(q, { degrees: [], target: 0, from: null }, true).changes[0].from).toBe(q.newFrom);
     }
   });
 
@@ -279,5 +279,49 @@ describe('where the new key begins', () => {
     const q = all[0], degrees = q.accepted.map((d) => d[0]);
     expect(check(q, { degrees, target: null, from: null }, true).target).toBe(false);
     expect(check(q, { degrees, target: q.target }, true).all).toBe(true);
+  });
+});
+
+describe('three keys', () => {
+  const set: DegreeSettings = { ...DEFAULT_DEGREES, kind: 'progression', degrees: [1, 2, 3, 4, 5, 6, 7], length: 8, modulation: true, mode: 'both', newKey: true, inversions: true, sevenths: true, leaps: true };
+  let x = 9;
+  const random = () => (x = (x * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const all = Array.from({ length: 12 }, () => makeRound(set, random)).flat(), three = all.filter((q) => q.second);
+  const right = (q: Question): Answer => ({ degrees: q.accepted.map(([d]) => d), target: q.target, from: q.newFrom, second: q.second ? { target: q.second.target, from: q.second.newFrom } : null });
+
+  it('come in a good part of the long progressions, at different places, each with its dominant and tonic', () => {
+    expect(three.length).toBeGreaterThan(all.length * 0.2);
+    expect(all.filter((q) => q.newFrom === undefined).length).toBe(all.length / 2);
+    expect(new Set(three.map((q) => `${q.newFrom} ${q.second!.newFrom}`)).size).toBeGreaterThan(3);
+    expect(three.some((q) => q.second!.target === 1) && three.some((q) => q.second!.target > 1)).toBe(true);
+    for (const q of three) {
+      expect(q.accepted.length).toBe(8);
+      const names = q.chordDegrees!.map((c) => c.degrees), two = q.second!.newFrom;
+      expect([names[q.newFrom!], names[two]]).toEqual([[5], [5]]);
+      expect(two - q.newFrom!).toBeGreaterThan(1);
+      // the common chords have the same notes in both keys
+      const keys = [q.phrase!.key, relatedKey(q.phrase!.key, q.target - 1), relatedKey(q.phrase!.key, q.second!.target - 1)];
+      [q.newFrom! - 1, two - 1].forEach((at, i) => expect(triad(keys[i], names[at][0])).toEqual(triad(keys[i + 1], names[at].at(-1)!)));
+      expect(new Set(keys.slice(0, 2).map((k) => `${k.pc}${k.minor}`)).size).toBe(2);
+      expect(q.phrase!.end).toEqual(keys[2]);
+    }
+  });
+
+  it('are checked one after the other', () => {
+    for (const q of three) {
+      const a = right(q), two = q.second!.newFrom;
+      expect(check(q, a, true)).toMatchObject({ target: true, place: true, all: true });
+      expect(check(q, { ...a, second: null }, true)).toMatchObject({ target: false, all: false });
+      expect(check(q, { ...a, second: { target: q.second!.target, from: two + 1 } }, true)).toMatchObject({ target: true, place: false });
+      // both common chords counted in the newer key
+      const shown = solution(q, { ...a, from: q.newFrom! - 1, second: { target: q.second!.target, from: two - 1 } }, true);
+      expect(shown.changes.map((c) => c.from)).toEqual([q.newFrom! - 1, two - 1]);
+      expect(check(q, { degrees: shown.degrees, target: q.target, from: q.newFrom! - 1, second: { target: q.second!.target, from: two - 1 } }, true).all).toBe(true);
+      expect(solution(q, a, true)).toMatchObject({ changes: changesOf(q), degrees: a.degrees });
+      // who only heard the last key missed the one before
+      expect(partsOf(q, { ...a, target: q.second!.target, from: two, second: null })[0].a.target).toBe(0);
+    }
+    const one = all.find((q) => q.newFrom !== undefined && !q.second)!, extra = one.target === 5 ? 4 : 5;
+    expect(check(one, { ...right(one), second: { target: extra, from: 7 } }, true)).toMatchObject({ target: false, all: false });
   });
 });

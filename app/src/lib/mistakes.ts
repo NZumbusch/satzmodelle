@@ -1,6 +1,6 @@
 // Why an answer was wrong, not only that it was: a modulation that was missed although every note was right is another
 // problem than a wrong note. Every exercise says what it can tell from the solution; the causes are the same everywhere (pure, tested).
-import { RAISED, check, earliest, measured, noteDegree, type Answer, type Question } from './degrees';
+import { RAISED, check, earliest, marksOf, measured, partsOf, noteDegree, type Answer, type Question } from './degrees';
 import type { HearingKind } from './levels';
 import { FAMILY_IDS, familyOf, groupOf, type ModelId } from './models';
 import { goalId, noteName, relatedKey, type Harmony } from './phrases';
@@ -15,7 +15,7 @@ export const isCause = (x: string): x is Cause => (CAUSES as readonly string[]).
 /** An occasion for a mistake, and whether it was avoided. `given`: "right>given", to practise just these two. */
 export interface Chance { id: Cause; ok: boolean; given?: string }
 /** What can be said about one wrong answer. */
-export interface Said { id: Cause | 'early' | 'late'; /** first chord it is about, from 0 */ at: number; /** a note that tells the modulation */ sign?: { note: string; at: number }; /** the numbers in the old key and in the new one */ from?: number[]; to?: number[]; /** by how many steps everything is shifted, up or down */ by?: number }
+export interface Said { id: Cause | 'early' | 'late' | 'one'; /** the two keys it is about, where they are not the first ones */ keys?: [SpelledKey, SpelledKey]; /** first chord it is about, from 0 */ at: number; /** a note that tells the modulation */ sign?: { note: string; at: number }; /** the numbers in the old key and in the new one */ from?: number[]; to?: number[]; /** by how many steps everything is shifted, up or down */ by?: number }
 export interface Judged { why: Chance[]; /** notes whose number says something about the ear for degrees; false: counted in another key */ counts: boolean[]; said?: Said }
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
@@ -45,6 +45,21 @@ function goalCauses(home: SpelledKey, target: number, given: number | null, oldk
 }
 
 export function judgeProgression(asked: Question, a: Answer, modulation: boolean, leaps: boolean): Judged {
+  if (asked.second || a.second) {
+    const parts = partsOf(asked, a), [first, second] = parts.map((p) => judgeProgression(p.q, p.a, modulation, leaps)), at = parts[1]?.at;
+    if (!second) {
+      // one new key too many
+      const extra = !!asked.target && marksOf(a).some((m) => m.target === asked.target), to = asked.target ? relatedKey(asked.phrase!.key, asked.target - 1) : asked.phrase!.key;
+      return !extra || first.said ? first : { ...first, why: [...first.why, { id: 'staying', ok: false }], said: { id: 'one', at: 0, keys: [asked.phrase!.key, to] } };
+    }
+    const q = parts[1].q, known = check(parts[0].q, parts[0].a, modulation).target, s = second.said;
+    return {
+      // the third key only counts where the second one was found
+      why: [...first.why, ...(known ? second.why : [])],
+      counts: asked.accepted.map((_, i) => (i < at ? first.counts[i] : (i >= first.counts.length || first.counts[i]) && second.counts[i - at])),
+      said: first.said ?? (known && s ? { ...s, at: s.at + at, keys: [q.phrase!.key, relatedKey(q.phrase!.key, q.target - 1)], ...(s.sign ? { sign: { ...s.sign, at: s.sign.at + at } } : {}) } : undefined),
+    };
+  }
   const q = measured(asked, a), r = check(asked, a, modulation), counts = q.accepted.map(() => true);
   if (!q.phrase) return { why: [], counts };
   const { key: home, harmonies } = q.phrase, bass = harmonies.map((h) => h.voices[0]), n = q.accepted.length;

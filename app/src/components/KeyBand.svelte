@@ -3,73 +3,91 @@
   // edge between two keys can be dragged, and choosing the same key again joins them. It looks the same whether a progression
   // modulates or not.
   import { tick } from 'svelte';
-  import { degreeName, targets, type Answer, type Question } from '../lib/degrees';
+  import { THREE_KEYS, degreeName, marksOf, targets, type Answer, type Mark, type Question } from '../lib/degrees';
   import { relatedKey, spelledKeyName } from '../lib/phrases';
   import { t } from '../lib/state.svelte';
 
   let { q, a, slot = $bindable(), modulation }: { q: Question; a: Answer; slot: number; modulation: boolean } = $props();
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-  let band = $state<HTMLElement>(), list = $state<HTMLElement>(), open = $state(false);
-  /** where the edge is while it is dragged; the number of chords: the keys are joined */
-  let drag = $state<number | null>(null);
-  const n = $derived(a.degrees.length), from = $derived(drag ?? a.from ?? n);
+  let band = $state<HTMLElement>(), list = $state<HTMLElement>(), width = $state(0);
+  /** the new key whose menu is open */
+  let open = $state<number | null>(null);
+  /** the edge that is dragged, and where it is */
+  let drag = $state<{ k: number; to: number } | null>(null);
+  const n = $derived(a.degrees.length), most = $derived(n >= THREE_KEYS && !q.told ? 2 : 1);
+  const marks = $derived(marksOf(a).map((m, k) => (drag?.k === k ? { ...m, from: drag.to } : m)));
   const nameOf = (d: number) => spelledKeyName(d > 1 ? relatedKey(q.phrase!.key, d - 1) : q.phrase!.key);
   const goals = $derived([1, ...(q.told ? [q.target] : targets(q.key))]);
+  /** the home key and the new ones with their number of chords; the name is left out where it would cover the next dot */
+  const parts = $derived([{ target: 1 as number | null, from: 0 }, ...marks].map((m, k) => {
+    const size = (marks[k]?.from ?? n) - m.from, room = width ? (width / n) * Math.min(size - 0.3, 1.45) : 99, name = nameOf(m.target ?? 1);
+    return { ...m, size, name, full: room > name.length * 7 + (k ? 34 : 10) };
+  }));
 
-  function begin(i: number) {
-    a.from = slot = i;
-    // a key that is chosen already only moves
-    if (a.target && !q.told) return;
-    if (q.told) a.target = q.target;
-    else show();
+  /** Keys that follow themselves are one. */
+  function write(to: Mark[]) {
+    const all = to.filter((m, k) => m.from < n && (m.target === null || m.target !== (to[k - 1]?.target ?? 1)));
+    a.from = all[0]?.from ?? null;
+    if (!q.told) a.target = all[0]?.target ?? null;
+    a.second = all[1] ?? null;
   }
-  async function show() {
-    open = true;
+  function begin(i: number) {
+    const now = marksOf(a), at = now.filter((m) => m.from < i).length;
+    slot = i;
+    if (now.length < most) {
+      write([...now.slice(0, at), { target: q.told ? q.target : null, from: i }, ...now.slice(at)]);
+      if (!q.told) show(at);
+    } else {
+      // no more keys: the nearest one moves here
+      const k = now.reduce((b, m, x) => (Math.abs(m.from - i) < Math.abs(now[b].from - i) ? x : b), 0);
+      write(now.map((m, x) => (x === k ? { ...m, from: i } : m)));
+    }
+  }
+  async function show(k: number) {
+    open = k;
     await tick();
     (list?.querySelector<HTMLElement>('[aria-checked=true]') ?? list?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
     list?.scrollIntoView({ block: 'nearest' });
   }
-  function join() {
-    a.from = null;
-    if (!q.told) a.target = null;
-  }
   function pick(d: number) {
-    if (d === 1) join();
-    else a.target = d;
-    open = false;
+    write(marksOf(a).map((m, k) => (k === open ? { ...m, target: d } : m)));
+    open = null;
   }
   /** closed without a choice: nothing has changed */
   function close() {
-    open = false;
-    if (!a.target) join();
+    open = null;
+    write(marksOf(a).filter((m) => m.target));
   }
-  function place(i: number) {
-    if (i >= n) join();
-    else a.from = slot = Math.max(1, i);
+  /** Up to the next key: then this one is gone. */
+  function place(k: number, i: number) {
+    const now = marksOf(a), end = now[k + 1]?.from ?? n;
+    if (i < end) slot = i;
+    write(i >= end ? now.filter((_, x) => x !== k) : now.map((m, x) => (x === k ? { ...m, from: i } : m)));
   }
-  function grab(e: PointerEvent & { currentTarget: HTMLElement }) {
+  const within = (k: number, i: number) => { const now = marksOf(a); return Math.min(now[k + 1]?.from ?? n, Math.max((now[k - 1]?.from ?? 0) + 1, i)); };
+  function grab(e: PointerEvent & { currentTarget: HTMLElement }, k: number) {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag = a.from!;
+    drag = { k, to: marks[k].from };
   }
   function pull(e: PointerEvent) {
-    if (drag === null || !band) return;
+    if (!drag || !band) return;
     const box = band.getBoundingClientRect();
-    drag = Math.min(n, Math.max(1, Math.round(((e.clientX - box.left) / box.width) * n)));
+    drag = { k: drag.k, to: within(drag.k, Math.round(((e.clientX - box.left) / box.width) * n)) };
   }
   function drop() {
-    if (drag === null) return;
-    const to = drag;
+    if (!drag) return;
+    const { k, to } = drag;
     drag = null;
-    if (to !== a.from) place(to);
+    if (to !== marksOf(a)[k].from) place(k, to);
   }
-  function key(e: KeyboardEvent) {
+  function key(e: KeyboardEvent, k: number) {
     const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-    if (by) { e.preventDefault(); place(a.from! + by); }
+    if (by) { e.preventDefault(); place(k, within(k, marks[k].from + by)); }
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (open && e.key === 'Escape') close(); }} />
+<svelte:window onkeydown={(e) => { if (open !== null && e.key === 'Escape') close(); }} />
 
 <div class="both">
   <div class="slots" style:--n={n}>
@@ -78,27 +96,29 @@
     {/each}
   </div>
   {#if modulation}
-    <div class="band" style:--n={n} bind:this={band}>
-      <span class="part" class:tight={from === 1} style:grid-column="1 / {from + 1}">{nameOf(1)}</span>
-      {#if from < n}
-        <button class="part new" class:tight={from === n - 1} style:grid-column="{from + 1} / -1" aria-haspopup="menu" aria-expanded={open}
-          aria-label={a.target ? t('deg.band.key', { i: from + 1, key: nameOf(a.target) }) : t('deg.band.pick')} onclick={show}>
-          {#if a.target}<b>{ROMAN[a.target]}</b>{#if from < n - 1}<span>{nameOf(a.target)}</span>{/if}{:else}<b>?</b>{/if}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
-        </button>
-      {/if}
-      {#each a.degrees.slice(1) as _, k (k)}
-        {#if from !== k + 1}<button class="dot" class:old={k + 1 < from} style:grid-column={k + 2} aria-label={t('deg.band.begin', { i: k + 2 })} onclick={() => begin(k + 1)}></button>{/if}
+    <div class="band" style:--n={n} bind:this={band} bind:clientWidth={width}>
+      {#each parts as p, k (k)}
+        {#if !k}<span class="part" class:tight={p.size === 1} style:grid-column="1 / span {p.size}">{p.full ? p.name : 'I'}</span>
+        {:else if p.size}
+          <button class="part new" class:third={k > 1} class:tight={p.size === 1} style:grid-column="{p.from + 1} / span {p.size}" aria-haspopup="menu" aria-expanded={open === k - 1}
+            aria-label={p.target ? t('deg.band.key', { i: p.from + 1, key: p.name }) : t('deg.band.pick')} onclick={() => show(k - 1)}>
+            {#if p.target}<b>{ROMAN[p.target]}</b>{#if p.full}<span>{p.name}</span>{/if}{:else}<b>?</b>{/if}{#if n < THREE_KEYS}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>{/if}
+          </button>
+        {/if}
       {/each}
-      {#if drag !== null || a.from != null}
-        <div class="edge" style:left="{(from / n) * 100}%" role="slider" tabindex="0" aria-label={t('deg.band.edge')} aria-valuemin="2" aria-valuemax={n} aria-valuenow={Math.min(n, from + 1)}
-          onpointerdown={grab} onpointermove={pull} onpointerup={drop} onpointercancel={() => (drag = null)} onkeydown={key}></div>
-      {/if}
+      {#each a.degrees.slice(1) as _, k (k)}
+        {#if !marks.some((m) => m.from === k + 1)}<button class="dot" class:old={k + 1 < (marks[0]?.from ?? n)} style:grid-column={k + 2} aria-label={t('deg.band.begin', { i: k + 2 })} onclick={() => begin(k + 1)}></button>{/if}
+      {/each}
+      {#each marks as m, k (k)}
+        <div class="edge" style:left="{(m.from / n) * 100}%" role="slider" tabindex="0" aria-label={t('deg.band.edge', { key: m.target ? nameOf(m.target) : '?' })} aria-valuemin="2" aria-valuemax={n} aria-valuenow={Math.min(n, m.from + 1)}
+          onpointerdown={(e) => grab(e, k)} onpointermove={pull} onpointerup={drop} onpointercancel={() => (drag = null)} onkeydown={(e) => key(e, k)}></div>
+      {/each}
     </div>
-    {#if open}
+    {#if open !== null}
       <button class="veil" aria-label={t('common.cancel')} tabindex="-1" onclick={close}></button>
       <div class="menu" role="menu" aria-label={t('deg.band.pick')} bind:this={list}>
         {#each goals as d (d)}
-          <button role="menuitemradio" aria-checked={d === a.target} aria-label={d === 1 ? t('deg.band.stay', { key: nameOf(1) }) : t('deg.band.to', { d: ROMAN[d], key: nameOf(d) })} onclick={() => pick(d)}><b>{ROMAN[d]}</b>{nameOf(d)}</button>
+          <button role="menuitemradio" aria-checked={d === marks[open]?.target} aria-label={d === 1 ? t('deg.band.stay', { key: nameOf(1) }) : t('deg.band.to', { d: ROMAN[d], key: nameOf(d) })} onclick={() => pick(d)}><b>{ROMAN[d]}</b>{nameOf(d)}</button>
         {/each}
       </div>
     {/if}
@@ -111,6 +131,7 @@
   .part { grid-row: 1; height: 30px; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
   .tight { padding: 0 3px; justify-content: center; font-size: 11px; }
   .new { background: color-mix(in srgb, var(--accent) 17%, var(--surface)); color: var(--accent); cursor: pointer; }
+  .third { background: color-mix(in srgb, var(--accent) 32%, var(--surface)); }
   .new.tight { font-size: 13px; }
   .new svg { flex: none; width: 10px; height: 6px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 1.6; }
   .new.tight svg { margin-left: 0; }

@@ -11,7 +11,7 @@
   import Verdict from './Verdict.svelte';
   import WhySaid from './WhySaid.svelte';
   import type { Sound } from '../lib/cadence';
-  import { ROUND, again, bassDegrees, check, degreeName, degreePc, emptyAnswer, example, makeRound, measured, nextDegree, solution, paceOf, targetKey, type Answer, type Question } from '../lib/degrees';
+  import { ROUND, again, bassDegrees, changesOf, check, degreeName, degreePc, emptyAnswer, example, makeRound, marksOf, measured, nextDegree, partsOf, solution, paceOf, targetKey, type Answer, type Question } from '../lib/degrees';
   import { drillRound } from '../lib/drills';
   import { keyName } from '../lib/keys';
   import type { Difficulty, HearingSetup } from '../lib/levels';
@@ -52,7 +52,7 @@
   const q = $derived(round.q), a = $derived(round.a), checked = $derived(round.checked);
   const modulation = $derived(kind === 'progression' && u.modulation);
   const result = $derived(q && a ? check(q, a, modulation) : null);
-  const complete = $derived(!!a && a.degrees.every((d) => d !== null) && (q?.told ? a.from != null : a.from == null || !!a.target));
+  const complete = $derived(!!a && a.degrees.every((d) => d !== null) && (!q?.told || a.from != null) && marksOf(a).every((m) => m.target));
   // a modulation can bring in any degree
   const choices = $derived(kind === 'progression' ? bassDegrees(modulation ? { ...u, degrees: ALL } : u) : u.degrees);
   /** a bass note as a number, a chord as a Roman numeral */
@@ -88,9 +88,9 @@
   /** the bass that was answered, under the same chords */
   function playOwn() {
     if (!q?.phrase || !a || !result) return;
-    const m = measured(q, a), home = q.phrase.key ?? spelled(q.key), to = m === q ? q.phrase.end : q.phrase.harmonies.at(-1)!.key, lines = excerpt(q.phrase, 0, q.phrase.harmonies.length, false);
+    const m = measured(q, a), marks = marksOf(a), home = q.phrase.key ?? spelled(q.key), to = m === q ? q.phrase.end : q.phrase.harmonies.at(-1)!.key, lines = excerpt(q.phrase, 0, q.phrase.harmonies.length, false);
     sound({ lines: withBass(lines, q.phrase.harmonies.map((h, i) => {
-      const k = a.from !== undefined ? (a.target && i >= (a.from ?? Infinity) ? relatedKey(home, a.target - 1) : home) : m.newFrom !== undefined && i >= m.newFrom ? to : home, d = a.degrees[i]!;
+      const k = a.from !== undefined ? relatedKey(home, (marks.findLast((x) => i >= x.from)?.target || 1) - 1) : m.newFrom !== undefined && i >= m.newFrom ? to : home, d = a.degrees[i]!;
       return { from: h.at, to: h.at + h.dur, given: result.degrees[i] ? null : noteOf(k, d, !u.leaps) };
     })), beat });
   }
@@ -102,11 +102,12 @@
   const read = $derived(q && a ? measured(q, a) : undefined);
   const solved = $derived(q && a && checked ? solution(q, a, modulation) : undefined);
   const other = $derived(q?.also ? (read === q ? { ...q, ...q.also } : q) : undefined);
-  const goalText = (x: Question) => (x.target ? t('deg.sol.mod', { d: ROMAN[x.target], key: x === q && x.phrase ? spelledKeyName(x.phrase.end) : keyName(targetKey(x.key, x.target)) }) : t('deg.sol.home', { key: x.phrase ? spelledKeyName(x.phrase.key) : keyName(x.key) }));
+  const goalText = (x: Question) => (x.target ? `${t('deg.sol.mod', { d: ROMAN[x.target], key: keyOf(x.target) })}${x.second ? t('deg.sol.then', { d: ROMAN[x.second.target], key: keyOf(x.second.target) }) : ''}` : t('deg.sol.home', { key: x.phrase ? spelledKeyName(x.phrase.key) : keyName(x.key) }));
   const keyOf = (target: number) => spelledKeyName(target ? relatedKey(q!.phrase!.key, target - 1) : q!.phrase!.key);
-  const goalName = (target: number | null) => (target ? t('deg.mod.to', { d: keyOf(target) }) : t('deg.sol.stay'));
+  const goalName = (list: { target: number | null }[]) => { const to = list.filter((x) => x.target); return to.length ? t('deg.mod.to', { d: to.map((x) => keyOf(x.target!)).join(', ') }) : t('deg.sol.stay'); };
+  const places = (list: { from: number }[]) => t('deg.sol.from', { i: list.map((x) => x.from + 1).join(', ') });
   /** the key that counts under each chord */
-  const bandOf = (x: Question, from: number) => { const n = x.accepted.length; return [{ key: keyOf(0), n: from }, ...(x.target ? [{ key: keyOf(x.target), n: n - from }] : [])]; };
+  const bandOf = (list: { target: number; from: number }[], n: number) => [{ target: 1, from: 0 }, ...list].map((x, i) => ({ key: keyOf(x.target), short: ROMAN[x.target], n: (list[i]?.from ?? n) - x.from }));
   const chordName = (x: NonNullable<Question['chordDegrees']>[number]) => (x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : ROMAN[x.degrees[0]] + FIGURES[x.shape]);
 
   function solve() {
@@ -148,9 +149,9 @@
   const items = $derived(tally(round.list.slice(0, round.done).flatMap((x, i) => {
     const ok = check(x, round.answers[i], modulation).degrees;
     // a right note counted in the wrong key says nothing against the ear for degrees
-    const y = round.answers[i], m = measured(x, y), counts = x.phrase ? judged(x, y).counts : ok.map(() => true), goal = (d: number | null) => (d ? goalId(x.key.minor, d - 1) : 'home');
+    const y = round.answers[i], p = partsOf(x, y)[0], goalOfAnswer = p.a.target, m = measured(x, y), counts = x.phrase ? judged(x, y).counts : ok.map(() => true), goal = (d: number | null) => (d ? goalId(x.key.minor, d - 1) : 'home');
     return [...m.accepted.flatMap(([d], k): Parameters<typeof tally>[0] => (counts[k] ? [{ id: d, ok: ok[k], given: y.degrees[k] }] : [])),
-      ...(modulation && !x.told ? [{ id: m.target ? 'away' : 'home', ok: !!y.target === !!m.target, given: m.target ? 'home' : goal(y.target) }, ...(m.target ? [{ id: goal(m.target), ok: y.target === m.target, given: goal(y.target) }] : [])] : [])];
+      ...(modulation && !x.told ? [{ id: m.target ? 'away' : 'home', ok: !!goalOfAnswer === !!m.target, given: m.target ? 'home' : goal(goalOfAnswer) }, ...(m.target ? [{ id: goal(m.target), ok: goalOfAnswer === m.target, given: goal(goalOfAnswer) }] : [])] : [])];
   })));
   const secure = $derived(right >= round.list.length * 0.9);
   const more = $derived(secure && level === 'own' ? nextDegree(settings.degrees.degrees) : undefined);
@@ -182,9 +183,9 @@
       {#if q.kind === 'progression'}
         <Verdict right={result.all} partly={result.degrees.filter(Boolean).length * 2 >= result.degrees.length || (modulation && !q.told && (a.target ?? 0) === read.target)} title={modulation ? goalText(read) : undefined}
           rows={modulation ? [
-            ...(q.told ? [] : [{ label: t('deg.mod.ask'), given: goalName(a.target), good: goalName(read.target), ok: result.target }]),
-            ...(result.place ? [] : [{ label: t('deg.sol.place'), given: t('deg.sol.from', { i: a.from! + 1 }), good: t('deg.sol.from', { i: read.newFrom! + 1 }), ok: false }])] : []}>
-          <Steps good={solved.degrees.map(name)} band={modulation ? bandOf(read, solved.from) : undefined} given={a.degrees.map((d) => (d ? name(d) : '–'))} ok={result.degrees} chords={solved.chords?.map(chordName)} say={(i) => t('deg.slot.play', { i: i + 1 })} onplay={(i) => hearChord(q, i)} />
+            ...(q.told ? [] : [{ label: t('deg.mod.ask'), given: goalName(a.from === undefined ? [{ target: a.target }] : marksOf(a)), good: goalName(changesOf(read)), ok: result.target }]),
+            ...(result.place ? [] : [{ label: t('deg.sol.place'), given: places(marksOf(a)), good: places(changesOf(read)), ok: false }])] : []}>
+          <Steps good={solved.degrees.map(name)} band={modulation ? bandOf(solved.changes, read.accepted.length) : undefined} given={a.degrees.map((d) => (d ? name(d) : '–'))} ok={result.degrees} chords={solved.chords?.map(chordName)} say={(i) => t('deg.slot.play', { i: i + 1 })} onplay={(i) => hearChord(q, i)} />
           {#if said}<WhySaid {said} home={q.phrase!.key} to={read.target ? read.target - 1 : 0} />{/if}
           {#if other}<p class="muted">{t('deg.sol.also', { list: listed(other) })}</p>{/if}
         </Verdict>

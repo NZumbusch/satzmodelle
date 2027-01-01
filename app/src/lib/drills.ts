@@ -93,7 +93,7 @@ export function drillRound(d: Drill, s: DegreeSettings, r: Random = Math.random)
     const need = (home: { minor: boolean }): Need => { const own = goals.filter((g) => g.startsWith(home.minor ? 'minor' : 'major')); return own.length ? Object.fromEntries(ALL.map((x) => { const g = `${home.minor ? 'minor' : 'major'}-${x}`; return [g, own.includes(g) ? 1 : own.length > 1 ? 0 : 0.15]; })) : {}; };
     // each half stays in one key, so that the old 1 can be held
     return [0, 1].flatMap((half) => {
-      const home = homeKey(minor(), r), set = at(half * PLAIN), away = () => progressionQuestion(home, set, true, r, need(home)), stays = () => progressionQuestion(home, { ...set, modulation: true }, false, r);
+      const home = homeKey(minor(), r), own = at(half * PLAIN), set = { ...own, length: Math.min(own.length, 6) }, away = () => progressionQuestion(home, set, true, r, need(home)), stays = () => progressionQuestion(home, { ...set, modulation: true }, false, r);
       if (d.id === 'oldkey' && !half) return Array.from({ length: PLAIN }, () => ({ ...away(), told: true }));
       const first = away(), few = d.id === 'wronggoal' || d.id === 'quality' || GOAL.test(d.id);
       return shuffle([first, alike(stays, first), away(), few || d.id === 'oldkey' ? away() : stays()], r);

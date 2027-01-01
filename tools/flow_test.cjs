@@ -430,7 +430,7 @@ const tests = {
     await begin(3);
     assert.equal(await p.getByRole('menuitemradio').count(), 0, 'a chosen key only moves');
     await begin(4);
-    const edge = p.getByRole('slider', { name: 'Grenze zwischen den Tonarten' }), at = () => edge.getAttribute('aria-valuenow');
+    const edge = p.getByRole('slider', { name: /^Grenze vor / }), at = () => edge.getAttribute('aria-valuenow');
     const drag = async (chords) => {
       const e = await edge.boundingBox(), b = await p.locator('.band').boundingBox(), x = e.x + e.width / 2, y = e.y + 12;
       await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + (chords * b.width) / 5, y, { steps: 4 }); await p.mouse.up();
@@ -484,6 +484,47 @@ const tests = {
       await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
     }
     await p.getByRole('heading', { name: /von 10 richtig/ }).waitFor();
+  },
+
+  async 'degrees: very hard progressions through three keys'(p) {
+    await p.evaluate(() => { let seed = 5; Math.random = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; });
+    await area(p, 'hearing');
+    await button(p, 'Folgen').click();
+    await button(p, 'sehr schwer').click();
+    await button(p, '10 Aufgaben starten').click();
+    const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+    let three = 0;
+    for (let i = 1; i <= 10; i++) {
+      await p.getByText(`Aufgabe ${i} von 10`).waitFor();
+      assert.equal(await p.locator('.slot').count(), 8);
+      const q = await p.evaluate(() => JSON.parse(localStorage.getItem('satzmodelle.round.v1.list'))[JSON.parse(localStorage.getItem('satzmodelle.round.v1.state')).at]);
+      for (const [d] of q.accepted) {
+        if (d < 10) { await button(p, `Stufe ${d}`).click(); continue; }
+        await button(p, `Stufe ${d % 10}`).click({ button: 'right' });
+        await p.getByRole('group', { name: 'Vorzeichen' }).getByRole('button').nth(d > 20 ? 0 : 2).click();
+      }
+      const changes = q.target ? [{ target: q.target, from: q.newFrom }, ...(q.second ? [{ target: q.second.target, from: q.second.newFrom }] : [])] : [];
+      // the later one first: the order does not matter
+      for (const c of changes.reverse()) {
+        await button(p, `Ab Akkord ${c.from + 1} neue Tonart`).click();
+        await p.getByRole('menuitemradio', { name: new RegExp(c.target === 1 ? '^in .+ bleiben$' : `^nach ${ROMAN[c.target]}, `) }).click();
+      }
+      if (q.second && q.second.target === 1) {
+        // home was chosen while nothing was between: the same key, so it was joined
+        assert.equal(await p.locator('.band .part').count(), 2);
+        await button(p, `Ab Akkord ${q.second.newFrom + 1} neue Tonart`).click();
+        await p.getByRole('menuitemradio', { name: /^in .+ bleiben$/ }).click();
+      }
+      assert.equal(await p.locator('.band .part').count(), changes.length + 1);
+      if (process.env.SHOT && q.second) await p.screenshot({ path: process.env.SHOT.replace('.png', `${i}a.png`) });
+      await button(p, 'Prüfen').click();
+      await p.getByText(/^Richtig/).waitFor();
+      if (process.env.SHOT && q.second) await p.screenshot({ path: process.env.SHOT.replace('.png', `${i}b.png`) });
+      if (q.second) { three++; await p.locator('.verdict h2').getByText(/, dann nach /).waitFor(); }
+      await button(p, i < 10 ? 'Weiter' : 'Zum Ergebnis').click();
+    }
+    assert.ok(three > 0);
+    await p.getByRole('heading', { name: '10 von 10 richtig' }).waitFor();
   },
 
   async 'degrees: progressions with large leaps and accidentals'(p) {

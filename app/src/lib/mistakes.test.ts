@@ -216,3 +216,23 @@ describe('the place of the new key', () => {
     expect(Math.min(late, early)).toBeGreaterThan(3);
   });
 });
+
+describe('three keys', () => {
+  it('each change is judged by itself, the second one only where the first was found', () => {
+    const list = makeRound({ ...hard, length: 8 }, random(21), 80).filter((q) => q.second);
+    expect(list.length).toBeGreaterThan(10);
+    for (const q of list) {
+      const a: Answer = { degrees: q.accepted.map(([d]) => d), target: q.target, from: q.newFrom, second: { target: q.second!.target, from: q.second!.newFrom } }, judge = (x: Answer) => judgeProgression(q, x, true, true);
+      expect(judge(a).why.every((x) => x.ok)).toBe(true);
+      expect(judge(a).said).toBeUndefined();
+      const one = relatedKey(q.phrase!.key, q.target - 1), two = relatedKey(q.phrase!.key, q.second!.target - 1);
+      expect(judge({ ...a, second: null }).said).toMatchObject({ id: 'missed', keys: [one, two] });
+      expect(judge({ ...a, target: 0, from: null, second: null }).said).toMatchObject({ id: 'missed', at: q.newFrom });
+      const bass = q.phrase!.harmonies.map((h) => h.voices[0]), old = a.degrees.map((d, i) => (i >= q.second!.newFrom ? noteDegree(one, bass[i]) : d));
+      if (old.slice(q.second!.newFrom).every((d, i) => d !== a.degrees[q.second!.newFrom + i])) expect(judge({ ...a, degrees: old, second: null }).said).toMatchObject({ id: 'oldkey', at: q.second!.newFrom, keys: [one, two] });
+    }
+    const single = makeRound({ ...hard, length: 8 }, random(21), 80).find((q) => q.target && !q.second && q.newFrom! < 7 && !q.also)!;
+    const j = judgeProgression(single, { degrees: single.accepted.map(([d]) => d), target: single.target, from: single.newFrom, second: { target: 1, from: 7 } }, true, true);
+    expect(j.said?.id).toBe('one');
+  });
+});

@@ -176,7 +176,7 @@
           {@render pick(t('deg.degrees'), ALL.map((d) => ({ on: s.degrees.includes(d), text: s.kind === 'bass' ? String(d) : ROMAN[d], set: () => toggleDegree(d) })))}
           {#if s.degrees.length === 2}<p class="note">{t('deg.degrees.few')}</p>{/if}
           {#if s.kind === 'progression'}
-            <Choice label={t('deg.length')} value={length} options={[3, 4, 5, 6].map((n) => ({ id: n, text: String(n), off: s.modulation && n < MIN_MODULATING }))} onpick={(n) => { s.length = n; saveSettings(); }} />
+            <Choice label={t('deg.length')} value={length} options={[3, 4, 5, 6, 8].map((n) => ({ id: n, text: String(n), off: s.modulation && n < MIN_MODULATING }))} onpick={(n) => { s.length = n; saveSettings(); }} />
             <Choice label={t('phr.decoration')} value={s.decoration ?? 'none'} options={DECORATIONS.map((x) => ({ id: x, text: t(`phr.decoration.${x}`) }))} onpick={(x) => { s.decoration = x; saveSettings(); }} />
           {/if}
           {#if s.kind !== 'bass'}

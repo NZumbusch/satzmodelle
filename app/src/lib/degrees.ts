@@ -54,6 +54,8 @@ export interface Question {
   told?: boolean;
   /** index of the first chord counted in the new key */
   newFrom?: number;
+  /** long progressions: a third key, its tonic also counted from the home key; 1 leads back home */
+  second?: { target: number; newFrom: number };
   /** a second reading that is just as right: it closes on the dominant, or in the key of the dominant */
   also?: { target: number; newFrom: number; accepted: number[][] };
 }
@@ -67,6 +69,8 @@ const ORDER = [1, 5, 4, 6, 2, 3, 7];
 export const nextDegree = (have: number[]) => ORDER.find((d) => !have.includes(d));
 
 export const MIN_MODULATING = 5;
+/** From this length on a progression can go through three keys. */
+export const THREE_KEYS = 8;
 const TARGETS = { major: [2, 3, 4, 5, 6], minor: [3, 4, 5, 6] };
 export const targets = (k: Key) => (k.minor ? TARGETS.minor : TARGETS.major);
 
@@ -148,6 +152,27 @@ function walks(length: number, to: number): number[][] {
 /** How it goes on in the new key: the dominant, which only fits there, comes at different places. Closes on I or V. */
 const TAILS: Record<number, number[][]> = { 2: [[5, 1]], 3: [[5, 1, 5]], 4: [[5, 1, 5, 1], [5, 6, 5, 1], [5, 1, 4, 5], [5, 6, 4, 5], [5, 1, 2, 5]] };
 
+/** From the dominant of a key over its tonic to the chord that leads on, in `length` chords. */
+function middles(length: number, to: number): number[][] {
+  if (length === 2) return to === 1 ? [[5, 1]] : [];
+  return [[5, 1], [5, 6]].filter((x) => length > 3 || NEXT[x[1]].includes(to)).flatMap((x) => (length === 3 ? [[...x, to]] : NEXT[x[1]].filter((d) => ![3, 5, 7, to].includes(d) && NEXT[d].includes(to)).map((d) => [...x, d, to])));
+}
+const sameKey = (a: Key, b: Key) => a.pc === b.pc && a.minor === b.minor;
+/** Three keys: to the common chord, over the dominant and tonic of the second key to the next common chord, and a close in the third. */
+function threeKeys(home: SpelledKey, length: number, first: number, r: Random) {
+  const one = relatedKey(home, first - 1), ways = [1, ...targets(home)].filter((d) => d !== first).filter((d) => targets(one).some((x) => sameKey(relatedKey(one, x - 1), relatedKey(home, d - 1))));
+  for (let tries = 0; tries < 40 && ways.length; tries++) {
+    // back home in about a third
+    const target = ways.includes(1) && r() < 0.35 ? 1 : pick(ways, r), two = relatedKey(home, target - 1), a = pick(pivots(home, one), r), ends = pivots(one, two);
+    const tail = pick(TAILS[2 + Math.floor(r() * 2)], r), middle = 2 + Math.floor(r() * 3), before = length - tail.length - middle - 1;
+    if (!ends.length || before < ([1, 3].includes(a[0]) ? 2 : 1)) continue;
+    const b = pick(ends, r), rows = middles(middle, b[0]);
+    if (!rows.length) continue;
+    const list = [...pick(walks(before, a[0]), r), a[0], ...pick(rows, r), ...tail], starts = before + 1;
+    return { list, both: [a, b], starts, second: { target, newFrom: starts + middle } };
+  }
+}
+
 /** The degree in the bass of a chord (1–7). */
 const BASS: Record<Shape, number> = { root: 0, sixth: 2, seventh: 0, sixfive: 2, second: 6 };
 const bassOf = (degree: number, shape: Shape) => ((degree - 1 + BASS[shape]) % 7) + 1;
@@ -155,8 +180,8 @@ const bassOf = (degree: number, shape: Shape) => ((degree - 1 + BASS[shape]) % 7
 export const bassDegrees = (s: DegreeSettings) =>
   s.leaps ? [1, 2, 3, 4, 5, 6, 7] : [...new Set(s.degrees.flatMap((d) => [d, ...(s.inversions ? [bassOf(d, 'sixth')] : []), ...(s.inversions && s.sevenths && d === 5 ? [4] : [])]))].sort((a, b) => a - b);
 
-/** Root position, inversions and sevenths where they fit; `common`: the place of a chord that belongs to two keys. */
-function shapes(list: number[], s: DegreeSettings, minor: boolean, r: Random, common = -1): Shape[] {
+/** Root position, inversions and sevenths where they fit; `common`: the places of chords that belong to two keys. */
+function shapes(list: number[], s: DegreeSettings, minor: (i: number) => boolean, r: Random, common: number[] = []): Shape[] {
   const out: Shape[] = [];
   list.forEach((d, i) => {
     const next = list[i + 1], before = out[i - 1], x = r();
@@ -168,9 +193,9 @@ function shapes(list: number[], s: DegreeSettings, minor: boolean, r: Random, co
       if (s.inversions && x < 0.4) return out.push(s.sevenths && r() < 0.6 ? 'sixfive' : 'sixth');
       return out.push(s.sevenths && r() < 0.5 ? 'seventh' : 'root');
     }
-    if (s.inversions && s.sevenths && i !== common && d === 2 && next === 5 && x < 0.3) return out.push('sixfive');
+    if (s.inversions && s.sevenths && !common.includes(i) && d === 2 && next === 5 && x < 0.3) return out.push('sixfive');
     // diminished triads like the sixth chord best
-    out.push(s.inversions && d !== 5 && x < (d === 7 || (d === 2 && minor) ? 0.7 : 0.3) ? 'sixth' : 'root');
+    out.push(s.inversions && d !== 5 && x < (d === 7 || (d === 2 && minor(i)) ? 0.7 : 0.3) ? 'sixth' : 'root');
   });
   return out;
 }
@@ -183,22 +208,26 @@ export function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulat
   const degrees = s.degrees.length ? s.degrees : DEFAULT_DEGREES.degrees, length = s.modulation || modulates ? Math.max(MIN_MODULATING, s.length) : s.length;
   const rich = !!s.decoration && s.decoration !== 'none';
   for (let tries = 0; ; tries++) {
-    let list = progression(degrees, modulates ? 0 : length, r), target = 0, to = home, both: number[] = [], starts = 0;
+    let list = progression(degrees, modulates ? 0 : length, r), target = 0, to = home, both: number[][] = [], starts = 0, second: Question['second'];
     if (modulates) {
       target = pickBy(targets(home), (d) => needOf(need, goalId(home.minor, d - 1)), r);
       to = relatedKey(home, target - 1);
       const all = pivots(home, to), chosen = all.filter(([h, n]) => s.degrees.includes(h) || s.degrees.includes(n));
-      both = pick(chosen.length ? chosen : all, r);
+      both = [pick(chosen.length ? chosen : all, r)];
       // usual steps from I to the common chord, then on in the new key; where only the goal is asked it closes at once.
       // I and III need a chord before them: I is not repeated, and III can have its own dominant
-      const most = Math.min(4, [1, 3].includes(both[0]) ? length - 3 : length - 2), rest = s.kind === 'goal' ? 2 : 2 + Math.floor(r() * (most - 1)), tail = pick(TAILS[rest], r);
-      list = [...pick(walks(length - rest - 1, both[0]), r), both[0], ...tail];
+      const common = both[0][0], most = Math.min(4, [1, 3].includes(common) ? length - 3 : length - 2), rest = s.kind === 'goal' ? 2 : 2 + Math.floor(r() * (most - 1)), tail = pick(TAILS[rest], r);
+      list = [...pick(walks(length - rest - 1, common), r), common, ...tail];
       starts = length - rest;
+      // long ones mostly go on to a third key
+      const three = length >= THREE_KEYS && s.kind === 'progression' && r() < 0.6 ? threeKeys(home, length, target, r) : undefined;
+      if (three) ({ list, both, starts, second } = three);
     }
     // where only the goal is asked, staying at home sounds just like leaving: from I to a cadence
     else if (s.kind === 'goal') list = [...pick(walks(length - 2, 5), r), 5, 1];
-    const newFrom = modulates ? starts : undefined, inNew = (i: number) => newFrom !== undefined && i >= newFrom;
-    const form = shapes(list, s, home.minor, r, modulates ? starts - 1 : -1);
+    const newFrom = modulates ? starts : undefined, keyAt = (i: number) => (second && i >= second.newFrom ? relatedKey(home, second.target - 1) : newFrom !== undefined && i >= newFrom ? to : home);
+    const commons = [newFrom, second?.newFrom].map((x) => (x === undefined ? -1 : x - 1));
+    const form = shapes(list, s, (i) => keyAt(i).minor, r, commons);
     // a chord on the way becomes the dominant of the next one, mostly with its leading note in the bass
     const applied = list.map(() => false);
     if (s.leaps) for (let i = (newFrom ?? list.length) - 2; i > 0; i--) {
@@ -214,17 +243,17 @@ export function progressionQuestion(home: SpelledKey, s: DegreeSettings, modulat
     borrowed.forEach((x, i) => { if (x) [form[i], form[i + 1]] = ['sixth', 'root']; });
     // with figures the last chord comes on a strong beat
     const dur = (i: number) => (i === list.length - 1 || (rich && i === list.length - 2 && i % 2 === 0) ? 2 : 1);
-    const phrase = setChords(list.map((d, i) => ({ key: applied[i] ? relatedKey(home, list[i + 1] - 1) : borrowed[i] ? { ...home, minor: true } : inNew(i) ? to : home, degree: applied[i] ? 4 : d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true, leaps: s.leaps }, r, tries > 60);
+    const phrase = setChords(list.map((d, i) => ({ key: applied[i] ? relatedKey(home, list[i + 1] - 1) : borrowed[i] ? { ...home, minor: true } : keyAt(i), degree: applied[i] ? 4 : d - 1, shape: form[i], dur: dur(i) })), rich && r() < 0.5 ? 'solo' : 'tutti', { decoration: s.decoration ?? 'none', four: true, leaps: s.leaps }, r, tries > 60);
     if (!phrase) continue;
-    const chordDegrees = list.map((d, i) => ({ degrees: modulates && i === newFrom! - 1 ? [...new Set(both)] : [applied[i] ? 5 : d], shape: form[i], ...(applied[i] ? { applied: true } : borrowed[i] ? { borrowed: true } : {}) }));
+    const chordDegrees = list.map((d, i) => ({ degrees: commons.includes(i) ? [...new Set(both[commons.indexOf(i)])] : [applied[i] ? 5 : d], shape: form[i], ...(applied[i] ? { applied: true } : borrowed[i] ? { borrowed: true } : {}) }));
     // with leaps the accidental counts too
     const accepted = chordDegrees.map((x, i) => s.leaps
-        ? (x.degrees.length > 1 ? [home, to] : [inNew(i) ? to : home]).map((k) => noteDegree(k, phrase.harmonies[i].voices[0]))
+        ? (x.degrees.length > 1 ? [keyAt(i), keyAt(i + 1)] : [keyAt(i)]).map((k) => noteDegree(k, phrase.harmonies[i].voices[0]))
         : x.degrees.map((d) => bassOf(d, x.shape)));
     // the dominant with its own dominant before it, at the very end: nothing decides against its key
     const close = list.length - 2, dominant = relatedKey(home, 4);
     return {
-      kind: 'progression', key: home, target, newFrom, phrase, chordDegrees, accepted,
+      kind: 'progression', key: home, target, newFrom, ...(second ? { second } : {}), phrase, chordDegrees, accepted,
       ...(s.modulation && !modulates && !home.minor && applied[close] && list.at(-1) === 5
         ? { also: { target: 5, newFrom: close, accepted: accepted.map((x, i) => (i < close ? x : [noteDegree(dominant, phrase.harmonies[i].voices[0])])) } } : {}),
       chords: phrase.harmonies.map((h) => [...h.voices, ...(h.viola ? [h.viola] : [])].map((p) => p.m).sort((a, b) => a - b)),
@@ -296,9 +325,15 @@ export function lastChord(p: Phrase): { minor: boolean; old: 'home' | 'one' | 's
   return { minor: p.end.minor, old: p.end.pc === p.key.pc ? 'home' : has(0) ? 'one' : has(6) ? 'seven' : 'neither' };
 }
 
-/** `from`: the first chord counted in the new key; null: none; missing in rounds from before it was asked. */
-export interface Answer { degrees: (number | null)[]; target: number | null; from?: number | null }
+/** `from`: the first chord counted in the new key; null: none; missing in rounds from before it was asked. `second`: another new key after it. */
+export interface Answer { degrees: (number | null)[]; target: number | null; from?: number | null; second?: Mark | null }
+/** A new key and the chord it begins with; its tonic is counted from the home key. */
+export interface Mark { target: number | null; from: number }
 export const emptyAnswer = (q: Question): Answer => ({ degrees: q.accepted.map(() => null), target: q.told ? q.target : null, from: null });
+/** The new keys that were written. */
+export const marksOf = (a: Answer): Mark[] => (a.from == null ? [] : [{ target: a.target, from: a.from }, ...(a.second ? [a.second] : [])]);
+/** The new keys of a question. */
+export const changesOf = (q: Question): { target: number; from: number }[] => (q.newFrom === undefined ? [] : [{ target: q.target, from: q.newFrom }, ...(q.second ? [{ target: q.second.target, from: q.second.newFrom }] : [])]);
 
 /** The reading an answer is measured by: the one whose key was named. */
 export const measured = (q: Question, a: Answer): Question => (q.also && a.target === q.also.target ? { ...q, ...q.also } : q);
@@ -315,18 +350,48 @@ export function earliest(q: Question): number {
 
 const inNewKey = (q: Question, i: number) => noteDegree(relatedKey(q.phrase!.key, q.target - 1), q.phrase!.harmonies[i].voices[0]);
 
+/** One or two changes of key as questions with one each: from home to the second key, and from there to the third. `at`: its first chord. */
+export function partsOf(asked: Question, a: Answer): { q: Question; a: Answer; at: number }[] {
+  const marks = marksOf(a), { second, ...q } = asked;
+  const plain = (m: Mark | undefined, n: number): Answer => ({ degrees: a.degrees.slice(0, n), target: m?.target ?? 0, from: m?.from ?? null });
+  if (!second || !q.phrase || q.newFrom === undefined) return [{ q: asked, a: a.second ? plain(marks.find((m) => m.target === asked.target) ?? marks[0], a.degrees.length) : a, at: 0 }];
+  const at = q.newFrom, home = q.phrase.key, one = relatedKey(home, q.target - 1), phrase = q.phrase;
+  /** a key counted from the second one */
+  const from = (target: number) => mod7(relatedKey(home, target - 1).l - one.l) + 1;
+  const cut = (k: number, to?: number) => ({ accepted: q.accepted.slice(k, to), chords: q.chords.slice(k, to), chordDegrees: q.chordDegrees?.slice(k, to) });
+  // who only wrote the third key missed the second one
+  const first = marks.find((m) => m.target === q.target) ?? (marks.length > 1 || marks[0]?.target !== second.target ? marks[0] : undefined);
+  const next = first && marks.length > 1 ? marks[marks.indexOf(first) + 1] : marks.find((m) => m !== first);
+  const known = first?.target === q.target;
+  return [
+    { at: 0, q: { ...q, ...cut(0, second.newFrom), phrase: { ...phrase, end: one, harmonies: phrase.harmonies.slice(0, second.newFrom) } }, a: plain(first, second.newFrom) },
+    { at, q: { ...q, ...cut(at), key: one, target: from(second.target), newFrom: second.newFrom - at, phrase: { ...phrase, key: one, harmonies: phrase.harmonies.slice(at) } },
+      a: { degrees: a.degrees.slice(at), target: known && next?.target ? from(next.target) : 0, from: known && next ? Math.max(0, next.from - at) : null } },
+  ];
+}
+
 /** The solution with one number per chord, counted from where the answer begins the new key if that is a right place. */
-export function solution(asked: Question, a: Answer, modulation: boolean) {
+export function solution(asked: Question, a: Answer, modulation: boolean): { changes: { target: number; from: number }[]; degrees: number[]; chords: Question['chordDegrees'] } {
+  if (asked.second) {
+    const [x, y] = partsOf(asked, a), [s, r] = [x, y].map((p) => solution(p.q, p.a, modulation));
+    return { changes: [s.changes[0], { target: asked.second.target, from: r.changes[0].from + y.at }], degrees: [...s.degrees.slice(0, y.at), ...r.degrees], chords: [...s.chords!.slice(0, y.at), ...r.chords!] };
+  }
   const q = measured(asked, a), n = q.accepted.length, r = check(asked, a, modulation);
   const own = modulation && q.newFrom !== undefined && r.target && r.place && a.from != null && !!q.phrase, from = own ? a.from! : q.newFrom ?? n;
   /** chords of both keys that were counted in the new one */
   const moved = (i: number) => i >= from && i < (q.newFrom ?? n);
   const degrees = q.accepted.map((ok, i) => (!moved(i) ? ok[0] : i === q.newFrom! - 1 ? ok.at(-1)! : ok[0] > 7 || inNewKey(q, i) < 8 ? inNewKey(q, i) : inNewKey(q, i) % 10));
   const chords = q.chordDegrees?.map((x, i) => ({ ...x, degrees: [moved(i) ? ((x.degrees[0] - q.target + 7) % 7) + 1 : x.degrees[0]] }));
-  return { from, degrees, chords };
+  return { changes: q.target ? [{ target: q.target, from }] : [], degrees, chords };
 }
 
-export function check(asked: Question, a: Answer, modulation: boolean) {
+export function check(asked: Question, a: Answer, modulation: boolean): { degrees: boolean[]; target: boolean; place: boolean; all: boolean } {
+  if (asked.second || a.second) {
+    const parts = partsOf(asked, a), list = parts.map((p) => check(p.q, p.a, modulation));
+    const degrees = parts.flatMap((p, i) => list[i].degrees.slice(0, parts[i + 1] ? parts[i + 1].at - p.at : undefined));
+    const target = !modulation || (marksOf(a).length === changesOf(measured(asked, a)).length && list.every((x) => x.target)), place = list.every((x) => x.place);
+    return { degrees, target, place, all: target && place && degrees.every(Boolean) };
+  }
   const q = measured(asked, a), n = q.accepted.length;
   const minorAt = (i: number) => (q.newFrom !== undefined && i >= q.newFrom ? targetKey(q.key, q.target).minor : q.key.minor);
   // in major nobody means another note by ♯7 than the leading note
