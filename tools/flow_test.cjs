@@ -419,14 +419,17 @@ const tests = {
     for (const d of ['1', '4', '5', '6', '1']) await button(p, `Stufe ${d}`).click();
     assert.equal(await button(p, 'Prüfen').isDisabled(), false, 'no question left that would tell about a modulation');
     // the new key begins in the band below the degrees
-    const keys = p.locator('.band .part'), dots = p.locator('.band .dot'), begin = async (i) => button(p, `Ab Akkord ${i} neue Tonart`).click();
+    const keys = p.locator('.band .part'), dots = p.locator('.band button.dot'), begin = async (i) => button(p, `Ab Akkord ${i} neue Tonart`).click();
     assert.deepEqual([await keys.count(), await dots.count()], [1, 4]);
     await begin(4);
     await button(p, 'Abbrechen').click({ position: { x: 5, y: 5 } });
     assert.equal(await keys.count(), 1, 'closed without a choice');
     await begin(4);
     await p.getByRole('menuitemradio', { name: /^nach V, / }).click();
-    assert.deepEqual([await keys.count(), await dots.count()], [2, 2]);
+    assert.deepEqual([await keys.count(), await dots.count()], [2, 4]);
+    await begin(3);
+    assert.equal(await p.getByRole('menuitemradio').count(), 0, 'a chosen key only moves');
+    await begin(4);
     const edge = p.getByRole('slider', { name: 'Grenze zwischen den Tonarten' }), at = () => edge.getAttribute('aria-valuenow');
     const drag = async (chords) => {
       const e = await edge.boundingBox(), b = await p.locator('.band').boundingBox(), x = e.x + e.width / 2, y = e.y + 12;

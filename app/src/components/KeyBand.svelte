@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The degrees in one row, and below them a band with the key that counts there. A dot under a chord begins a new key, the
+  // The degrees in one row, and below them a band with the key that counts there. The dot in a field begins a new key there, the
   // edge between two keys can be dragged, and choosing the same key again joins them. It looks the same whether a progression
   // modulates or not.
   import { tick } from 'svelte';
@@ -18,6 +18,8 @@
 
   function begin(i: number) {
     a.from = slot = i;
+    // a key that is chosen already only moves
+    if (a.target && !q.told) return;
     if (q.told) a.target = q.target;
     else show();
   }
@@ -78,15 +80,16 @@
   {#if modulation}
     <div class="band" style:--n={n} bind:this={band}>
       <span class="part" class:tight={from === 1} style:grid-column="1 / {from + 1}">{nameOf(1)}</span>
-      {#each a.degrees.slice(1, from) as _, k (k)}
-        <button class="dot" style:grid-column={k + 2} aria-label={t('deg.band.begin', { i: k + 2 })} onclick={() => begin(k + 1)}></button>
-      {/each}
+      <i class="dot start" style:grid-column="1"></i>
       {#if from < n}
         <button class="part new" class:tight={from === n - 1} style:grid-column="{from + 1} / -1" aria-haspopup="menu" aria-expanded={open}
           aria-label={a.target ? t('deg.band.key', { i: from + 1, key: nameOf(a.target) }) : t('deg.band.pick')} onclick={show}>
           {#if a.target}<b>{ROMAN[a.target]}</b>{#if from < n - 1}<span>{nameOf(a.target)}</span>{/if}{:else}<b>?</b>{/if}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
         </button>
       {/if}
+      {#each a.degrees.slice(1) as _, k (k)}
+        <button class="dot" class:start={from === k + 1} class:old={k + 1 < from} style:grid-column={k + 2} aria-label={t('deg.band.begin', { i: k + 2 })} onclick={() => begin(k + 1)}></button>
+      {/each}
       {#if drag !== null || a.from != null}
         <div class="edge" style:left="{(from / n) * 100}%" role="slider" tabindex="0" aria-label={t('deg.band.edge')} aria-valuemin="2" aria-valuemax={n} aria-valuenow={Math.min(n, from + 1)}
           onpointerdown={grab} onpointermove={pull} onpointerup={drop} onpointercancel={() => (drag = null)} onkeydown={key}></div>
@@ -112,11 +115,13 @@
   .new.tight { font-size: 13px; }
   .new svg { flex: none; width: 10px; height: 6px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 1.6; }
   .new.tight svg { margin-left: 0; }
-  .dot { position: relative; grid-row: 1; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
-  @media (max-width: 400px) { .part { padding: 0 7px; font-size: 12px; } .tight { padding: 0 2px; font-size: 10.5px; } }
-  /* easier to hit than it looks */
-  .dot::before { content: ''; position: absolute; inset: -3px -3px -11px; }
-  .dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+  /* in the field above, below its number; filled where a key begins */
+  .dot { position: relative; grid-row: 1; align-self: start; width: 100%; min-width: 0; height: 20px; margin: -26px 0 0; padding: 0; border: 0; background: none; cursor: pointer; }
+  i.dot { pointer-events: none; }
+  /* easier to hit than it looks: in the old key the band below belongs to it */
+  .old::before { content: ''; position: absolute; inset: 0 -3px -42px; }
+  .dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--muted); opacity: 0.45; }
+  .start::after { width: 7px; height: 7px; margin: -3.5px; background: var(--accent); opacity: 1; }
   .edge { position: absolute; top: -3px; bottom: -11px; width: 30px; margin-left: -15px; cursor: ew-resize; touch-action: none; }
   .edge::after { content: ''; position: absolute; left: 50%; top: 9px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
   .veil { position: fixed; inset: 0; z-index: 20; border: 0; background: none; }

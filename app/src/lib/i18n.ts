@@ -2,7 +2,7 @@
 export type Lang = 'de' | 'en';
 
 const de = {
-  'deg.band.note': 'Hörst du einen Tonartwechsel, tippe auf den Punkt unter dem Akkord, ab dem du neu zählst. Die Kante kannst du ziehen.',
+  'deg.band.note': 'Hörst du einen Tonartwechsel, tippe auf den Punkt in dem Feld, ab dem du neu zählst. Die Kante kannst du ziehen.',
   'deg.band.edge': 'Grenze zwischen den Tonarten',
   'deg.band.stay': 'in {key} bleiben',
   'deg.band.to': 'nach {d}, {key}',
@@ -242,7 +242,7 @@ const de = {
   'say.chordtone': 'Du hast einen anderen Ton desselben Akkords angegeben, nicht den tiefsten.',
   'say.sign': 'Die Stufe stimmt, das Vorzeichen fehlt oder ist zu viel.',
   'say.sign.note': 'Das verrät der Ton {note} in Akkord {i}, der nicht zu {from} gehört.',
-  'deg.told': 'Diese Folge moduliert nach {d} ({key}). Tippe auf den Punkt unter dem Akkord, ab dem du neu zählst.',
+  'deg.told': 'Diese Folge moduliert nach {d} ({key}). Tippe auf den Punkt in dem Feld, ab dem du neu zählst.',
   'drill.now': 'Gezielt: {name}.',
   'drill.after': 'Das kommt in den normalen Runden jetzt öfter vor, in anderer Umgebung.',
   'drill.good': 'Das sitzt hier. Hörst du es auch, wenn es unerwartet kommt?',
@@ -1041,7 +1041,7 @@ const de = {
 type Key = keyof typeof de;
 
 const en: Record<Key, string> = {
-  'deg.band.note': 'When you hear the key change, tap the dot under the chord from which you count anew. The edge can be dragged.',
+  'deg.band.note': 'When you hear the key change, tap the dot in the field from which you count anew. The edge can be dragged.',
   'deg.band.edge': 'Edge between the keys',
   'deg.band.stay': 'stay in {key}',
   'deg.band.to': 'to {d}, {key}',
@@ -1281,7 +1281,7 @@ const en: Record<Key, string> = {
   'say.chordtone': 'You gave another note of the same chord, not the lowest.',
   'say.sign': 'The degree is right, but an accidental is missing or one too many.',
   'say.sign.note': 'The note {note} in chord {i} tells it: it does not belong to {from}.',
-  'deg.told': 'This progression modulates to {d} ({key}). Tap the dot under the chord from which you count anew.',
+  'deg.told': 'This progression modulates to {d} ({key}). Tap the dot in the field from which you count anew.',
   'drill.now': 'In focus: {name}.',
   'drill.after': 'In ordinary rounds this now comes more often, in other surroundings.',
   'drill.good': 'This is secure here. Do you also hear it when it comes unexpectedly?',
