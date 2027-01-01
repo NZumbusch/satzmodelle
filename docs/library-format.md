@@ -157,7 +157,7 @@ app, not in the library, and are never touched by library imports.
 
 ## Sound packs
 
-A zip with `sound.json` (`{ "format": 1, "id": "…", "name": "…" }`) and recordings of single notes, `<midi>.mp3`, is a piano sound and no
+A zip with `sound.json` (`{ "format": 1, "id": "…", "name": "…", "release": 0.2 }`; `release`, optional: how long notes take to die away, as a time constant in seconds, at most 0.4) and recordings of single notes, `<midi>.mp3`, is a piano sound and no
 library. `tools/make_sound_pack.py` makes one from a sampled instrument (Decent Sampler, SFZ, SF2). It is imported like material, plays wherever
 the app plays a piano, and can be chosen and removed in the settings. It stays on the device: it is in no backup and no synchronisation.
 

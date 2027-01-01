@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Makes a small piano sound pack for the app from a sampled instrument (Decent Sampler, SFZ or SF2).
 
-    python3 -I tools/make_sound_pack.py INSTRUMENT "Name" OUT.zip [--preset REGEX] [--group REGEX] [--velocity 80] [--louder 2] [--list]
+    python3 -I tools/make_sound_pack.py INSTRUMENT "Name" OUT.zip [--preset REGEX] [--group REGEX] [--velocity 80] [--louder 2]
+                                                            [--attack 3] [--highs 3] [--release 0.2] [--list]
 
 INSTRUMENT is a .sf2, .sfz or .dspreset file, a folder or a zip/.dslibrary that holds one. It is only read.
 --list shows presets and groups. One recording is taken about every third note, tuned to equal temperament at a' = 440 Hz, made as
@@ -185,6 +186,15 @@ def trimmed(x):
     return x
 
 
+def gentler(x, attack, highs):
+    """The first 40 ms softer by `attack` dB, back to normal within 0.1 s, and everything above about 2.5 kHz by `highs` dB."""
+    spec, f = np.fft.rfft(x, axis=0), np.fft.rfftfreq(len(x), 1 / RATE)[:, None]
+    k = (f / 2500) ** 2
+    x = np.fft.irfft(spec * (1 + 10 ** (-highs / 20) * k) / (1 + k), len(x), axis=0)
+    t = np.arange(len(x)) / RATE
+    return x * 10 ** (-attack / 20 * np.clip((0.14 - t) / 0.1, 0, 1))[:, None]
+
+
 def choose(regions, velocity):
     """One region about every third note, of the layer that answers to this velocity."""
     near = {}
@@ -221,6 +231,9 @@ def main():
     a.add_argument("--group", default="")
     a.add_argument("--velocity", type=float, default=80)
     a.add_argument("--louder", type=float, default=0, help="dB, if music still sounds softer than on the piano of the app")
+    a.add_argument("--attack", type=float, default=0, help="dB by which the beginning of each note is softened")
+    a.add_argument("--highs", type=float, default=0, help="dB by which the high overtones are softened")
+    a.add_argument("--release", type=float, default=0, help="seconds in which notes die away in the app (0.09 if not given)")
     a.add_argument("--list", action="store_true")
     a = a.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -240,7 +253,9 @@ def main():
         notes = []
         for r in use:
             x = trimmed(r["load"]())
-            off = cents_off(x, r["root"])
+            pure = x
+            x = gentler(x, a.attack, a.highs)
+            off = cents_off(pure, r["root"])
             notes.append([r["root"], resample(x, 2 ** (-(r["cents"] if off is None else off) / 1200)), off])
         # single notes that stand out come half way back to the line through all
         level = np.array([loudness(x) for _, x, _ in notes])
@@ -251,7 +266,7 @@ def main():
         gain = 10 ** ((target - middle + a.louder + (line - level) / 2) / 20)
         gain *= min(1, 0.98 / max(np.abs(x).max() * g for (_, x, _), g in zip(notes, gain)))
         with zipfile.ZipFile(a.out, "w") as z:
-            z.writestr("sound.json", json.dumps({"format": 1, "id": re.sub(r"\W+", "-", a.name.lower()).strip("-"), "name": a.name}, ensure_ascii=False))
+            z.writestr("sound.json", json.dumps({"format": 1, "id": re.sub(r"\W+", "-", a.name.lower()).strip("-"), "name": a.name, **({"release": a.release} if a.release else {})}, ensure_ascii=False))
             for (n, x, off), g in zip(notes, gain):
                 mp3 = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-b:a", "128k", "-map_metadata", "-1", "-f", "mp3", "-"],
                                      input=(x * g).astype(np.float32).tobytes(), capture_output=True, check=True).stdout

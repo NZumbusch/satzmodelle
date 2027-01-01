@@ -16,7 +16,7 @@ const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'e
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
-interface Part { set: SampleSet; /** the piano sound it was loaded for */ own?: string; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
+interface Part { set: SampleSet; /** the piano sound it was loaded for */ own?: string; /** seconds in which its notes end, if not the usual */ release?: number; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
 export interface Instrument { voice: Voice; parts: Partial<Record<SampleSet, Part>> }
 
 const BOWED = [0, 1, 0.6, 0.4, 0.25, 0.15, 0.1];
@@ -90,8 +90,8 @@ async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
   const own = set === 'piano' ? piano : undefined;
   if (own) {
     try {
-      const notes = (await getSound(own))?.notes ?? [];
-      if (notes.length) return { set, own, samples: await Promise.all(notes.map(async ({ midi, blob }) => ({ midi, buffer: await ctx.decodeAudioData(await blob.arrayBuffer()) }))) };
+      const sound = await getSound(own), notes = sound?.notes ?? [];
+      if (notes.length) return { set, own, release: sound!.release, samples: await Promise.all(notes.map(async ({ midi, blob }) => ({ midi, buffer: await ctx.decodeAudioData(await blob.arrayBuffer()) }))) };
     } catch (e) {
       console.warn('piano sound not readable, using the one of the app', e);
     }
@@ -308,7 +308,7 @@ function playPart(ctx: BaseAudioContext, out: Stage, part: Part, midi: number, a
   places.forEach((place, desk) => playDesk(ctx, place, part, midi, at, seconds, level / Math.sqrt(places.length), how, desk, places.length));
 }
 
-function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short }: Part, midi: number, at: number, seconds: number, level: number, { slur, bound = 0, force = 0, ring }: How, desk: number, desks: number) {
+function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short, release: dies }: Part, midi: number, at: number, seconds: number, level: number, { slur, bound = 0, force = 0, ring }: How, desk: number, desks: number) {
   const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi) + (keys ? 0 : by(4) * FREE.cents);
   at = Math.max(0, at + by(1) * FREE.at + (desk ? Math.abs(by(9)) * LATE : 0));
   level *= 1 + by(2) * FREE.level;
@@ -355,7 +355,7 @@ function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short
       g.gain.setTargetAtTime(loud * (1 + SWELL), calm, seconds * 0.18);
       g.gain.setTargetAtTime(loud * (1 - SWELL / 2), at + seconds * 0.6, seconds * 0.18);
     }
-    const release = ring && !keys ? RING : bowed ? Math.min(RELEASE[set] * (seconds > STROKES ? 1 : 0.5), Math.max(0.04, seconds * 0.35)) : RELEASE[set];
+    const release = ring && !keys ? RING : bowed ? Math.min(RELEASE[set] * (seconds > STROKES ? 1 : 0.5), Math.max(0.04, seconds * 0.35)) : dies ?? RELEASE[set];
     g.gain.setTargetAtTime(0, end - 0.02, release);
     const usual = n.playbackRate.value, slide = slur && !keys && bound ? SLIDE.seconds : 0;
     if (slide) {
@@ -365,7 +365,7 @@ function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short
     if (!keys && seconds > 0.2) n.playbackRate.setValueCurveAtTime(wander(set, seconds + 0.3, by).map((c) => usual * 2 ** (c / 1200)), at + slide, seconds + 0.3);
     n.connect(g);
     n.start(at, skip);
-    n.stop(end + Math.min(1.2, 8 * release));
+    n.stop(end + Math.min(Math.max(1.2, 6 * release), 8 * release));
     return;
   }
   const o = ctx.createOscillator();
