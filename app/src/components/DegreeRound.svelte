@@ -12,6 +12,7 @@
   import WhySaid from './WhySaid.svelte';
   import type { Sound } from '../lib/cadence';
   import { ROUND, again, bassDegrees, changesOf, check, degreeName, degreePc, emptyAnswer, example, makeRound, marksOf, measured, nextDegree, partsOf, solution, paceOf, targetKey, type Answer, type Question } from '../lib/degrees';
+  import { classicLines } from '../lib/classic';
   import { drillRound } from '../lib/drills';
   import { keyName } from '../lib/keys';
   import type { Difficulty, HearingSetup } from '../lib/levels';
@@ -66,7 +67,9 @@
   onMount(() => (run ? round.resume(run) : start()));
   onDestroy(silence);
 
-  const played = (x: Question): Question => (x.phrase ? { ...x, phrase: { ...x.phrase, lines: arrange(x.phrase, setup.mix, u.decoration ?? 'none', settings.synthVoice === 'ensemble') } } : x);
+  /** classical: broken chords instead of the strings; the score shows the chords */
+  const classic = (x: Question): Question => ({ ...x, phrase: { ...x.phrase!, lines: classicLines(x.phrase!.harmonies, level === 'easy' || level === 'medium' ? 'simple' : 'rich') } });
+  const played = (x: Question): Question => (x.phrase && setup.style === 'classic' ? classic(x) : x.phrase ? { ...x, phrase: { ...x.phrase, lines: arrange(x.phrase, setup.mix, u.decoration ?? 'none', settings.synthVoice === 'ensemble') } } : x);
   function start() {
     const list = (setup.drill ? drillRound(setup.drill, $state.snapshot(u)) : settings.focus ? tunedRound($state.snapshot(u), lib.rounds) : makeRound($state.snapshot(u), Math.random, ROUND)).map(played);
     round.begin(list, list.map(emptyAnswer));
@@ -83,13 +86,13 @@
     round.follow(list, list.map(emptyAnswer));
   }
 
-  const hearChord = (x: Question, i: number) => x.phrase && sound({ lines: loud(excerpt(x.phrase, i, i + 1, false)), beat: beatIn(x.phrase, beat), offset: x.phrase.harmonies[i].at });
+  const hearChord = (x: Question, i: number) => x.phrase && sound({ voice: round.voice, lines: loud(excerpt(x.phrase, i, i + 1, false)), beat: beatIn(x.phrase, beat), offset: x.phrase.harmonies[i].at });
   const loud = (lines: Parameters<typeof bassInFront>[0]) => (front ? bassInFront(lines) : lines);
   /** the bass that was answered, under the same chords */
   function playOwn() {
     if (!q?.phrase || !a || !result) return;
     const m = measured(q, a), marks = marksOf(a), home = q.phrase.key ?? spelled(q.key), to = m === q ? q.phrase.end : q.phrase.harmonies.at(-1)!.key, lines = excerpt(q.phrase, 0, q.phrase.harmonies.length, false);
-    sound({ lines: withBass(lines, q.phrase.harmonies.map((h, i) => {
+    sound({ voice: round.voice, lines: withBass(lines, q.phrase.harmonies.map((h, i) => {
       const k = a.from !== undefined ? relatedKey(home, (marks.findLast((x) => i >= x.from)?.target || 1) - 1) : m.newFrom !== undefined && i >= m.newFrom ? to : home, d = a.degrees[i]!;
       return { from: h.at, to: h.at + h.dur, given: result.degrees[i] ? null : noteOf(k, d, !u.leaps) };
     })), beat });
@@ -135,7 +138,7 @@
   function choose(d: number) {
     if (!q || !a) return;
     if (checked) {
-      if (q.kind !== 'progression') sound({ sounds: [{ notes: example(q, d), front, seconds: 1.8 }] });
+      if (q.kind !== 'progression') sound({ voice: round.voice, sounds: [{ notes: example(q, d), front, seconds: 1.8 }] });
       return;
     }
     a.degrees[slot] = d;
@@ -194,7 +197,7 @@
         {@render keys()}
       {/if}
       {#if q.phrase && !result.degrees.every(Boolean)}<div class="row"><button class="btn" onclick={playOwn}>{t('own.hear')}</button></div>{/if}
-      {#if q.phrase}<PhraseScore p={q.phrase} decorated={!!u.decoration && u.decoration !== 'none'} beat={beatIn(q.phrase, beat)} onswitch={() => round.hear(false)} bind:plain bind:front />
+      {#if q.phrase}<PhraseScore p={q.phrase} decorated={setup.style === 'classic' || (!!u.decoration && u.decoration !== 'none')} beat={beatIn(q.phrase, beat)} onswitch={() => round.hear(false)} bind:plain bind:front />
       {:else if q.kind === 'chord'}<div class="row"><label class="chip pick"><input type="checkbox" bind:checked={front} onchange={() => round.hear(false)} />{t('mix.front')}</label></div>{/if}
       <div class="foot">{#if !result.all && round.mayFollow}<button class="btn big more" aria-label={t('more.like', { n: FOLLOWING })} onclick={follow}>{t('more.like.short', { n: FOLLOWING })}</button>{/if}<button class="btn primary big" onclick={() => round.next()}>{t(round.at + 1 < round.list.length ? 'deg.next' : 'deg.finish')}</button></div>
     {/if}

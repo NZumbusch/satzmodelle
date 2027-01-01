@@ -11,6 +11,7 @@ import { ahead } from './quality';
 import type { HearingRound } from './rounds';
 import { saveRound } from './rounds.svelte';
 import { dropRun, saveRun, type Run } from './running';
+import type { Voice } from './sampler';
 import { settings } from './state.svelte';
 
 /* ---- sound */
@@ -20,11 +21,11 @@ export const now = $state<{ share: number | null; time: number | null; waiting: 
 let ticking: ReturnType<typeof setInterval> | undefined;
 
 /** Music that can be played: lines with their pace; `offset`: where they begin in the passage they are cut from. */
-export interface Playable { sounds?: Sound[]; lines?: LineNote[]; /** seconds of a half note */ beat?: number; offset?: number }
+export interface Playable { sounds?: Sound[]; lines?: LineNote[]; /** seconds of a half note */ beat?: number; offset?: number; /** an instrument of its own instead of the chosen one */ voice?: Voice }
 
-export function sound({ sounds = [], lines = [], beat = 1, offset = 0 }: Playable) {
+export function sound({ sounds = [], lines = [], beat = 1, offset = 0, voice = settings.synthVoice }: Playable) {
   pauseActive();
-  playSounds(sounds, settings.synthVoice, 1, { lines, beat });
+  playSounds(sounds, voice, 1, { lines, beat });
   clearInterval(ticking);
   const tick = () => {
     const p = position();
@@ -79,6 +80,8 @@ export class Round<Q, A> {
   get q(): Q | undefined { return this.list[this.at]; }
   get a(): A | undefined { return this.answers[this.at]; }
   /** answered questions */
+  /** the classical style is played on the piano */
+  get voice(): Voice | undefined { return this.o.setup.style === 'classic' ? 'piano' : undefined; }
   get done() { return Math.min(this.list.length, this.at + (this.checked ? 1 : 0)); }
   get left() { return settings.plays && !this.checked ? Math.max(0, settings.plays - (this.plays[this.at] ?? 0)) : Infinity; }
 
@@ -111,7 +114,7 @@ export class Round<Q, A> {
     if (this.q && this.o.auto) this.hear(true);
     for (let k = this.o.auto ? 1 : 0; k <= ahead(); k++) {
       const x = this.list[i + k];
-      if (x) { const m = this.o.music(x, false); prepareSounds([...keySounds(this.o.key(x)), ...(m.sounds ?? [])], settings.synthVoice, { lines: m.lines ?? [], beat: m.beat ?? 1 }); }
+      if (x) { const m = this.o.music(x, false); prepareSounds([...keySounds(this.o.key(x)), ...(m.sounds ?? [])], this.voice ?? settings.synthVoice, { lines: m.lines ?? [], beat: m.beat ?? 1 }); }
     }
   }
   next() { this.open(this.at + 1); }
@@ -122,7 +125,7 @@ export class Round<Q, A> {
       this.keep();
     }
     const m = this.o.music(this.q, this.checked);
-    sound({ ...m, sounds: [...(cadence ? keySounds(this.o.key(this.q)) : []), ...(m.sounds ?? [])] });
+    sound({ ...m, ...(this.voice ? { voice: this.voice } : {}), sounds: [...(cadence ? keySounds(this.o.key(this.q)) : []), ...(m.sounds ?? [])] });
   }
 
   /** Another question in the place of a later one. */

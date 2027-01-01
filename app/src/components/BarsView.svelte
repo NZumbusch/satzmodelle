@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte';
   import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
   import { getFile } from '../lib/db';
+  import { openScore } from '../lib/engrave';
   import { musicXmlText } from '../lib/musicxml';
   import { t } from '../lib/state.svelte';
 
@@ -12,12 +13,9 @@
   onDestroy(() => (gone = true));
 
   async function load(el: HTMLDivElement) {
-    const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
     const b = await getFile(path);
     if (!b) throw new Error('missing');
-    const osmd = new OpenSheetMusicDisplay(el, { autoResize: false, backend: 'svg', drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawCredits: false, drawPartNames: false, drawPartAbbreviations: false, drawMeasureNumbers: true, drawingParameters: 'compacttight' });
-    await osmd.load(musicXmlText(new Uint8Array(await b.arrayBuffer())));
-    return osmd;
+    return openScore(el, musicXmlText(new Uint8Array(await b.arrayBuffer())));
   }
   $effect(() => {
     const el = host, a = from, b = to;

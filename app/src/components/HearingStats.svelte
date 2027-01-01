@@ -15,7 +15,7 @@
   /** degrees in their order, models and sequences: the weakest first */
   const itemsOf = (kind: HearingKind, rounds: HearingRound[]) => {
     const items = sum(rounds.slice(0, LAST));
-    return isModel(kind) || kind === 'phrase' ? items.sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n) : items;
+    return isModel(kind) || kind === 'galant' || kind === 'phrase' ? items.sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n) : items;
   };
   /** the situations of an exercise that can be compared */
   const compared = (rounds: HearingRound[]) => {

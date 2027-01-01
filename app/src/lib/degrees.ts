@@ -10,7 +10,7 @@ import { pitch, type Pitch, type SpelledKey } from './sequences';
 type DegreeKind = 'bass' | 'chord' | 'progression';
 export interface DegreeSettings {
   /** model = Satzmodelle, see models.ts, speed = the same against the clock; where = a passage stops, see where.ts; goal = only the key a progression leads to; phrase = passages like in a concerto, see phrases.ts */
-  kind: DegreeKind | 'model' | 'speed' | 'phrase' | 'where' | 'goal';
+  kind: DegreeKind | 'model' | 'galant' | 'speed' | 'phrase' | 'where' | 'goal';
   /** degrees in play, 1–7 */
   degrees: number[];
   mode: 'major' | 'minor' | 'both';

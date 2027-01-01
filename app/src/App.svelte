@@ -19,6 +19,7 @@
   import UpdateCard from './components/UpdateCard.svelte';
   import RoundDetail from './components/RoundDetail.svelte';
   import StatsScreen from './components/StatsScreen.svelte';
+  import StyleSwitch from './components/StyleSwitch.svelte';
   import { nav, back, home, lib, reloadLibrary, settings, t } from './lib/state.svelte';
   import { initNative } from './lib/native';
   import { onAttemptsChanged } from './lib/attempts.svelte';
@@ -28,6 +29,8 @@
 
   const route = $derived(nav.stack[nav.stack.length - 1]);
   const TABS = ['start', 'history', 'stats', 'settings'] as const;
+  /** where the style decides what is offered */
+  const styled = $derived(route.name === 'start' || route.name === 'concerts' || (route.name === 'degrees' && !nav.round));
   const tab = $derived(TABS.find((x) => x !== 'start' && nav.stack.some((r) => r.name === x)) ?? 'start');
 
   $effect(() => { document.documentElement.lang = settings.lang; });
@@ -83,6 +86,7 @@
       <svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" /></svg>
     </button>
   </nav>
+  {#if styled}<div class="style"><StyleSwitch /></div>{/if}
 </header>
 
 <main>
@@ -141,12 +145,17 @@
   }
   .left { display: flex; align-items: center; gap: 6px; min-width: 0; }
   h1 { font-size: 19px; margin: 0; white-space: nowrap; }
-  nav { display: flex; gap: 4px; margin-left: auto; }
+  .style { order: 1; }
+  nav { order: 2; display: flex; gap: 4px; margin-left: auto; }
   .tab { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; padding: 10px 12px; border-radius: 10px; min-height: 44px; cursor: pointer; }
   .tab.on { color: var(--text); background: var(--surface-2); }
   main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 1200px; margin: 0 auto; }
   .muted { color: var(--muted); }
   .gear { display: none; width: 22px; height: 22px; fill: currentColor; vertical-align: middle; }
+  @media (max-width: 760px) {
+    .top { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
+    .style { order: 3; grid-column: 1 / -1; display: flex; justify-content: center; }
+  }
   @media (max-width: 620px) {
     .word { display: none; }
     .gear { display: inline; }

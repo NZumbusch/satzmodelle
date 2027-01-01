@@ -364,6 +364,7 @@ const tests = {
   },
 
   async 'concert: a whole movement is tapped along, put right and compared'(p) {
+    await button(p, 'Start').click(); await button(p, 'Klassik').click();
     await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Satz' }).click();
     await p.getByRole('checkbox', { name: 'Kadenzen' }).check();
     await button(p, 'Beginnen').click();
@@ -397,6 +398,7 @@ const tests = {
   },
 
   async 'concert: in the very hard level nothing can be changed after the only play'(p) {
+    await button(p, 'Start').click(); await button(p, 'Klassik').click();
     await area(p, 'concerts'); await p.locator('.item', { hasText: 'Demo-Satz' }).click();
     await button(p, 'sehr schwer').click();
     await button(p, 'Beginnen').click();
@@ -407,6 +409,38 @@ const tests = {
     assert.equal(await p.getByRole('button', { name: /abspielen/ }).isDisabled(), true);
     assert.equal(await group(p, 'Tonarten').getByRole('button', { name: 'F-Dur' }).isDisabled(), true);
     assert.equal(await p.getByRole('slider').count(), 0);
+  },
+
+  async 'classical style: models on the piano, one and three in a row, and progressions'(p) {
+    await button(p, 'Start').click(); await button(p, 'Klassik').click();
+    assert.equal(await p.locator('[data-area=replay]').count(), 0, 'only what the style has');
+    await area(p, 'concerts'); await p.getByText('Demo-Satz').waitFor();
+    assert.equal(await p.getByText('Demo-Konzert').count(), 0);
+    await button(p, 'Ein Stück in Barock ansehen').click(); await p.getByText('Demo-Konzert').waitFor();
+    await button(p, 'Klassik').click();
+    await area(p, 'hearing');
+    assert.equal(await p.getByRole('button', { name: 'Vivaldi-Abschnitte' }).count(), 0);
+    await button(p, 'Satzmodelle').click(); await button(p, 'mittel').click();
+    await p.getByRole('button', { name: /Aufgaben starten/ }).click();
+    const models = group(p, 'Welches Modell?');
+    assert.equal(await models.getByRole('button').count(), 8);
+    await models.getByRole('button', { name: 'Prinner' }).click();
+    await p.locator('.sheet svg').first().waitFor();
+    await p.getByText('Nur das Gerüst').click(); await p.locator('.sheet svg').first().waitFor();
+    await button(p, 'Weiter').click(); await p.getByText('Aufgabe 2 von').waitFor();
+    await button(p, 'Auswahl ändern').click();
+    await button(p, 'sehr schwer').click(); await p.getByRole('button', { name: /Aufgaben starten/ }).click();
+    for (const n of ['Meyer', 'Fonte', 'Ponte']) await p.getByRole('button', { name: n, exact: true }).click();
+    await button(p, 'Prüfen').click(); await p.locator('.sheet svg').first().waitFor();
+    await button(p, 'Auswahl ändern').click();
+    await button(p, 'Folgen').click(); await p.getByRole('button', { name: /Aufgaben starten/ }).click();
+    await p.getByRole('button', { name: 'Anhalten' }).or(p.getByRole('button', { name: 'Stopp' })).first().waitFor();
+    // another style while an exercise of this one was the last
+    await button(p, 'Auswahl ändern').click(); await button(p, 'Satzmodelle').click(); await button(p, 'Start').click();
+    await button(p, 'Barock').click(); await area(p, 'hearing'); await p.locator('.kind.on', { hasText: 'Satzmodelle' }).waitFor();
+    await button(p, 'Verlauf').click(); await p.locator('.arow').first().click();
+    await button(p, 'Aufgaben und Noten ansehen').click();
+    await p.locator('li > button[aria-expanded]').first().click(); await p.locator('.sheet svg').first().waitFor();
   },
 
   async 'concert: giving up shows no solution; attempts can be deleted'(p) {

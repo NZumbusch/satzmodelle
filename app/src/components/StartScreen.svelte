@@ -6,6 +6,7 @@
   import { DEFAULT_FILTER } from '../lib/library';
   import { canResume, practice } from '../lib/practice.svelte';
   import { remaining, srsPlan } from '../lib/session';
+  import { styleOf } from '../lib/style';
   import { go, lib, settings, t, type Route } from '../lib/state.svelte';
   import { showBanner } from '../lib/updates.svelte';
 
@@ -13,14 +14,14 @@
   const due = $derived(srsPlan(lib.models, lib.catMap, lib.attempts, DEFAULT_FILTER).due.length);
   const last = $derived([...lib.rounds].sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1));
   const written = $derived(new Set(lib.dictations.filter((d) => d.endedAt && !d.aborted).map((d) => d.concertId)));
-  const done = $derived(lib.concerts.filter((c) => written.has(c.id)).length);
+  const pieces = $derived(lib.concerts.filter((c) => styleOf(c) === settings.style)), done = $derived(pieces.filter((c) => written.has(c.id)).length);
 
   const cards = $derived<{ id: 'hearing' | 'replay' | 'concerts'; route: Route; status: string }[]>([
     { id: 'hearing', route: { name: 'degrees' },
       status: last ? t('home.hearing.last', { kind: t(`deg.kind.${last.kind}`), level: t(`lvl.${last.level}`), ok: last.ok, n: last.n }) : t('home.hearing.new') },
     { id: 'concerts', route: { name: 'concerts' },
-      status: lib.concerts.length ? t('home.concerts.status', { done, n: lib.concerts.length }) : t('home.import') },
-    { id: 'replay', route: { name: 'replay' }, status: !lib.models.length ? t('home.import') : due ? t('home.replay.due', { n: due }) : t('home.replay.none') },
+      status: pieces.length ? t('home.concerts.status', { done, n: pieces.length }) : t('home.import') },
+    ...(settings.style === 'classic' ? [] : [{ id: 'replay' as const, route: { name: 'replay' as const }, status: !lib.models.length ? t('home.import') : due ? t('home.replay.due', { n: due }) : t('home.replay.none') }]),
   ]);
 </script>
 
@@ -57,7 +58,7 @@
     {/if}
   {/each}
 
-  <div class="areas">
+  <div class="areas" style:--n={cards.length}>
     {#each cards as c (c.id)}
       <button class="card area" data-area={c.id} onclick={() => go(c.route)}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -67,7 +68,7 @@
         </svg>
         <span class="text">
           <span class="name">{t(`nav.${c.id}`)}</span>
-          <span class="muted">{t(`home.${c.id}.desc`)}</span>
+          <span class="muted">{t(settings.style === 'classic' && c.id !== 'replay' ? `home.${c.id}.classic` : `home.${c.id}.desc`)}</span>
           <span class="status">{c.status}</span>
         </span>
       </button>
@@ -82,7 +83,7 @@
   .welcome p { margin: 0; }
   .resume { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; border-color: var(--accent); }
   .resume p { margin: 2px 0 0; }
-  .areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .areas { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px; }
   .area { display: flex; flex-direction: column; gap: 14px; padding: 20px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
   @media (hover: hover) { .area:hover { border-color: var(--accent); } }
   .area svg { width: 36px; height: 36px; fill: var(--accent); flex: none; }

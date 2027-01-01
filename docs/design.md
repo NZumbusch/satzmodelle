@@ -67,6 +67,10 @@ follow from that and from feedback while using it on a tablet.
   attempt. Unlimited recordings can be paused and sought.
 - **The solution opens only after "Fertig"**; then everything can be played freely to compare.
 - **Mistakes are counted by hand** after the solution (model, key, bass note); *Fortschritt* adds them up.
+- **One switch for the style, baroque or classical, at the top of the whole app**; each style shows only the exercises and pieces it has
+  (later perhaps a third one). Progress and history stay together. Classical so far: degrees, chords and progressions with a piano accompaniment,
+  eleven models named after Gjerdingen, and whole movements. Each model is played where it belongs (a Quiescenza after a cadence), the buttons
+  say what it does. Easy: four models by themselves; medium eight and hard all eleven, with bars around them; very hard three in a row.
 - **Whole movements are tapped, not written**: keys as buttons in fifths around the home key (relative minors below, the home key always at the same place),
   special chords, and cadences only on request because there are many. A tap may come late; it is compared with room around the event, and the
   solution says how late it was. A key that is only touched by an applied chord is no mistake. Easy: as often as you like, with the number to find;

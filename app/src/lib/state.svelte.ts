@@ -12,6 +12,7 @@ import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_LEVELS, type Difficulty, type Drill, type HearingKind } from './levels';
 import type { Focus, TapLevel } from './movement';
 import type { HearingRound } from './rounds';
+import type { Style } from './style';
 import type { SequenceId } from './sequences';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import { chooseQuality, type QualityChoice } from './quality';
@@ -21,6 +22,8 @@ import type { Attempt, Category, Conditions, ModelOverride, SessionKind, StoredM
 export interface Settings {
   lang: Lang;
   theme: 'system' | 'light' | 'dark';
+  /** which exercises and pieces are offered */
+  style: Style;
   blind: boolean;
   /** which hints are offered, in the recommended order */
   hints: HintConfig;
@@ -65,6 +68,7 @@ export interface Settings {
 const DEFAULTS: Settings = {
   lang: 'de',
   theme: 'system',
+  style: 'baroque',
   blind: true,
   hints: DEFAULT_HINTS,
   defaultSpeed: 1,
@@ -226,7 +230,7 @@ export type Route =
   | { name: 'stats'; view?: 'replay' | 'hearing' | 'concerts' }
   | { name: 'editor'; id?: string };
 
-export const nav = $state({ stack: [{ name: 'start' }] as Route[] });
+export const nav = $state({ stack: [{ name: 'start' }] as Route[], /** a listening round is under way */ round: false });
 
 /** Asked before leaving a screen; false = stay. Set by the practice screen. */
 let guard: (() => Promise<boolean>) | null = null;

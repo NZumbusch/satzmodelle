@@ -109,6 +109,7 @@ can be in the same library or in separate ones; "Bibliothek ersetzen" replaces o
 
 With `"analysis": "analysis.json"` the piece is not written on paper: you tap while it plays, as soon as the key changes, a special
 chord or a cadence comes. `"score": "score.mxl"` (optional) is its MusicXML, of which the solution shows a few bars. `parts` and `solution` stay empty.
+`"style": "baroque"` or `"classic"` (optional, for every piece) says under which style it is listed; without it, dictations are baroque and movements classical.
 
 ```jsonc
 // analysis.json; all times in seconds of the recording in "full"

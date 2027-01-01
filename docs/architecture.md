@@ -14,6 +14,8 @@ app/
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
 │   │   ├── StatsScreen         progress per exercise (HearingStats, ConcertStats; plain CSS bar charts, tap readouts)
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
+│   │   ├── StyleSwitch         baroque or classical, in the top bar where it decides what is offered
+│   │   ├── GalantRound, PianoScore  hearing classical models, and their printed score
 │   │   ├── Movement, Timeline, BarsView   a whole movement to tap along: marks, time line, bars of the score
 │   │   ├── DegreesScreen       listening: exercise, level and settings, or the round that was left
 │   │   ├── DegreeRound         bass notes, chords or progressions after a cadence
@@ -67,6 +69,10 @@ backup imported twice give the same attempts.
 | `library.ts` | manifest parsing, filter, hints, solution, task/score selection (pure, tested) |
 | `importer.ts` | streaming zip import (fflate), folder import, packs; finds the library root by `library.json` / `model.json` |
 | `concerts.ts`, `concerts.svelte.ts` | concerts for dictation: manifest, limited plays (pure, tested); dictations in memory and database |
+| `style.ts` | baroque or classical: which exercises and pieces belong to which (pure, tested) |
+| `galant.ts` | the models of the classical style (after Gjerdingen), the excerpts around them, questions (pure, tested) |
+| `classic.ts` | classical piano music from a skeleton of two voices: figures of the left hand, motifs of the melody, checks (pure, tested) |
+| `pianoxml.ts`, `engrave.ts` | that music as MusicXML (pure, tested), and OpenSheetMusicDisplay as it draws it |
 | `movement.ts` | a whole movement: taps, and how they are compared with the annotations (pure, tested) |
 | `levels.ts` | easy, medium, hard as ready-made settings for the listening exercises (pure, tested) |
 | `hidden.ts` | a Satzmodell hidden in a passage with diminutions (pure, tested) |

@@ -17,6 +17,8 @@ interface ConcertManifest {
   solution: string[];
   /** keys, chords and cadences with their times: a whole movement to tap along instead of a dictation */
   analysis?: string;
+  /** baroque or classic; if missing it follows from the kind of piece, see style.ts */
+  style?: string;
   /** MusicXML of it, for the solution */
   score?: string;
 }
@@ -63,6 +65,7 @@ export function parseConcert(json: unknown, dir: string): Omit<StoredConcert, 'p
     ...(typeof o.composer === 'string' ? { composer: o.composer } : {}),
     full: cleanRel(o.full as string), parts,
     solution: (Array.isArray(o.solution) ? o.solution : []).filter((s): s is string => typeof s === 'string').map(cleanRel),
+    ...(typeof o.style === 'string' ? { style: o.style } : {}),
     ...(typeof o.analysis === 'string' ? { analysis: cleanRel(o.analysis) } : {}),
     ...(typeof o.score === 'string' ? { score: cleanRel(o.score) } : {}),
     dir,

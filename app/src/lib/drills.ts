@@ -2,6 +2,7 @@
 // next to what it is confused with, at the end as difficult as the person's own level (pure, tested).
 import { makeRound, progressionQuestion, type DegreeSettings, type Question } from './degrees';
 import { isModel, setupFor, type Difficulty, type Drill, type HearingKind, type HearingSetup } from './levels';
+import { isGalant } from './galant';
 import { isCause, type Cause } from './mistakes';
 import { COURSE, FAMILIES, FAMILY_IDS, GROUPS, MODELS, familyOf, groupOf, modelRound, type FamilyId, type ModelId, type ModelQuestion } from './models';
 import { shuffle, type Need, type Random } from './need';
@@ -46,6 +47,7 @@ export function drillSetup(d: Drill, levels: Record<HearingKind, Difficulty>, ow
   const kind = kindOf(d), level = kind === d.kind || (isModel(kind) && isModel(d.kind)) ? d.level : levels[kind], base = setupFor(kind, level, own), s = base.degrees;
   const homes = new Set(involved(d, 3).map((x) => x.match(GOAL)?.[1]).filter(Boolean)), mode = homes.size === 1 ? ([...homes][0] as 'major' | 'minor') : s.mode;
   const degrees = (over: Partial<DegreeSettings>) => ({ kind, level, setup: { ...base, drill: d, degrees: { ...s, kind, ...over } } });
+  if (kind === 'galant') { const models = involved(d, 3).filter(isGalant); return { kind, level, setup: { ...base, drill: d, galant: { ...base.galant!, row: false, ...(models.length > 1 ? { models } : {}) } } }; }
   if (kind === 'goal') return degrees({ mode, degrees: ALL });
   if (kind === 'progression') {
     const deg = { degrees: ALL, modulation: d.id === 'oldkey', mode: d.id === 'oldkey' ? mode : s.mode, length: Math.max(4, s.length) };

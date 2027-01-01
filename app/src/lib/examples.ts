@@ -1,5 +1,6 @@
 // The questions of a listening round with what was answered, to look at their scores again from the history.
 // They are large, so they stay on this device and only those of the last rounds are kept.
+import type { GalantId, GalantQuestion } from './galant';
 import type { FamilyId, ModelId, ModelQuestion } from './models';
 import type { Harmony, Phrase } from './phrases';
 import type { HearingRound } from './rounds';
@@ -10,6 +11,7 @@ export type Example = { /** seconds of a half note */ beat: number; right: boole
   | { kind: 'phrase'; phrase: Phrase; decorated: boolean; bass: Grade; models: Grade }
   | { kind: 'where'; phrase: Phrase; decorated: boolean; stop: number; degree: number; away: boolean; key: WhereQuestion['key']; /** a second right answer */ also?: { degree: number; key: WhereQuestion['key'] }; /** `target` is missing in rounds before the key was asked */ given: { degree: number | null; away: boolean | null; target?: number | null } }
   | { kind: 'goal'; phrase: Phrase; decorated: boolean; /** the key that was named, as a step of the first key */ given: number }
+  | { kind: 'galant'; question: GalantQuestion; given: (GalantId | null)[] }
   | { kind: 'model'; question: ModelQuestion; model: ModelId | null; /** where only the family was asked, or no model of it was chosen */ family?: FamilyId | null; chromatic?: boolean; bass: (number | null)[] }
 );
 export interface StoredExample { key: string; example: Example }

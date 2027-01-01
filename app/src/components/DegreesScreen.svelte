@@ -4,6 +4,7 @@
   import Choice from './Choice.svelte';
   import DegreeRound from './DegreeRound.svelte';
   import Fold from './Fold.svelte';
+  import GalantRound from './GalantRound.svelte';
   import GoalRound from './GoalRound.svelte';
   import Info from './Info.svelte';
   import ModelRound from './ModelRound.svelte';
@@ -16,15 +17,16 @@
   import { DECORATIONS } from '../lib/diminution';
   import { drillSetup } from '../lib/drills';
   import type { I18nKey } from '../lib/i18n';
-  import { GROUPS, isModel, isPassage, levelsOf, setupFor, type Drill, type HearingKind } from '../lib/levels';
+  import { isModel, isPassage, levelsOf, setupFor, type Drill, type HearingKind } from '../lib/levels';
   import { itemTitle } from '../lib/labels';
   import { BALANCES, CONTINUOS } from '../lib/mix';
   import { isCause } from '../lib/mistakes';
   import { FAMILIES, FAMILY_IDS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { ROUND as PHRASES } from '../lib/phrases';
   import { readRun, runAhead, type Run } from '../lib/running';
+  import { MENU, kindIn } from '../lib/style';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
-  import { go, saveSettings, settings, t } from '../lib/state.svelte';
+  import { go, nav, saveSettings, settings, t } from '../lib/state.svelte';
 
   let { aim, drill }: { /** a round at once */ aim?: SequenceId | 'modulation'; /** a round on one mistake at once */ drill?: Drill } = $props();
   const FORMS = ['tutti', 'solo', 'both'] as const;
@@ -33,6 +35,7 @@
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
   const s = settings.degrees, m = settings.models, ph = settings.phrases, mix = settings.mix;
+  const styled = (x: object) => ({ ...x, ...(settings.style === 'classic' ? { style: 'classic' } : {}) }) as Setup;
   // s, m, ph and mix are the own choice; a round runs on `setup`
   const level = $derived(settings.levels[s.kind]);
   const own = $derived(level === 'own');
@@ -51,22 +54,25 @@
   /** the round under way */
   let playing = $state.raw<{ kind: HearingKind; level: typeof level; setup: ReturnType<typeof setupFor>; run?: Run | null } | null>(null);
   let left = $state.raw(runAhead());
+  // an exercise that the style does not have gives way to its neighbour
+  $effect.pre(() => { const k = kindIn(settings.style, s.kind); if (k !== s.kind && !playing) { s.kind = k; saveSettings(); } });
+  $effect(() => { nav.round = !!playing; return () => (nav.round = false); });
   // svelte-ignore state_referenced_locally
   if (aim) {
-    const kind = aim === 'modulation' ? 'goal' as const : 'phrase' as const, base = setupFor(kind, 'medium', $state.snapshot({ degrees: s, models: m, phrases: ph, mix }) as Setup);
+    const kind = aim === 'modulation' ? 'goal' as const : 'phrase' as const, base = setupFor(kind, 'medium', styled($state.snapshot({ degrees: s, models: m, phrases: ph, mix })));
     // the lament ends on the dominant of its own key, so no solo is made of it
     playing = { kind, level: 'medium', setup: aim === 'modulation' ? base : { ...base, phrases: { ...base.phrases, form: aim === 'lament' ? 'tutti' : 'both', models: [aim], ordinary: false } } };
   }
   // svelte-ignore state_referenced_locally
   if (drill) startDrill(drill);
-  function startDrill(d: Drill) { playing = drillSetup($state.snapshot(d) as Drill, $state.snapshot(settings.levels), $state.snapshot({ degrees: s, models: m, phrases: ph, mix }) as Setup); }
+  function startDrill(d: Drill) { playing = drillSetup($state.snapshot(d) as Drill, $state.snapshot(settings.levels), styled($state.snapshot({ degrees: s, models: m, phrases: ph, mix }))); }
   setContext<DrillContext>('drills', {
     now: () => playing?.setup.drill,
     start: startDrill,
     // back to where the mistake showed, in other surroundings
     normal: () => { const d = playing?.setup.drill; if (d) { s.kind = d.kind; saveSettings(); start(); } },
   });
-  function start() { playing = { kind: s.kind, level, setup: setupFor(s.kind, level, $state.snapshot({ degrees: s, models: m, phrases: ph, mix }) as Setup) }; }
+  function start() { playing = { kind: s.kind, level, setup: setupFor(s.kind, level, styled($state.snapshot({ degrees: s, models: m, phrases: ph, mix }))) }; }
   function goOn() {
     const run = readRun();
     if (run) playing = { kind: run.kind, level: run.level, setup: run.setup, run };
@@ -115,6 +121,7 @@
   {#key playing}
   {@const x = { setup: playing.setup, level: playing.level, run: playing.run, onleave: leave }}
   {#if isModel(playing.kind)}<ModelRound {...x} speed={playing.kind === 'speed'} />
+  {:else if playing.kind === 'galant'}<GalantRound {...x} />
   {:else if playing.kind === 'goal'}<GoalRound {...x} />
   {:else if playing.kind === 'where'}<WhereRound {...x} />
   {:else if playing.kind === 'phrase'}<PhraseRound {...x} />
@@ -129,15 +136,15 @@
   {/if}
   <section class="card setup">
     <h2>{t('nav.hearing')}</h2>
-    {#each GROUPS as g (g.id)}
+    {#each MENU[settings.style] as g (g.id)}
       <div role="group" aria-label={t(`deg.group.${g.id}`)}>
-        <span class="lbl">{t(`deg.group.${g.id}`)}</span>
+        {#if MENU[settings.style].length > 1}<span class="lbl">{t(`deg.group.${g.id}`)}</span>{/if}
         <div class="kinds" style:--n={g.kinds.length} style:--few={g.kinds.length % 2 ? 3 : 2}>
           {#each g.kinds as k}<button class="kind" class:on={shown === k} aria-pressed={shown === k} onclick={() => { if (shown !== k) { s.kind = k; saveSettings(); } }}>{t(`deg.kind.${k}`)}</button>{/each}
         </div>
       </div>
     {/each}
-    <Info about={t(`deg.kind.${s.kind}`)} text={t(s.kind === 'goal' ? 'goal.intro' : s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}><p>{t(`deg.about.${s.kind}`)}</p></Info>
+    <Info about={t(`deg.kind.${s.kind}`)} text={t(s.kind === 'galant' ? 'gal.intro' : s.kind === 'goal' ? 'goal.intro' : s.kind === 'phrase' ? 'phr.intro' : s.kind === 'where' ? 'where.intro' : s.kind === 'speed' ? 'speed.intro' : s.kind === 'model' ? 'mod.intro' : 'deg.intro')}><p>{t(`deg.about.${s.kind}`)}</p></Info>
     <div>
       <Choice label={t('lvl.title')} value={level} options={levelsOf(s.kind).map((x) => ({ id: x, text: t(`lvl.${x}`) }))} onpick={(x) => { settings.levels[s.kind] = x; saveSettings(); }} />
       {#if level !== 'own'}<p class="note">{t(`lvl.${s.kind}.${level}` as I18nKey)}</p>{/if}
@@ -206,11 +213,11 @@
         </Fold>
       {/if}
     {/if}
-    <Fold title={t(s.kind === 'speed' ? 'set.fold.sound.once' : 'set.fold.sound')} value={[t(`set.voice.${settings.synthVoice}`), ...(s.kind === 'speed' ? [] : [settings.plays ? t('play.max', { n: settings.plays }) : t('play.any')])].join(' · ')} bind:open={folds.sound}>
-      <div>
+    <Fold title={t(s.kind === 'speed' ? 'set.fold.sound.once' : 'set.fold.sound')} value={[t(`set.voice.${settings.style === 'classic' ? 'piano' : settings.synthVoice}`), ...(s.kind === 'speed' ? [] : [settings.plays ? t('play.max', { n: settings.plays }) : t('play.any')])].join(' · ')} bind:open={folds.sound}>
+      {#if settings.style === 'baroque'}<div>
         <span class="lbl">{t('deg.voice')}</span><VoicePicker label={t('deg.voice')} />
         {#if isPassage(s.kind) && settings.synthVoice !== 'ensemble'}<p class="note">{t('voice.suggest')}</p>{/if}
-      </div>
+      </div>{/if}
       {#if s.kind !== 'speed'}<Choice label={t('play.limit')} value={settings.plays} options={[0, 1, 2, 3, 4, 6].map((n) => ({ id: n, text: n ? `${n}×` : '∞', say: n ? undefined : t('con.any') }))} onpick={(n) => { settings.plays = n; saveSettings(); }} />{/if}
       <button class="btn" onclick={() => go({ name: 'settings', page: 'sound' })}>{t('set.more.sound')}</button>
     </Fold>

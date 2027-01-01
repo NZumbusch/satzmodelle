@@ -87,6 +87,8 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.locator('dialog[open]').getByRole('button', { name: 'Fertig' }).click();
     await p.waitForTimeout(400);
     await shot('8concert-done');
+    await p.getByRole('button', { name: 'Start', exact: true }).click();
+    await p.getByRole('button', { name: 'Klassik' }).click();
     await area('concerts');
     await p.getByText('Demo-Satz').click();
     await shot('8movement-setup');
@@ -103,6 +105,16 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.locator('.bars svg').first().waitFor();
     await p.waitForTimeout(400);
     await shot('8movement-done');
+    await area('hearing');
+    await p.getByRole('button', { name: 'Satzmodelle', exact: true }).click();
+    await shot('8galant-setup');
+    await p.getByRole('button', { name: /Aufgaben starten/ }).click();
+    await shot('8galant');
+    await p.getByRole('button', { name: 'Prinner' }).click();
+    await p.locator('.sheet svg').first().waitFor();
+    await shot('8galant-done');
+    await p.getByRole('button', { name: 'Start', exact: true }).click();
+    await p.getByRole('button', { name: 'Barock' }).click();
     await area('hearing');
     await shot('9hearing');
     await p.getByRole('button', { name: 'Folgen' }).click();
