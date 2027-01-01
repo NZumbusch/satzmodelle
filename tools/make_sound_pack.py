@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes a small piano sound pack for the app from a sampled instrument (Decent Sampler, SFZ or SF2).
 
-    python3 -I tools/make_sound_pack.py INSTRUMENT "Name" OUT.zip [--preset REGEX] [--group REGEX] [--velocity 80] [--list]
+    python3 -I tools/make_sound_pack.py INSTRUMENT "Name" OUT.zip [--preset REGEX] [--group REGEX] [--velocity 80] [--louder 2] [--list]
 
 INSTRUMENT is a .sf2, .sfz or .dspreset file, a folder or a zip/.dslibrary that holds one. It is only read.
 --list shows presets and groups. One recording is taken about every third note, tuned to equal temperament at a' = 440 Hz, made as
@@ -169,11 +169,11 @@ def cents_off(x, root):
 
 
 def loudness(x):
-    """Level of the first second as the ear weighs it (curve A), in dB."""
-    y = x[:RATE].mean(1)
-    spec, f = np.abs(np.fft.rfft(y)) ** 2, np.fft.rfftfreq(len(y), 1 / RATE) + 1e-9
-    a = (12194**2 * f**4) / ((f**2 + 20.6**2) * np.sqrt((f**2 + 107.7**2) * (f**2 + 737.9**2)) * (f**2 + 12194**2))
-    return 10 * np.log10((spec * a**2).sum() / len(y) ** 2 + 1e-12)
+    """Level of the first half second, about as long as notes of music are, weighted like ITU-R BS.1770 (curve K), in dB."""
+    y = x[:RATE // 2].mean(1)
+    spec, f = np.abs(np.fft.rfft(y)) ** 2, np.fft.rfftfreq(len(y), 1 / RATE)
+    low, high = f**4 / (f**4 + 38.0**4), (1 + 1.585**2 * (f / 1500) ** 4) / (1 + (f / 1500) ** 4)
+    return 10 * np.log10((spec * low * high).sum() / len(y) ** 2 + 1e-12)
 
 
 def trimmed(x):
@@ -220,6 +220,7 @@ def main():
     a.add_argument("--preset", default="")
     a.add_argument("--group", default="")
     a.add_argument("--velocity", type=float, default=80)
+    a.add_argument("--louder", type=float, default=0, help="dB, if music still sounds softer than on the piano of the app")
     a.add_argument("--list", action="store_true")
     a = a.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -247,7 +248,7 @@ def main():
         line = np.polyval(np.polyfit(keys, level, min(2, len(keys) - 1)), keys)
         target = np.median([loudness(read_audio(p)) for p in OWN.glob("*.mp3") if 40 <= int(p.stem) <= 80])
         middle = np.median(line[(keys >= 40) & (keys <= 80)]) if ((keys >= 40) & (keys <= 80)).any() else np.median(line)
-        gain = 10 ** ((target - middle + (line - level) / 2) / 20)
+        gain = 10 ** ((target - middle + a.louder + (line - level) / 2) / 20)
         gain *= min(1, 0.98 / max(np.abs(x).max() * g for (_, x, _), g in zip(notes, gain)))
         with zipfile.ZipFile(a.out, "w") as z:
             z.writestr("sound.json", json.dumps({"format": 1, "id": re.sub(r"\W+", "-", a.name.lower()).strip("-"), "name": a.name}, ensure_ascii=False))
