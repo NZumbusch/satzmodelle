@@ -49,6 +49,7 @@
   const row = $derived((q?.models.length ?? 1) > 1);
   const ok = (i: number) => round.list[i].models.map((m, k) => m === round.answers[i].models[k]);
   const result = $derived(q && a ? ok(round.at) : []);
+  const offered = $derived(ROLE_IDS.flatMap((g) => (ROLES[g] as readonly GalantId[]).filter((m) => s.models.includes(m))));
   const name = (m: GalantId | null) => (m ? t(`gal.${m}`) : '–');
 
   onMount(() => (run ? round.resume(run) : start()));
@@ -108,10 +109,10 @@
 
 {#snippet keys()}
   {#if q && a}
-    <div class="models" role="group" aria-label={t('gal.ask')}>
-      {#each ROLE_IDS as g (g)}{#each (ROLES[g] as readonly GalantId[]).filter((m) => s.models.includes(m)) as m (m)}
-        <button class="model" class:on={!checked && a.models[slot] === m} class:good={checked && q.models.includes(m)} class:bad={checked && a.models.includes(m) && !q.models.includes(m)} aria-label={name(m)} onclick={() => choose(m)}><strong>{name(m)}</strong><span>{t(`gal.role.${g}`)}</span></button>
-      {/each}{/each}
+    <div class="models" class:three={offered.length % 3 !== 1} role="group" aria-label={t('gal.ask')}>
+      {#each offered as m (m)}
+        <button class="model" class:on={!checked && a.models[slot] === m} class:good={checked && q.models.includes(m)} class:bad={checked && a.models.includes(m) && !q.models.includes(m)} onclick={() => choose(m)}>{name(m)}</button>
+      {/each}
     </div>
   {/if}
 {/snippet}
@@ -121,7 +122,7 @@
     <span class="muted">{t('deg.of', { i: round.at + 1, n: round.list.length })}</span>
     {#key round.at}<PlayBar onplay={(c) => round.hear(c)} left={round.left} plays={checked ? undefined : round.plays[round.at]} />{/key}
     {#if !checked}
-      <Info about={t('gal.ask')} text={t('gal.help')} first="galant"><h2>{t(row ? 'gal.ask.row' : 'gal.ask')}</h2></Info>
+      <Info about={t('gal.ask')} text={t('gal.help')}><h2>{t(row ? 'gal.ask.row' : 'gal.ask')}</h2></Info>
       {#if row}<div class="slots" style:--n={a.models.length}>
         {#each a.models as m, i}<button class="slot wide" class:on={slot === i} aria-label={`${t('gal.slot', { i: i + 1 })}: ${name(m)}`} onclick={() => (slot = i)}>{m ? name(m) : i + 1}</button>{/each}
       </div>{/if}
@@ -149,12 +150,11 @@
 {/if}
 
 <style>
-  .models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .model:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  @media (min-width: 560px) { .models { grid-template-columns: repeat(4, minmax(0, 1fr)); } .model:last-child:nth-child(odd) { grid-column: auto; } }
-  .model { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 52px; padding: 6px 12px; border: 2px solid transparent; border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
-  .model strong { font-size: 15px; font-weight: 600; line-height: 1.25; }
-  .model span { font-size: 12.5px; color: var(--muted); }
+  /* rows of two or three; two that are left over share the last row */
+  .models { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .model { grid-column: span 3; min-height: 48px; padding: 6px 4px; border: 2px solid transparent; border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+  .three .model { grid-column: span 2; }
+  .three .model:nth-last-child(2):nth-child(3n + 1), .three .model:nth-child(3n + 2):last-child { grid-column: span 3; }
   .on { border-color: var(--accent); }
   .good { border-color: var(--good); }
   .bad { border-color: var(--bad); }
