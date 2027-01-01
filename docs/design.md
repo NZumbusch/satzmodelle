@@ -92,7 +92,8 @@ follow from that and from feedback while using it on a tablet.
 - **The new key begins at different places**, up to four chords before the end, and closes on I or V. It always used to be V–I at
   the very end, which gave the place away. Only "where does it go?" still closes with V–I at once.
 - **Very hard progressions have eight chords and up to three keys.** Each key has its dominant and tonic, the last one may be the
-  home key again. All new keys are counted from the home key. Each change is judged by itself, the second one only where the first
+  home key again. The band names the keys (short: G, g) instead of their degrees, which could be counted
+  from the first or the last key; the menu says that its degrees are those of the home key. Each change is judged by itself, the second one only where the first
   was found. Applied dominants stay in their key. More than two changes would leave each key little more than V–I.
 - **Play is one round button** that stops while it sounds; a switch beside it takes the cadence away. It is back on for each question.
 - **Satzmodelle are asked in up to three short steps**: what the bass does (by step or in leaps, down or up), then the name, then the

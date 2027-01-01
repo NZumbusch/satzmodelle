@@ -2,8 +2,9 @@
 export type Lang = 'de' | 'en';
 
 const de = {
+  'deg.band.degrees': 'Stufen von {key}',
+  'deg.sol.two': 'Moduliert nach {one}, dann nach {two}',
   'say.one': 'Es gibt nur einen Wechsel, nach {key}.',
-  'deg.sol.then': ', dann nach {d} ({key})',
   'deg.band.note': 'Hörst du einen Tonartwechsel, tippe auf den Punkt unter der Ziffer, ab der du neu zählst. Die Kante kannst du ziehen.',
   'deg.band.edge': 'Grenze vor {key}',
   'deg.band.stay': 'in {key} bleiben',
@@ -1042,8 +1043,9 @@ const de = {
 type Key = keyof typeof de;
 
 const en: Record<Key, string> = {
+  'deg.band.degrees': 'Degrees of {key}',
+  'deg.sol.two': 'Modulates to {one}, then to {two}',
   'say.one': 'There is only one change, to {key}.',
-  'deg.sol.then': ', then to {d} ({key})',
   'deg.band.note': 'When you hear the key change, tap the dot below the number from which you count anew. The edge can be dragged.',
   'deg.band.edge': 'Edge before {key}',
   'deg.band.stay': 'stay in {key}',

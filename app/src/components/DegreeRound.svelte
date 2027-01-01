@@ -102,12 +102,12 @@
   const read = $derived(q && a ? measured(q, a) : undefined);
   const solved = $derived(q && a && checked ? solution(q, a, modulation) : undefined);
   const other = $derived(q?.also ? (read === q ? { ...q, ...q.also } : q) : undefined);
-  const goalText = (x: Question) => (x.target ? `${t('deg.sol.mod', { d: ROMAN[x.target], key: keyOf(x.target) })}${x.second ? t('deg.sol.then', { d: ROMAN[x.second.target], key: keyOf(x.second.target) }) : ''}` : t('deg.sol.home', { key: x.phrase ? spelledKeyName(x.phrase.key) : keyName(x.key) }));
+  const goalText = (x: Question) => (x.target ? x.second ? t('deg.sol.two', { one: keyOf(x.target), two: keyOf(x.second.target) }) : t('deg.sol.mod', { d: ROMAN[x.target], key: keyOf(x.target) }) : t('deg.sol.home', { key: x.phrase ? spelledKeyName(x.phrase.key) : keyName(x.key) }));
   const keyOf = (target: number) => spelledKeyName(target ? relatedKey(q!.phrase!.key, target - 1) : q!.phrase!.key);
   const goalName = (list: { target: number | null }[]) => { const to = list.filter((x) => x.target); return to.length ? t('deg.mod.to', { d: to.map((x) => keyOf(x.target!)).join(', ') }) : t('deg.sol.stay'); };
   const places = (list: { from: number }[]) => t('deg.sol.from', { i: list.map((x) => x.from + 1).join(', ') });
   /** the key that counts under each chord */
-  const bandOf = (list: { target: number; from: number }[], n: number) => [{ target: 1, from: 0 }, ...list].map((x, i) => ({ key: keyOf(x.target), short: ROMAN[x.target], n: (list[i]?.from ?? n) - x.from }));
+  const bandOf = (list: { target: number; from: number }[], n: number) => [{ target: 1, from: 0 }, ...list].map((x, i) => ({ key: keyOf(x.target), short: keyOf(x.target).split('-')[0], n: (list[i]?.from ?? n) - x.from }));
   const chordName = (x: NonNullable<Question['chordDegrees']>[number]) => (x.applied ? `(V${FIGURES[x.shape]})` : x.borrowed ? `iv${FIGURES[x.shape]}` : ROMAN[x.degrees[0]] + FIGURES[x.shape]);
 
   function solve() {

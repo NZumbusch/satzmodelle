@@ -15,13 +15,17 @@
   /** the edge that is dragged, and where it is */
   let drag = $state<{ k: number; to: number } | null>(null);
   const n = $derived(a.degrees.length), most = $derived(n >= THREE_KEYS && !q.told ? 2 : 1);
+  /** with two changes a degree could be counted from either key before: only names are clear */
+  const three = $derived(most > 1);
   const marks = $derived(marksOf(a).map((m, k) => (drag?.k === k ? { ...m, from: drag.to } : m)));
   const nameOf = (d: number) => spelledKeyName(d > 1 ? relatedKey(q.phrase!.key, d - 1) : q.phrase!.key);
+  /** G for G major, g for G minor */
+  const tonic = (name: string) => name.split('-')[0];
   const goals = $derived([1, ...(q.told ? [q.target] : targets(q.key))]);
-  /** the home key and the new ones with their number of chords; the name is left out where it would cover the next dot */
+  /** the home key and the new ones with their number of chords; the name is shortened to its tonic where it would cover the next dot */
   const parts = $derived([{ target: 1 as number | null, from: 0 }, ...marks].map((m, k) => {
     const size = (marks[k]?.from ?? n) - m.from, room = width ? (width / n) * Math.min(size - 0.3, 1.45) : 99, name = nameOf(m.target ?? 1);
-    return { ...m, size, name, full: room > name.length * 7 + (k ? 34 : 10) };
+    return { ...m, size, name, full: room > name.length * 7 + (!k ? 10 : three ? 8 : 34) };
   }));
 
   /** Keys that follow themselves are one. */
@@ -98,11 +102,11 @@
   {#if modulation}
     <div class="band" style:--n={n} bind:this={band} bind:clientWidth={width}>
       {#each parts as p, k (k)}
-        {#if !k}<span class="part" class:tight={p.size === 1} style:grid-column="1 / span {p.size}">{p.full ? p.name : 'I'}</span>
+        {#if !k}<span class="part" class:tight={p.size === 1} style:grid-column="1 / span {p.size}">{p.full ? p.name : tonic(p.name)}</span>
         {:else if p.size}
           <button class="part new" class:third={k > 1} class:tight={p.size === 1} style:grid-column="{p.from + 1} / span {p.size}" aria-haspopup="menu" aria-expanded={open === k - 1}
             aria-label={p.target ? t('deg.band.key', { i: p.from + 1, key: p.name }) : t('deg.band.pick')} onclick={() => show(k - 1)}>
-            {#if p.target}<b>{ROMAN[p.target]}</b>{#if p.full}<span>{p.name}</span>{/if}{:else}<b>?</b>{/if}{#if n < THREE_KEYS}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>{/if}
+            {#if !p.target}<b>?</b>{:else if three}<span>{p.full ? p.name : tonic(p.name)}</span>{:else}<b>{ROMAN[p.target]}</b>{#if p.full}<span>{p.name}</span>{/if}{/if}{#if !three}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>{/if}
           </button>
         {/if}
       {/each}
@@ -117,6 +121,7 @@
     {#if open !== null}
       <button class="veil" aria-label={t('common.cancel')} tabindex="-1" onclick={close}></button>
       <div class="menu" role="menu" aria-label={t('deg.band.pick')} bind:this={list}>
+        {#if three}<p>{t('deg.band.degrees', { key: nameOf(1) })}</p>{/if}
         {#each goals as d (d)}
           <button role="menuitemradio" aria-checked={d === marks[open]?.target} aria-label={d === 1 ? t('deg.band.stay', { key: nameOf(1) }) : t('deg.band.to', { d: ROMAN[d], key: nameOf(d) })} onclick={() => pick(d)}><b>{ROMAN[d]}</b>{nameOf(d)}</button>
         {/each}
@@ -146,6 +151,7 @@
   .edge::after { content: ''; position: absolute; left: 50%; top: 9px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
   .veil { position: fixed; inset: 0; z-index: 20; border: 0; background: none; }
   .menu { position: absolute; z-index: 21; top: 100%; right: 0; margin-top: 6px; min-width: 156px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); scroll-margin: 90px; }
+  .menu p { margin: 0; padding: 7px 10px 5px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
   .menu button { display: grid; grid-template-columns: 32px 1fr; align-items: center; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
   .menu button[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
 </style>
