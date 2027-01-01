@@ -1,4 +1,4 @@
-// Piano sounds of one's own: a zip with sound.json ({ "format": 1, "id", "name", "release"? }) and <midi>.mp3, made by
+// Piano sounds of one's own: a zip with sound.json ({ "format": 1, "id", "name", "release"?, "tuning"? }) and <midi>.mp3, made by
 // tools/make_sound_pack.py. They stay on this device and are in no backup and no synchronisation.
 import { putSound, type PianoSound } from './db';
 import { unzipStream, zipEntryNames } from './importer';
@@ -16,7 +16,7 @@ export async function isSoundZip(file: Blob): Promise<boolean> {
 export class SoundError extends Error {}
 
 export async function importSound(file: Blob): Promise<PianoSound> {
-  let about: { format?: unknown; id?: unknown; name?: unknown; release?: unknown } = {};
+  let about: { format?: unknown; id?: unknown; name?: unknown; release?: unknown; tuning?: unknown } = {};
   const notes: PianoSound['notes'] = [];
   for await (const { path, data } of unzipStream(file)) {
     const note = path.match(/^(\d{1,3})\.mp3$/);
@@ -25,7 +25,7 @@ export async function importSound(file: Blob): Promise<PianoSound> {
   }
   if (about.format !== 1 || typeof about.id !== 'string' || !about.id || typeof about.name !== 'string' || !about.name || !notes.length) throw new SoundError('sound');
   const release = typeof about.release === 'number' ? Math.min(0.4, Math.max(0.03, about.release)) : undefined;
-  const sound: PianoSound = { id: about.id, name: about.name, ...(release ? { release } : {}), notes: notes.sort((a, b) => a.midi - b.midi), bytes: notes.reduce((n, x) => n + x.blob.size, 0), importedAt: new Date().toISOString() };
+  const sound: PianoSound = { id: about.id, name: about.name, ...(release ? { release } : {}), ...(about.tuning === 'vallotti' ? { tuning: about.tuning } : {}), notes: notes.sort((a, b) => a.midi - b.midi), bytes: notes.reduce((n, x) => n + x.blob.size, 0), importedAt: new Date().toISOString() };
   await putSound(sound);
   return sound;
 }

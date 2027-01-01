@@ -29,9 +29,9 @@ describe('piano sounds of one\'s own', () => {
     expect(usual!.length).toBeGreaterThan(20);
     choosePiano('a');
     expect(await notes()).toEqual([60]);
-    await importSound(zip({ 'sound.json': JSON.stringify({ format: 1, id: 'r', name: 'R', release: 9 }), '60.mp3': 'x' }));
+    await importSound(zip({ 'sound.json': JSON.stringify({ format: 1, id: 'r', name: 'R', release: 9, tuning: 'vallotti' }), '60.mp3': 'x' }));
     choosePiano('r');
-    expect((await loadInstrument('piano', ctx)).parts.piano!.release).toBe(0.4);
+    expect((await loadInstrument('piano', ctx)).parts.piano).toMatchObject({ release: 0.4, uneven: true });
     choosePiano('gone');
     expect(await notes()).toEqual(usual);
     // chosen while the other one still loads

@@ -2,7 +2,7 @@
 """Makes a small piano sound pack for the app from a sampled instrument (Decent Sampler, SFZ or SF2).
 
     python3 -I tools/make_sound_pack.py INSTRUMENT "Name" OUT.zip [--preset REGEX] [--group REGEX] [--velocity 80] [--louder 2]
-                                                            [--attack 3] [--highs 3] [--release 0.2] [--list]
+                                                            [--attack 3] [--highs 3] [--release 0.2] [--vallotti] [--list]
 
 INSTRUMENT is a .sf2, .sfz or .dspreset file, a folder or a zip/.dslibrary that holds one. It is only read.
 --list shows presets and groups. One recording is taken about every third note, tuned to equal temperament at a' = 440 Hz, made as
@@ -154,19 +154,22 @@ def resample(x, ratio):
 
 
 def cents_off(x, root):
-    """How far the recording is from equal temperament, by its strongest low partials; None where that is unclear."""
-    y = x[int(0.1 * RATE):int(2.1 * RATE)].mean(1)
+    """How far the recording is from equal temperament: the middle of each of the four lowest partials (the strings of a note are never quite
+    together), the strong ones counting more. None for a recording that is too short."""
+    y = x[int(0.06 * RATE):int(1.5 * RATE)].mean(1)
     if len(y) < RATE // 2:
         return None
     n = 1 << 19
-    spec = np.abs(np.fft.rfft(y * np.hanning(len(y)), n))
-    f0, found = 440 * 2 ** ((root - 69) / 12), []
-    for k in (1, 2, 3):
-        a, b = (int(k * f0 * 2 ** (c / 1200) * n / RATE) for c in (-90, 90))
-        i = a + int(np.argmax(spec[a:b + 1]))
-        if a < i < b:
-            found.append((spec[i], 1200 * np.log2(i * RATE / n / (k * f0))))
-    return max(found)[1] if found else None
+    power, f0, found = np.abs(np.fft.rfft(y * np.hanning(len(y)), n)) ** 2, 440 * 2 ** ((root - 69) / 12), []
+    cents = lambda i, k: 1200 * np.log2(i * RATE / n / (k * f0))
+    bins = lambda c, k: int(k * f0 * 2 ** (c / 1200) * n / RATE)
+    for k in range(1, 5):
+        if bins(100, k) >= len(power):
+            break
+        peak = cents(bins(-100, k) + int(np.argmax(power[bins(-100, k):bins(100, k)])), k)
+        i = np.arange(bins(peak - 30, k), bins(peak + 30, k) + 1)
+        found.append(((power[i] * cents(i, k)).sum() / power[i].sum(), np.sqrt(power[i].sum())))
+    return sum(c * w for c, w in found) / sum(w for _, w in found)
 
 
 def loudness(x):
@@ -234,6 +237,7 @@ def main():
     a.add_argument("--attack", type=float, default=0, help="dB by which the beginning of each note is softened")
     a.add_argument("--highs", type=float, default=0, help="dB by which the high overtones are softened")
     a.add_argument("--release", type=float, default=0, help="seconds in which notes die away in the app (0.09 if not given)")
+    a.add_argument("--vallotti", action="store_true", help="the app plays it in the old unequal tuning, with purer thirds in the common keys")
     a.add_argument("--list", action="store_true")
     a = a.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -266,7 +270,7 @@ def main():
         gain = 10 ** ((target - middle + a.louder + (line - level) / 2) / 20)
         gain *= min(1, 0.98 / max(np.abs(x).max() * g for (_, x, _), g in zip(notes, gain)))
         with zipfile.ZipFile(a.out, "w") as z:
-            z.writestr("sound.json", json.dumps({"format": 1, "id": re.sub(r"\W+", "-", a.name.lower()).strip("-"), "name": a.name, **({"release": a.release} if a.release else {})}, ensure_ascii=False))
+            z.writestr("sound.json", json.dumps({"format": 1, "id": re.sub(r"\W+", "-", a.name.lower()).strip("-"), "name": a.name, **({"release": a.release} if a.release else {}), **({"tuning": "vallotti"} if a.vallotti else {})}, ensure_ascii=False))
             for (n, x, off), g in zip(notes, gain):
                 mp3 = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-b:a", "128k", "-map_metadata", "-1", "-f", "mp3", "-"],
                                      input=(x * g).astype(np.float32).tobytes(), capture_output=True, check=True).stdout

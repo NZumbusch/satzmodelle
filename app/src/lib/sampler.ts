@@ -16,7 +16,7 @@ const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'e
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
-interface Part { set: SampleSet; /** the piano sound it was loaded for */ own?: string; /** seconds in which its notes end, if not the usual */ release?: number; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
+interface Part { set: SampleSet; /** the piano sound it was loaded for */ own?: string; /** seconds in which its notes end, if not the usual */ release?: number; /** tuned unevenly, like the old instruments */ uneven?: boolean; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
 export interface Instrument { voice: Voice; parts: Partial<Record<SampleSet, Part>> }
 
 const BOWED = [0, 1, 0.6, 0.4, 0.25, 0.15, 0.1];
@@ -91,7 +91,7 @@ async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
   if (own) {
     try {
       const sound = await getSound(own), notes = sound?.notes ?? [];
-      if (notes.length) return { set, own, release: sound!.release, samples: await Promise.all(notes.map(async ({ midi, blob }) => ({ midi, buffer: await ctx.decodeAudioData(await blob.arrayBuffer()) }))) };
+      if (notes.length) return { set, own, release: sound!.release, uneven: sound!.tuning === 'vallotti', samples: await Promise.all(notes.map(async ({ midi, blob }) => ({ midi, buffer: await ctx.decodeAudioData(await blob.arrayBuffer()) }))) };
     } catch (e) {
       console.warn('piano sound not readable, using the one of the app', e);
     }
@@ -191,8 +191,8 @@ export function chance(set: SampleSet, midi: number, at: number): (i: number) =>
 }
 /** Cents for each note from C on, with a at its usual height: the tuning of Vallotti, in which the thirds of the common keys are purer than on a modern piano. */
 const VALLOTTI = [5.9, 0, 2, 3.9, -2, 7.8, -2, 3.9, 2, 0, 5.9, -3.9];
-/** The modern keyboards alone are tuned evenly. */
-const tuned = (set: SampleSet, midi: number) => (set === 'piano' || set === 'organ' ? 0 : VALLOTTI[((midi % 12) + 12) % 12]);
+/** The modern keyboards alone are tuned evenly; an imported fortepiano may be tuned like the old instruments. */
+const tuned = (set: SampleSet, midi: number, uneven = false) => (!uneven && (set === 'piano' || set === 'organ') ? 0 : VALLOTTI[((midi % 12) + 12) % 12]);
 /** Seconds that an instrument is early or late, share of the level, cents. */
 const FREE = { at: 0.008, level: 0.07, cents: 6 };
 /** A group is several players who are never quite together: so many desks, each up to so many seconds late. */
@@ -308,8 +308,8 @@ function playPart(ctx: BaseAudioContext, out: Stage, part: Part, midi: number, a
   places.forEach((place, desk) => playDesk(ctx, place, part, midi, at, seconds, level / Math.sqrt(places.length), how, desk, places.length));
 }
 
-function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short, release: dies }: Part, midi: number, at: number, seconds: number, level: number, { slur, bound = 0, force = 0, ring }: How, desk: number, desks: number) {
-  const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi) + (keys ? 0 : by(4) * FREE.cents);
+function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short, release: dies, uneven }: Part, midi: number, at: number, seconds: number, level: number, { slur, bound = 0, force = 0, ring }: How, desk: number, desks: number) {
+  const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi, uneven) + (keys ? 0 : by(4) * FREE.cents);
   at = Math.max(0, at + by(1) * FREE.at + (desk ? Math.abs(by(9)) * LATE : 0));
   level *= 1 + by(2) * FREE.level;
   const seat = keys || !samples ? place : coloured(ctx, place, force, at, slur);
