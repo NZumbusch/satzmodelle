@@ -62,6 +62,16 @@ describe('models of the classical style', () => {
     expect(led.length).toBeLessThan(55);
     for (const q of led) for (const s of q.stages.keys()) { const at = q.piece.starts[s], lead = q.piece.notes.find((n) => n.lead && n.at === at); if (lead) expect(lead.m).toBe(q.stages[s].bass.m); }
   });
+  it('the melody is shaped and stays in front of the bass, the bass in front of the rest', () => {
+    const level = (q: { lines: { role: string; level?: number }[] }, role: string) => { const l = q.lines.filter((n) => n.role === role).map((n) => n.level!); return { mean: l.reduce((a, b) => a + b, 0) / l.length, least: Math.min(...l), most: Math.max(...l) }; };
+    for (const q of galantRound({ models: GALANT, dress: 'rich', context: true, quarter: 0.5 }, 'both', true, seeded(6), 60)) {
+      const top = level(q, 'top'), bass = level(q, 'bass');
+      expect(top.mean).toBeGreaterThan(bass.mean + 0.08);
+      expect(bass.least).toBeGreaterThan(0.5);
+      expect(top.most - top.least).toBeGreaterThan(0.15);
+      expect(top.most).toBeLessThan(1.5);
+    }
+  });
   it('there are triplets, and never notes between them in the other hand', () => {
     const list = galantRound({ models: GALANT, dress: 'rich', context: true, row: true, quarter: 0.5 }, 'both', true, seeded(4), 200), found = new Set<string>();
     for (const q of list) {

@@ -16,7 +16,7 @@ const setsOf = (v: Voice): SampleSet[] => (v === 'strings' ? SECTIONS : v === 'e
 
 interface Sample { midi: number; buffer: AudioBuffer; loop?: [number, number] }
 /** null = synthesised */
-interface Part { set: SampleSet; /** the piano sound it was loaded for */ own?: string; /** seconds in which its notes end, if not the usual */ release?: number; /** tuned unevenly, like the old instruments */ uneven?: boolean; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
+interface Part { set: SampleSet; /** the piano sound it was loaded for */ own?: string; /** seconds in which its notes end, if not the usual */ release?: number; /** tuned unevenly, like the old instruments */ uneven?: boolean; /** recordings of softer strokes, each for notes below a strength, softest first */ softer?: { below: number; samples: Sample[] }[]; samples: Sample[] | null; /** short strokes */ short?: Sample[] }
 export interface Instrument { voice: Voice; parts: Partial<Record<SampleSet, Part>> }
 
 const BOWED = [0, 1, 0.6, 0.4, 0.25, 0.15, 0.1];
@@ -38,7 +38,7 @@ const RELEASE: Record<SampleSet, number> = { piano: 0.09, organ: 0.06, harpsicho
 
 /** What is loaded; the instruments played last are at the end. */
 const loading = new Map<SampleSet, Promise<Part>>(), loaded = new Map<SampleSet, Part>();
-const bytes = (p: Part) => [...(p.samples ?? []), ...(p.short ?? [])].reduce((n, x) => n + x.buffer.length * x.buffer.numberOfChannels * 4, 0);
+const bytes = (p: Part) => [...(p.samples ?? []), ...(p.softer ?? []).flatMap((x) => x.samples), ...(p.short ?? [])].reduce((n, x) => n + x.buffer.length * x.buffer.numberOfChannels * 4, 0);
 /** The piano sound: '' = the one of the app, otherwise one the user imported (sounds.ts). */
 let piano = '';
 export const pianoSound = () => piano;
@@ -91,7 +91,9 @@ async function load(set: SampleSet, ctx: BaseAudioContext): Promise<Part> {
   if (own) {
     try {
       const sound = await getSound(own), notes = sound?.notes ?? [];
-      if (notes.length) return { set, own, release: sound!.release, uneven: sound!.tuning === 'vallotti', samples: await Promise.all(notes.map(async ({ midi, blob }) => ({ midi, buffer: await ctx.decodeAudioData(await blob.arrayBuffer()) }))) };
+      const decoded = await Promise.all(notes.map(async ({ midi, blob, soft = 0 }) => ({ soft, midi, buffer: await ctx.decodeAudioData(await blob.arrayBuffer()) })));
+      const stroke = (soft: number): Sample[] => decoded.filter((x) => x.soft === soft).map(({ midi, buffer }) => ({ midi, buffer }));
+      if (notes.length) return { set, own, softer: sound!.touch?.map((below, i) => ({ below, samples: stroke(i + 1) })), release: sound!.release, uneven: sound!.tuning === 'vallotti', samples: stroke(0) };
     } catch (e) {
       console.warn('piano sound not readable, using the one of the app', e);
     }
@@ -209,6 +211,8 @@ function wander(set: SampleSet, seconds: number, by: (i: number) => number): Flo
   }
   return c;
 }
+/** Share by which the strength of a stroke varies. */
+const TOUCH = 0.08;
 /** Fixed pitch: only strings and winds are never quite in tune. */
 const KEYS: SampleSet[] = ['piano', 'organ', 'harpsichord', 'italian', 'positive', 'lute'];
 
@@ -308,10 +312,12 @@ function playPart(ctx: BaseAudioContext, out: Stage, part: Part, midi: number, a
   places.forEach((place, desk) => playDesk(ctx, place, part, midi, at, seconds, level / Math.sqrt(places.length), how, desk, places.length));
 }
 
-function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples, short, release: dies, uneven }: Part, midi: number, at: number, seconds: number, level: number, { slur, bound = 0, force = 0, ring }: How, desk: number, desks: number) {
+function playDesk(ctx: BaseAudioContext, place: AudioNode, { set, samples: usual, short, release: dies, uneven, softer }: Part, midi: number, at: number, seconds: number, level: number, { slur, bound = 0, force = 0, ring }: How, desk: number, desks: number) {
   const keys = KEYS.includes(set), own = chance(set, midi, at), by = (i: number) => own(i + desk * 211), cents = tuned(set, midi, uneven) + (keys ? 0 : by(4) * FREE.cents);
   at = Math.max(0, at + by(1) * FREE.at + (desk ? Math.abs(by(9)) * LATE : 0));
   level *= 1 + by(2) * FREE.level;
+  // a softly struck string has a rounder tone; no two strokes are quite the same
+  const strength = (level / 0.65) * (1 + by(5) * TOUCH), samples = softer?.find((x) => strength < x.below)?.samples ?? usual;
   const seat = keys || !samples ? place : coloured(ctx, place, force, at, slur);
   // one for the whole group
   if (samples && !keys && !desk) rustle(ctx, seat, at, seconds, level * Math.sqrt(desks) * GAIN[set] * (NOISE.soloists[set] ?? NOISE.group), !!slur, by, set === 'solo' || set === 'violin1' || set === 'violin2');

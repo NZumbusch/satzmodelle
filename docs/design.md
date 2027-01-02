@@ -77,6 +77,8 @@ follow from that and from feedback while using it on a tablet.
   Sonatas, motifs and the left hand also Sapp's Haydn edition (both CC BY-NC-SA, counted only). Only abstract patterns that occur in several movements are kept.
   Whole bars seldom return exactly, above all in 3/4. Their common rhythms are therefore also filled quarter by quarter with motifs that are common
   by themselves. Triplets come as often as in the sonatas, and the other hand has no notes that fall between them.
+- **The piano is played with a touch**: phrases of four bars rise and fall, beats, high notes and sighs differ, a repeated bar is softer. Melody, bass and
+  the rest keep their distance, so the bass stays clear. A sound pack may have recordings of softer strokes, which then sound rounder, not only quieter.
 - **Fortepianos are imported, not shipped**: good recordings exist, but without a licence to pass them on. So whoever has them makes a sound pack
   for their own devices, and the app shows the choice only where there is one.
 - **Whole movements are tapped, not written**: keys as buttons in fifths around the home key (relative minors below, the home key always at the same place),

@@ -18,7 +18,9 @@ export interface Pack {
 }
 
 /** A piano sound the user imported (see sounds.ts). */
-export interface PianoSound { id: string; name: string; importedAt: string; bytes: number; /** seconds in which a note dies away */ release?: number; tuning?: 'vallotti'; notes: { midi: number; blob: Blob }[] }
+export interface PianoSound { id: string; name: string; importedAt: string; bytes: number; /** seconds in which a note dies away */ release?: number; tuning?: 'vallotti';
+  /** below which strength of a note the softer recordings play, softest first; their number is `soft` in `notes` */
+  touch?: number[]; notes: { midi: number; blob: Blob; soft?: number }[] }
 
 interface Schema extends DBSchema {
   files: { key: string; value: Blob };

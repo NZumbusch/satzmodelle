@@ -22,6 +22,16 @@ describe('piano sounds of one\'s own', () => {
     await expect(importSound(zip({ 'sound.json': '{"format":2,"id":"c","name":"c"}', '60.mp3': 'x' }))).rejects.toThrow();
     expect((await allSounds()).map((s) => [s.id, s.name, s.bytes, s.notes.map((n) => n.midi)])).toEqual([['a', 'A', 3, [48, 60]]]);
   });
+  it('bring recordings of softer strokes, if they are there', async () => {
+    const files = { '60.mp3': 'x', '60-1.mp3': 'xxx', '48-2.mp3': 'xx' }, pack = (touch: unknown) => zip({ 'sound.json': JSON.stringify({ format: 1, id: 'a', name: 'A', touch }), ...files });
+    await importSound(pack([0.5, 0.85]));
+    choosePiano('a');
+    const p = (await loadInstrument('piano', ctx)).parts.piano!;
+    expect([p.samples!.map((s) => s.midi), p.softer!.map((x) => [x.below, x.samples.map((s) => [s.midi, s.buffer.length])])]).toEqual([[60], [[0.5, [[60, 3]]], [0.85, [[48, 2]]]]]);
+    // not all of them: none
+    for (const bad of [[0.5, 0.7, 0.9], 'x', undefined]) expect((await importSound(pack(bad))).touch).toBeUndefined();
+    await expect(importSound(zip({ 'sound.json': about('b'), '60-1.mp3': 'x' }))).rejects.toThrow();
+  });
   it('play when chosen; a missing one is replaced by the piano of the app', async () => {
     vi.stubGlobal('fetch', async () => new Response(new Uint8Array(1)));
     await importSound(zip({ 'sound.json': about('a'), '60.mp3': 'x' }));

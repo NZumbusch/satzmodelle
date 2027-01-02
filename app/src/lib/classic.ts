@@ -244,17 +244,41 @@ export function setPiano(stages: Stage[], metre: Metre, dress: Dress, r: Random 
   return best!;
 }
 
+/** How strongly a note is struck compared with the others of its voice, as a player shapes a phrase: towards the middle of four bars and
+ *  back, more on the beats, with the line up and down, the second of two sighing notes light, and a bar that only repeats the last one softer. */
+function touch(p: Piece): (n: Written) => number {
+  const bar = METRES[p.metre].bar, top = p.notes.filter((n) => !n.hand && !n.soft), barOf = (t: number) => Math.floor(t / bar + 1e-6);
+  const bars = Array.from({ length: Math.ceil(p.length / bar - 1e-6) }, (_, i) => top.filter((n) => barOf(n.at) === i));
+  const look = (i: number) => bars[i]?.map((n) => `${(n.at - i * bar).toFixed(2)} ${n.m}`).join() ?? '';
+  const middle = (list: Written[]) => list.reduce((sum, n) => sum + n.m, 0) / (list.length || 1);
+  const ofBar = bars.map((list, i) => {
+    if (list.length > 1 && i && look(i) === look(i - 1)) return 0.78;
+    const step = i && list.length && bars[i - 1].length ? middle(list) - middle(bars[i - 1]) : 0;
+    return 1 + Math.max(-0.08, Math.min(0.08, step * 0.015));
+  });
+  const before = new Map(top.map((n, i) => [n, top[i - 1]]));
+  return (n) => {
+    const within = (n.at / bar) % 4 / 4, place = n.at % bar, arch = 0.93 + 0.14 * Math.sin(Math.PI * within ** 1.3), all = arch * (ofBar[barOf(n.at)] ?? 1);
+    if (n.hand && !n.lead) return all;
+    const beat = place < 1e-6 ? 1.05 : Math.abs(place - Math.round(place)) < 1e-6 ? 1 : Math.abs(place * 2 - Math.round(place * 2)) < 1e-6 ? 0.92 : 0.87;
+    const near = top.filter((x) => Math.abs(x.at - n.at) <= 1), line = 1 + Math.max(-0.1, Math.min(0.1, (n.m - middle(near)) * 0.025));
+    const prev = before.get(n), sigh = prev && n.at % 1 && !(prev.at % 1) && prev.m > n.m && prev.m - n.m < 3 && prev.at + prev.dur > n.at - 1e-6 ? 0.85 : 1;
+    return all * beat * line * sigh;
+  };
+}
+
 /** As it is played: the melody in front, the bass clear, the rest light; times in half notes as everywhere. */
 export function linesOf(p: Piece): LineNote[] {
   const bar = METRES[p.metre].bar, lowest = new Map<number, number>();
+  const shaped = touch(p);
   for (const n of p.notes) if (n.hand) lowest.set(n.at, Math.min(lowest.get(n.at) ?? 999, n.m));
   return p.notes.flatMap((n): LineNote[] => {
     const strong = n.at % bar < 1e-6, bass = !!n.hand && lowest.get(n.at) === n.m && !(n.lead && n.at % 1) && (n.dur >= 1 || strong || p.starts.some((s) => Math.abs(s - n.at) < 1e-6));
-    const base = { midi: n.m, l: n.l, start: n.at / 2, dur: n.dur / 2, role: n.soft ? 'tenor' as const : n.hand ? (bass ? 'bass' as const : 'tenor' as const) : 'top' as const, level: n.lead ? 0.9 : n.soft ? 0.4 : n.hand ? (bass ? 0.72 : 0.4) : strong ? 1 : 0.9, ...(n.dur < 0.3 && !n.hand ? {} : { gate: 0.96 }) };
+    const base = { midi: n.m, l: n.l, start: n.at / 2, dur: n.dur / 2, role: n.soft ? 'tenor' as const : n.hand ? (bass ? 'bass' as const : 'tenor' as const) : 'top' as const, level: (n.lead ? 0.9 : n.soft ? 0.4 : n.hand ? (bass ? 0.72 : 0.4) : 1.03) * shaped(n), ...(n.dur < 0.3 && !n.hand ? {} : { gate: 0.96 }) };
     if (!n.trill) return [base];
     // from the note above
     const count = Math.max(6, 2 * Math.round(n.dur * 3)), up = upper(n, p);
-    return Array.from({ length: count }, (_, i) => ({ ...base, midi: n.m + (i % 2 ? 0 : up), l: n.l + (i % 2 ? 0 : 1), start: (n.at + (n.dur * i) / count) / 2, dur: n.dur / count / 2, level: 0.8 }));
+    return Array.from({ length: count }, (_, i) => ({ ...base, midi: n.m + (i % 2 ? 0 : up), l: n.l + (i % 2 ? 0 : 1), start: (n.at + (n.dur * i) / count) / 2, dur: n.dur / count / 2, level: 0.8 * shaped(n) * (i ? 0.95 : 1.05) }));
   });
 }
 /** Semitones to the note above a trill: what the melody has there elsewhere, else a whole tone. */

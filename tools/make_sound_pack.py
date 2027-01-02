@@ -2,7 +2,7 @@
 """Makes a small piano sound pack for the app from a sampled instrument (Decent Sampler, SFZ or SF2).
 
     python3 -I tools/make_sound_pack.py INSTRUMENT "Name" OUT.zip [--preset REGEX] [--group REGEX] [--velocity 80] [--louder 2]
-                                                            [--attack 3] [--highs 3] [--release 0.2] [--vallotti] [--list]
+                                                            [--attack 3] [--highs 3] [--release 0.2] [--vallotti] [--softer 30,60] [--list]
 
 INSTRUMENT is a .sf2, .sfz or .dspreset file, a folder or a zip/.dslibrary that holds one. It is only read.
 --list shows presets and groups. One recording is taken about every third note, tuned to equal temperament at a' = 440 Hz, made as
@@ -180,10 +180,12 @@ def loudness(x):
     return 10 * np.log10((spec * low * high).sum() / len(y) ** 2 + 1e-12)
 
 
-def trimmed(x):
+def trimmed(x, length):
     level = np.abs(x).max(1)
     start = max(0, int(np.argmax(level > level.max() * 0.01)) - int(0.003 * RATE))
-    x = x[start:start + int(LENGTH * RATE)].copy()
+    x = x[start:start + int(length * RATE)].copy()
+    heard = np.flatnonzero(np.abs(x).max(1) > np.abs(x).max() * 0.002)
+    x = x[:heard[-1] + 1]
     fade = min(len(x), RATE)
     x[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
     return x
@@ -238,6 +240,7 @@ def main():
     a.add_argument("--highs", type=float, default=0, help="dB by which the high overtones are softened")
     a.add_argument("--release", type=float, default=0, help="seconds in which notes die away in the app (0.09 if not given)")
     a.add_argument("--vallotti", action="store_true", help="the app plays it in the old unequal tuning, with purer thirds in the common keys")
+    a.add_argument("--softer", default="", help="one or two velocities, such as 30,60: recordings for softly played notes")
     a.add_argument("--list", action="store_true")
     a = a.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -251,16 +254,18 @@ def main():
                 own = [r for r in regions if r["group"] == g]
                 print(f"{g}: {len(own)} recordings, notes {sorted({r['root'] for r in own})}, velocities {sorted({(r['vlo'], r['vhi']) for r in own})}")
             return
-        use = choose([r for r in regions if re.search(a.group, r["group"], re.I)], a.velocity)
+        regions = [r for r in regions if re.search(a.group, r["group"], re.I)]
+        use = choose(regions, a.velocity)
         if not use:
             sys.exit("no recordings in this range")
-        notes = []
-        for r in use:
-            x = trimmed(r["load"]())
-            pure = x
-            x = gentler(x, a.attack, a.highs)
-            off = cents_off(pure, r["root"])
-            notes.append([r["root"], resample(x, 2 ** (-(r["cents"] if off is None else off) / 1200)), off])
+        def prepared(use, length):
+            out = []
+            for r in use:
+                x = trimmed(r["load"](), length)
+                off = cents_off(x, r["root"])
+                out.append([r["root"], resample(gentler(x, a.attack, a.highs), 2 ** (-(r["cents"] if off is None else off) / 1200)), off])
+            return out
+        notes = prepared(use, LENGTH if not a.softer else 6)
         # single notes that stand out come half way back to the line through all
         level = np.array([loudness(x) for _, x, _ in notes])
         keys = np.array([n for n, _, _ in notes])
@@ -269,14 +274,30 @@ def main():
         middle = np.median(line[(keys >= 40) & (keys <= 80)]) if ((keys >= 40) & (keys <= 80)).any() else np.median(line)
         gain = 10 ** ((target - middle + a.louder + (line - level) / 2) / 20)
         gain *= min(1, 0.98 / max(np.abs(x).max() * g for (_, x, _), g in zip(notes, gain)))
+        files = [(f"{n}.mp3", x * g, off) for (n, x, off), g in zip(notes, gain)]
+        # softer strokes: as loud as the others, only their tone differs; the app makes them soft. They are for shorter notes.
+        have = level + 20 * np.log10(gain)
+        softer = sorted(float(v) for v in a.softer.split(",")) if a.softer else []
+        for i, v in enumerate(softer):
+            for n, x, off in prepared(choose(regions, v), 3.5 + i):
+                g = 10 ** ((np.interp(n, keys, have) - loudness(x)) / 20)
+                files.append((f"{n}-{i + 1}.mp3", x * min(g, 0.98 / np.abs(x).max()), off))
+        about = {"format": 1, "id": re.sub(r"\W+", "-", a.name.lower()).strip("-"), "name": a.name}
+        if a.release:
+            about["release"] = a.release
+        if a.vallotti:
+            about["tuning"] = "vallotti"
+        if softer:
+            about["touch"] = [0.5, 0.85][-len(softer):]
         with zipfile.ZipFile(a.out, "w") as z:
-            z.writestr("sound.json", json.dumps({"format": 1, "id": re.sub(r"\W+", "-", a.name.lower()).strip("-"), "name": a.name, **({"release": a.release} if a.release else {}), **({"tuning": "vallotti"} if a.vallotti else {})}, ensure_ascii=False))
-            for (n, x, off), g in zip(notes, gain):
+            z.writestr("sound.json", json.dumps(about, ensure_ascii=False))
+            for name, x, off in files:
                 mp3 = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-b:a", "128k", "-map_metadata", "-1", "-f", "mp3", "-"],
-                                     input=(x * g).astype(np.float32).tobytes(), capture_output=True, check=True).stdout
-                z.writestr(f"{n}.mp3", mp3)
-                print(n, "unclear pitch" if off is None else f"{off:+.0f} cents", f"{20 * np.log10(g):+.1f} dB")
-    print(f"{a.out}: {len(notes)} notes, {a.out.stat().st_size / 1e6:.1f} MB")
+                                     input=x.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
+                z.writestr(name, mp3)
+                print(name, "unclear pitch" if off is None else f"{off:+.0f} cents", f"{loudness(x):.1f} dB")
+        seconds = sum(len(x) for _, x, _ in files) / RATE
+    print(f"{a.out}: {len(files)} recordings, {a.out.stat().st_size / 1e6:.1f} MB, {seconds * RATE * 8 / 1e6:.0f} MB in memory")
 
 
 if __name__ == "__main__":
