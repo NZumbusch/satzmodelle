@@ -91,6 +91,7 @@ const menu = async (p) => {
     if (await p.locator('.side.open').count()) return;
     const open = button(p, 'Menü'); const deep = !(await open.count());
     await (deep ? button(p, 'Zurück') : open).click();
+    await p.waitForTimeout(300);
     if (deep && await p.locator('dialog[open], [role=dialog], [role=alertdialog]').count()) return;
   }
 };
@@ -947,7 +948,7 @@ const tests = {
       while (!(await p.getByRole('status').count())) {
         await button(p, LEAPS).click();
         if (await button(p, FOURTHS).count()) await button(p, FOURTHS).click();
-        await p.waitForTimeout(100);
+        await p.waitForTimeout(300);
       }
       const text = await p.getByRole('status').innerText();
       if (/Akkorde vor dem Modell: [2-5]/.test(text)) {
@@ -1139,7 +1140,7 @@ const tests = {
   },
 
   async 'settings: on a phone a list, then one page, and back'(p) {
-    await p.setViewportSize({ width: 412, height: 915 });
+    await p.setViewportSize({ width: 412, height: 915 }); await p.locator('.side:not(.fixed)').waitFor({ state: 'attached' });
     await to(p, 'settings');
     await p.locator('[data-page=look]', { hasText: 'Automatisch' }).click();
     assert.equal(await p.locator('[data-page]').count(), 0);
@@ -1262,8 +1263,12 @@ const tests = {
     try {
       await p.addInitScript(INIT);
       await p.goto(url);
-      await area(p, 'replay');
-      const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Bibliothek importieren').click()]);
+      // without material only what works without it
+      await p.locator('.area').first().waitFor();
+      assert.deepEqual(await p.locator('.area').evaluateAll((x) => x.map((e) => e.dataset.area)), ['hearing']);
+      assert.equal(await p.locator('.side [data-nav=concerts], .side [data-nav=replay]').count(), 0);
+      await setting(p, 'material');
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), button(p, 'Material hinzufügen (ZIP)').click()]);
       await fc.setFiles(zip);
       await button(p, 'OK').waitFor();
       assert.match(await p.getByRole('dialog').innerText(), /Konzert/, 'the import worked');

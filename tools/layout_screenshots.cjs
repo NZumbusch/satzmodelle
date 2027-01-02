@@ -27,8 +27,8 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     const shot0 = async (n) => p.screenshot({ path: `${OUT}/${n}-${sz}.png`, fullPage: true });
     await p.locator('.area').first().waitFor();
     await shot0('0welcome');
-    await area('replay');
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Bibliothek importieren' }).click()]);
+    await to('settings'); await p.locator('[data-page=material]').click();
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Material hinzufügen (ZIP)' }).click()]);
     await fc.setFiles(S + '/demo.zip');
     await p.getByRole('button', { name: 'OK' }).click();
     const shot = async (n, fullPage = true) => {
@@ -38,6 +38,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
       const cut = await p.evaluate(() => [...document.querySelectorAll('.bar button')].filter((b) => b.checkVisibility() && (b.scrollWidth > b.clientWidth || (b.parentElement.children.length === 1 && [...b.closest('.bar').children].some((r) => r.children.length > 1)))).map((b) => b.textContent.trim()));
       if (cut.length) errs.push(`${n}: answers cut off or alone in a row: ${cut.join(', ')}`);
     };
+    await area('replay');
     await shot('1replay');
     await p.getByRole('radio', { name: /^Prüfung/ }).click();
     await shot('1replay-exam');

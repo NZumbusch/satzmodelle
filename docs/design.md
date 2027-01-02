@@ -292,7 +292,8 @@ follow from that and from feedback while using it on a tablet.
 - **The navigation is a sidebar**: the styles, with the exercises of the chosen one unfolded, below them Verlauf, Fortschritt and
   Einstellungen. From 1000 px of width it stays open; below that it is a drawer, and the bar says which style is on. Tapping another
   style opens it in place, tapping the chosen one leads to its start. Screens with notes and a player (Nachspielen, whole pieces)
-  take the whole width. More styles only add a line. A floating bar at the bottom is kept as an idea for an optional second layout.
+  take the whole width. More styles only add a line. Navigation and start screen show only what can be practised: whole pieces and
+  Nachspielen appear with their material, which comes in under Einstellungen, Material; no line points that out. A floating bar at the bottom is kept as an idea for an optional second layout.
 - **Settings are a list** that says how everything is set; each line opens its own page (on a tablet beside the list). Deleting has
   a page of its own.
 - **A solution reads from top to bottom**: right or not and what it was; the own answer beside the solution, only where they

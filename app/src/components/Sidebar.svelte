@@ -3,12 +3,11 @@
   // Always there where there is room, else a drawer.
   import Icon from './Icon.svelte';
   import { STYLES, type Style } from '../lib/style';
-  import { home, nav, place, saveSettings, settings, t, type Place } from '../lib/state.svelte';
+  import { areas, home, nav, place, saveSettings, settings, t, type Place } from '../lib/state.svelte';
 
   let { fixed }: { /** always open */ fixed: boolean } = $props();
   const open = $derived(fixed || nav.menu);
   const here = $derived(place());
-  const areas = (s: Style) => (['hearing', 'concerts', 'replay'] as const).filter((x) => x !== 'replay' || s !== 'classic');
 
   let box = $state<HTMLElement>();
   $effect(() => {
@@ -24,7 +23,7 @@
     if (x === settings.style) return to('start');
     const set = () => { settings.style = x; saveSettings(); };
     const r = nav.stack[nav.stack.length - 1].name;
-    if (!nav.round && ['start', 'degrees', 'concerts', 'history', 'stats', 'settings'].includes(r)) set();
+    if (!nav.round && (r !== 'concerts' || areas(x).includes(r)) && ['start', 'degrees', 'concerts', 'history', 'stats', 'settings'].includes(r)) set();
     else { nav.menu = false; home('start', set); }
   }
 </script>

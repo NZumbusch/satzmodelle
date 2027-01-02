@@ -12,7 +12,7 @@ import { DEFAULT_MIX, type MixSettings } from './mix';
 import { DEFAULT_LEVELS, type Difficulty, type Drill, type HearingKind } from './levels';
 import type { Focus, TapLevel } from './movement';
 import type { HearingRound } from './rounds';
-import type { Style } from './style';
+import { styleOf, type Style } from './style';
 import type { SequenceId } from './sequences';
 import { DEFAULT_PHRASES, type PhraseSettings } from './phrases';
 import { chooseQuality, type QualityChoice } from './quality';
@@ -243,6 +243,8 @@ export type Route =
 export const nav = $state({ stack: [{ name: 'start' }] as Route[], /** a listening round is under way */ round: false, /** the drawer with the navigation is open */ menu: false, /** counts the jumps from the navigation, so that the same screen starts afresh */ jump: 0 });
 
 export type Place = 'start' | 'hearing' | 'concerts' | 'replay' | 'history' | 'stats' | 'settings';
+/** What can be practised in a style right now: whole pieces and playing back only with material of their own. */
+export const areas = (s: Style) => (['hearing', 'concerts', 'replay'] as const).filter((x) => x === 'hearing' || (x === 'concerts' ? lib.concerts.some((c) => styleOf(c) === s) : s === 'baroque' && lib.models.length > 0));
 /** Where in the navigation the current screen belongs. */
 export function place(): Place {
   const on = (n: Route['name']) => nav.stack.some((r) => r.name === n);

@@ -299,7 +299,6 @@ const de = {
   'home.concerts.status': '{done} von {n} geschrieben',
   'home.replay.due': 'Heute fällig: {n}',
   'home.replay.none': 'Heute nichts fällig',
-  'home.import': 'Braucht ein ZIP mit Material',
   'home.dictation': 'Angefangenes Diktat',
   'replay.empty.title': 'Noch keine Stücke',
   'replay.empty.text': 'Importiere ein ZIP mit Stücken zum Nachspielen. Es bleibt auf diesem Gerät.',
@@ -478,7 +477,7 @@ const de = {
   'nav.menu': 'Menü',
 
   'empty.title': 'Willkommen',
-  'empty.text': 'Unter „Hören“ kannst du sofort beginnen, ohne Material. Für ganze Stücke und Nachspielen importierst du ein ZIP. Es bleibt auf diesem Gerät.',
+  'empty.text': 'Unter „Hören“ kannst du sofort beginnen, ohne Material. Ganze Stücke und Nachspielen kommen dazu, sobald du unter Einstellungen, Material ein ZIP hinzufügst. Es bleibt auf diesem Gerät.',
 
   'filter.title': 'Was möchtest du üben?',
   'filter.categories': 'Satzmodelle',
@@ -1471,7 +1470,6 @@ const en: Record<Key, string> = {
   'home.concerts.status': '{done} of {n} written',
   'home.replay.due': 'Due today: {n}',
   'home.replay.none': 'Nothing due today',
-  'home.import': 'Needs a zip with material',
   'home.dictation': 'Unfinished dictation',
   'replay.empty.title': 'No pieces yet',
   'replay.empty.text': 'Import a zip with pieces to play back. It stays on this device.',
@@ -1650,7 +1648,7 @@ const en: Record<Key, string> = {
   'nav.menu': 'Menu',
 
   'empty.title': 'Welcome',
-  'empty.text': '“Listening” works right away, without any material. For whole pieces and playing by ear you import a ZIP. It stays on this device.',
+  'empty.text': '“Listening” works right away, without any material. Whole pieces and playing back appear once you add a ZIP under Settings, Material. It stays on this device.',
 
   'filter.title': 'What do you want to practise?',
   'filter.categories': 'Models',
