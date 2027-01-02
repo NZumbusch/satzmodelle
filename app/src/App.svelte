@@ -19,8 +19,10 @@
   import UpdateCard from './components/UpdateCard.svelte';
   import RoundDetail from './components/RoundDetail.svelte';
   import StatsScreen from './components/StatsScreen.svelte';
-  import StyleSwitch from './components/StyleSwitch.svelte';
-  import { nav, back, home, lib, reloadLibrary, settings, t } from './lib/state.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import Icon from './components/Icon.svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { nav, back, lib, place, reloadLibrary, settings, t } from './lib/state.svelte';
   import { initNative } from './lib/native';
   import { onAttemptsChanged } from './lib/attempts.svelte';
   import { answer } from './lib/dialog.svelte';
@@ -28,10 +30,13 @@
   import { scheduleSync } from './lib/sync.svelte';
 
   const route = $derived(nav.stack[nav.stack.length - 1]);
-  const TABS = ['start', 'history', 'stats', 'settings'] as const;
-  /** where the style decides what is offered */
-  const styled = $derived(route.name === 'start' || route.name === 'concerts' || (route.name === 'degrees' && !nav.round));
-  const tab = $derived(TABS.find((x) => x !== 'start' && nav.stack.some((r) => r.name === x)) ?? 'start');
+  const room = new MediaQuery('min-width: 1000px');
+  /** the navigation stays open, except where notes and player need the width */
+  const fixed = $derived(room.current && route.name !== 'practice' && route.name !== 'concert');
+  /** not reached from the navigation directly: there is a way back */
+  const deep = $derived(nav.stack.length > 2 || nav.round || ['practice', 'concert', 'library', 'model', 'editor'].includes(route.name));
+  const here = $derived(place());
+  $effect(() => { if (room.current) nav.menu = false; });
 
   $effect(() => { document.documentElement.lang = settings.lang; });
   $effect(() => {
@@ -68,26 +73,15 @@
   });
 </script>
 
-<header class="top">
-  <div class="left">
-    {#if nav.stack.length > 1}
-      <button class="icon" onclick={() => back()} aria-label={t('nav.back')}>
-        <svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z" /></svg>
-      </button>
-    {/if}
-    <h1>{t('app.title')}</h1>
-  </div>
-  <nav>
-    {#each TABS.slice(0, 3) as x}
-      <button class="tab" class:on={tab === x} onclick={() => home(x)}>{t(`nav.${x}`)}</button>
-    {/each}
-    <button class="tab" class:on={tab === 'settings'} onclick={() => home('settings')} aria-label={t('nav.settings')}>
-      <span class="word">{t('nav.settings')}</span>
-      <svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" /></svg>
-    </button>
-  </nav>
-  {#if styled}<div class="style"><StyleSwitch /></div>{/if}
-</header>
+<div class="shell" class:fixed>
+<Sidebar {fixed} />
+{#if !fixed || deep}
+  <header class="top">
+    {#if deep}<button class="icon" onclick={() => back()} aria-label={t('nav.back')}><Icon name="back" /></button>
+    {:else}<button class="icon" onclick={() => (nav.menu = true)} aria-label={t('nav.menu')} aria-expanded={nav.menu}><Icon name="menu" /></button>{/if}
+    <h1>{here === 'history' || here === 'stats' || here === 'settings' ? t(`nav.${here}`) : t(`style.${settings.style}`)}</h1>
+  </header>
+{/if}
 
 <main>
   {#if lib.error}
@@ -99,7 +93,7 @@
       <UpdateCard />
     </section>
   {:else}
-  {#key nav.stack.length + route.name}
+  {#key `${nav.jump} ${nav.stack.length} ${route.name}`}
     {#if route.name === 'start'}
       <StartScreen />
     {:else if route.name === 'replay'}
@@ -133,35 +127,23 @@
   {/key}
   {/if}
 </main>
+</div>
 
 <ImportOverlay />
 <BusyOverlay />
 <Dialog />
 
 <style>
+  .shell { --top: 76px; }
+  .shell.fixed { --top: 16px; padding-left: 248px; }
   .top {
-    position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; background: var(--bg); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px;
+    padding: calc(env(safe-area-inset-top) + 6px) 16px 6px 8px; background: var(--bg);
   }
-  .left { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  h1 { font-size: 19px; margin: 0; white-space: nowrap; }
-  .style { order: 1; }
-  nav { order: 2; display: flex; gap: 4px; margin-left: auto; }
-  .tab { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; padding: 10px 12px; border-radius: 10px; min-height: 44px; cursor: pointer; }
-  .tab.on { color: var(--text); background: var(--surface-2); }
-  main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 1200px; margin: 0 auto; }
+  .fixed .top { position: static; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; white-space: nowrap; }
+  .icon :global(svg) { width: 26px; height: 26px; }
+  main { padding: 8px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 1200px; margin: 0 auto; }
+  .fixed main { padding-top: calc(env(safe-area-inset-top) + 16px); }
   .muted { color: var(--muted); }
-  .gear { display: none; width: 22px; height: 22px; fill: currentColor; vertical-align: middle; }
-  @media (max-width: 760px) {
-    .top { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
-    .style { order: 3; grid-column: 1 / -1; display: flex; justify-content: center; }
-  }
-  @media (max-width: 620px) {
-    .word { display: none; }
-    .gear { display: inline; }
-  }
-  @media (max-width: 520px) {
-    .tab { padding: 8px 10px; }
-    h1 { display: none; }
-  }
 </style>

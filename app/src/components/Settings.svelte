@@ -84,7 +84,7 @@
   .wide { max-width: 1000px; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
   nav { padding: 0 6px; overflow: hidden; }
   .wide nav { padding: 0; }
-  .wide nav { position: sticky; top: 76px; }
+  .wide nav { position: sticky; top: var(--top); }
   .line { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 10px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .line:first-child { border-top-color: transparent; }
   .line.on { background: var(--surface-2); }

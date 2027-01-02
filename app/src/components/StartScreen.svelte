@@ -1,5 +1,6 @@
 <script lang="ts">
   // The three exercises, and what can be continued.
+  import Icon from './Icon.svelte';
   import InstallHint from './InstallHint.svelte';
   import UpdateCard from './UpdateCard.svelte';
   import { activity } from '../lib/activity';
@@ -61,11 +62,7 @@
   <div class="areas" style:--n={cards.length}>
     {#each cards as c (c.id)}
       <button class="card area" data-area={c.id} onclick={() => go(c.route)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          {#if c.id === 'hearing'}<path d="M12 3a8 8 0 0 0-8 8v7a2 2 0 0 0 2 2h3v-8H6v-1a6 6 0 0 1 12 0v1h-3v8h3a2 2 0 0 0 2-2v-7a8 8 0 0 0-8-8z" />
-          {:else if c.id === 'concerts'}<path d="M3 17.2V21h3.8L17.8 10 14 6.2zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0L15.2 5.1 19 8.9z" />
-          {:else}<path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z" />{/if}
-        </svg>
+        <Icon name={c.id} />
         <span class="text">
           <span class="name">{t(`nav.${c.id}`)}</span>
           <span class="muted">{t(settings.style === 'classic' && c.id !== 'replay' ? `home.${c.id}.classic` : `home.${c.id}.desc`)}</span>
@@ -86,7 +83,7 @@
   .areas { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px; }
   .area { display: flex; flex-direction: column; gap: 14px; padding: 20px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
   @media (hover: hover) { .area:hover { border-color: var(--accent); } }
-  .area svg { width: 36px; height: 36px; fill: var(--accent); flex: none; }
+  .area :global(svg) { width: 36px; height: 36px; fill: var(--accent); flex: none; }
   .text { display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .name { font-size: 20px; font-weight: 600; }
   .status { font-size: 14px; color: var(--accent); margin-top: auto; padding-top: 6px; }

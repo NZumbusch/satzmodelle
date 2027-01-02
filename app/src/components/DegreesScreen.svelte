@@ -238,6 +238,7 @@
   @media (max-width: 559px) { .five { grid-template-columns: repeat(6, minmax(0, 1fr)); } .five .kind { grid-column: span 2; } .five .kind:nth-child(n + 4) { grid-column: span 3; } }
   @media (min-width: 560px) { .kinds { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
   .kind { min-height: 52px; padding: 6px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 500; line-height: 1.2; cursor: pointer; }
+  @media (max-width: 400px) { .kind { padding: 6px 2px; font-size: 15px; } }
   .kind.on { border-color: var(--accent); color: var(--accent); background: var(--surface); }
   .muted { color: var(--muted); }
   .setup, .left { max-width: 640px; margin: 0 auto 14px; }

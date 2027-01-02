@@ -67,7 +67,7 @@ follow from that and from feedback while using it on a tablet.
   attempt. Unlimited recordings can be paused and sought.
 - **The solution opens only after "Fertig"**; then everything can be played freely to compare.
 - **Mistakes are counted by hand** after the solution (model, key, bass note); *Fortschritt* adds them up.
-- **One switch for the style, baroque or classical, at the top of the whole app**; each style shows only the exercises and pieces it has
+- **One choice of style for the whole app, baroque or classical, in the navigation**; each style shows only the exercises and pieces it has
   (later perhaps a third one). Progress and history stay together. Classical so far: degrees, chords and progressions with a piano accompaniment,
   eleven models named after Gjerdingen, and whole movements. Each model is played where it belongs (a Quiescenza after a cadence), the buttons
   show only its name, and the advice waits behind the question mark. Easy: four models by themselves; medium eight and hard all eleven, with bars around them; very hard three in a row.
@@ -289,6 +289,10 @@ follow from that and from feedback while using it on a tablet.
 
 - **No walls of text.** An explanation waits behind a "?" next to what it explains. What one has to know for a task opens by
   itself the first time and never again. What changes with a choice, such as the note on a level, stays visible in one line.
+- **The navigation is a sidebar**: the styles, with the exercises of the chosen one unfolded, below them Verlauf, Fortschritt and
+  Einstellungen. From 1000 px of width it stays open; below that it is a drawer, and the bar says which style is on. Tapping another
+  style opens it in place, tapping the chosen one leads to its start. Screens with notes and a player (Nachspielen, whole pieces)
+  take the whole width. More styles only add a line. A floating bar at the bottom is kept as an idea for an optional second layout.
 - **Settings are a list** that says how everything is set; each line opens its own page (on a tablet beside the list). Deleting has
   a page of its own.
 - **A solution reads from top to bottom**: right or not and what it was; the own answer beside the solution, only where they

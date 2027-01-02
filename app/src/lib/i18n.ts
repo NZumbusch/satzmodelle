@@ -475,6 +475,7 @@ const de = {
   'stats.tip.week': 'Woche ab {d}: {n} Versuche ({yes} geschafft, {partly} teilweise, {no} noch nicht)',
   'stats.thisWeek': 'diese Woche',
   'nav.back': 'Zurück',
+  'nav.menu': 'Menü',
 
   'empty.title': 'Willkommen',
   'empty.text': 'Unter „Hören“ kannst du sofort beginnen, ohne Material. Für ganze Stücke und Nachspielen importierst du ein ZIP. Es bleibt auf diesem Gerät.',
@@ -1646,6 +1647,7 @@ const en: Record<Key, string> = {
   'stats.tip.week': 'Week of {d}: {n} attempts ({yes} got it, {partly} partly, {no} not yet)',
   'stats.thisWeek': 'this week',
   'nav.back': 'Back',
+  'nav.menu': 'Menu',
 
   'empty.title': 'Welcome',
   'empty.text': '“Listening” works right away, without any material. For whole pieces and playing by ear you import a ZIP. It stays on this device.',

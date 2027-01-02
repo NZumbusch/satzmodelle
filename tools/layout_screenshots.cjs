@@ -14,7 +14,16 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto('http://localhost:4173/');
-    const area = async (id) => { await p.getByRole('button', { name: 'Start', exact: true }).click(); await p.locator(`[data-area=${id}]`).click(); };
+    const menu = async () => {
+      for (let i = 0; i < 5 && !(await p.locator('.side.fixed').count()); i++) {
+        const open = p.getByRole('button', { name: 'Menü', exact: true });
+        if (await open.count()) { await open.click(); return; }
+        await p.getByRole('button', { name: 'Zurück', exact: true }).click(); await p.waitForTimeout(50);
+      }
+    };
+    const to = async (id) => { await menu(); await p.locator(`[data-nav=${id}]`).click(); await p.waitForTimeout(250); };
+    const style = async (id) => { await menu(); await p.locator(`[data-style=${id}]`).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(250); };
+    const area = async (id) => { await to('start'); await p.locator(`[data-area=${id}]`).click(); };
     const shot0 = async (n) => p.screenshot({ path: `${OUT}/${n}-${sz}.png`, fullPage: true });
     await p.locator('.area').first().waitFor();
     await shot0('0welcome');
@@ -69,7 +78,7 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.getByRole('tab', { name: 'Meine Aufnahme' }).waitFor();
     await p.waitForTimeout(400);
     await shot('3attempt');
-    await p.getByRole('button', { name: 'Fortschritt' }).click();
+    await to('stats');
     await shot('7stats');
     await area('replay');
     await p.getByRole('button', { name: 'Bibliothek' }).first().click();
@@ -87,8 +96,8 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.locator('dialog[open]').getByRole('button', { name: 'Fertig' }).click();
     await p.waitForTimeout(400);
     await shot('8concert-done');
-    await p.getByRole('button', { name: 'Start', exact: true }).click();
-    await p.getByRole('button', { name: 'Klassik' }).click();
+    await to('start');
+    await style('classic');
     await area('concerts');
     await p.getByText('Demo-Satz').click();
     await shot('8movement-setup');
@@ -113,8 +122,8 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.getByRole('button', { name: 'Prinner' }).click();
     await p.locator('.sheet svg').first().waitFor();
     await shot('8galant-done');
-    await p.getByRole('button', { name: 'Start', exact: true }).click();
-    await p.getByRole('button', { name: 'Barock' }).click();
+    await to('start');
+    await style('baroque');
     await area('hearing');
     await shot('9hearing');
     await p.getByRole('button', { name: 'Folgen' }).click();
@@ -172,14 +181,14 @@ const sizes = (process.argv[4] || '1280x800,800x1280,962x601,601x962,1180x820,82
     await p.reload();
     await p.locator('.area').first().waitFor();
     await shot('0start');
-    await p.getByRole('button', { name: 'Verlauf' }).click();
+    await to('history');
     await shot('7history');
-    await p.getByRole('button', { name: 'Fortschritt' }).click();
+    await to('stats');
     await p.getByRole('tab', { name: 'Hören' }).click();
     await shot('7progress-hearing');
     await p.getByRole('tab', { name: 'Ganze Stücke' }).click();
     await shot('7progress-concerts');
-    await p.getByRole('button', { name: 'Einstellungen' }).click();
+    await to('settings');
     await shot('6settings');
     const phone = w < 860;
     for (const page of ['sound', 'replay', 'look', 'material', 'backup', 'about', 'erase']) {

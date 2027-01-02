@@ -3,7 +3,7 @@
 ```
 app/
 ├── src/
-│   ├── App.svelte              shell: header, tabs, routing (a small stack in state.svelte.ts)
+│   ├── App.svelte              shell: navigation (Sidebar.svelte), bar, routing (a small stack in state.svelte.ts)
 │   ├── components/             screens and widgets
 │   │   ├── StartScreen         the three exercises, what can be continued
 │   │   ├── ReplayScreen        playing back: today / free / exam
@@ -14,7 +14,7 @@ app/
 │   │   ├── ScoreView           MusicXML via OpenSheetMusicDisplay (lazy-loaded)
 │   │   ├── StatsScreen         progress per exercise (HearingStats, ConcertStats; plain CSS bar charts, tap readouts)
 │   │   ├── ConcertsScreen, ConcertDictation   concerts: limited plays, solution after finishing
-│   │   ├── StyleSwitch         baroque or classical, in the top bar where it decides what is offered
+│   │   ├── Sidebar             the navigation: styles with their exercises, history, progress, settings
 │   │   ├── GalantRound, PianoScore  hearing classical models, and their printed score
 │   │   ├── Movement, Timeline, BarsView   a whole movement to tap along: marks, time line, bars of the score
 │   │   ├── DegreesScreen       listening: exercise, level and settings, or the round that was left

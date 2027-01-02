@@ -240,7 +240,15 @@ export type Route =
   | { name: 'stats'; view?: 'replay' | 'hearing' | 'concerts' }
   | { name: 'editor'; id?: string };
 
-export const nav = $state({ stack: [{ name: 'start' }] as Route[], /** a listening round is under way */ round: false });
+export const nav = $state({ stack: [{ name: 'start' }] as Route[], /** a listening round is under way */ round: false, /** the drawer with the navigation is open */ menu: false, /** counts the jumps from the navigation, so that the same screen starts afresh */ jump: 0 });
+
+export type Place = 'start' | 'hearing' | 'concerts' | 'replay' | 'history' | 'stats' | 'settings';
+/** Where in the navigation the current screen belongs. */
+export function place(): Place {
+  const on = (n: Route['name']) => nav.stack.some((r) => r.name === n);
+  for (const x of ['history', 'stats', 'settings'] as const) if (on(x)) return x;
+  return nav.stack.length < 2 ? 'start' : on('degrees') ? 'hearing' : on('concerts') || on('concert') ? 'concerts' : 'replay';
+}
 
 /** Asked before leaving a screen; false = stay. Set by the practice screen. */
 let guard: (() => Promise<boolean>) | null = null;
@@ -263,14 +271,18 @@ export function go(r: Route) {
 export function replace(r: Route) {
   return leave(() => (nav.stack[nav.stack.length - 1] = r));
 }
-export function home(name: 'start' | 'replay' | 'history' | 'stats' | 'settings' = 'start') {
+/** From the navigation; `also` happens only if the screen may be left. */
+export function home(to: Place = 'start', also?: () => void) {
   return leave(() => {
+    also?.();
     nav.stack = [{ name: 'start' }];
-    if (name !== 'start') nav.stack.push({ name });
+    if (to !== 'start') nav.stack.push({ name: to === 'hearing' ? 'degrees' : to });
+    nav.jump++;
   });
 }
 /** false if there is nothing to go back to */
 export function back(steps = 1): boolean {
+  if (nav.menu) { nav.menu = false; return true; }
   if (nav.stack.length <= 1) return false;
   leave(() => { nav.stack = nav.stack.slice(0, Math.max(1, nav.stack.length - steps)); });
   return true;
