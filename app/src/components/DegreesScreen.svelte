@@ -24,8 +24,8 @@
   import { isCause } from '../lib/mistakes';
   import { FAMILIES, FAMILY_IDS, TEMPI, type ModelId, type Tempo } from '../lib/models';
   import { ROUND as PHRASES } from '../lib/phrases';
-  import { readRun, runAhead, type Run } from '../lib/running';
-  import { MENU, kindIn } from '../lib/style';
+  import { dropRun, readRun, runAhead, type Run } from '../lib/running';
+  import { MENU, STYLES, kindIn } from '../lib/style';
   import { SEQUENCES, type SequenceId } from '../lib/sequences';
   import { go, lib, nav, saveSettings, settings, t } from '../lib/state.svelte';
 
@@ -54,10 +54,15 @@
   type Setup = Parameters<typeof setupFor>[2];
   /** the round under way */
   let playing = $state.raw<{ kind: HearingKind; level: typeof level; setup: ReturnType<typeof setupFor>; run?: Run | null } | null>(null);
-  let left = $state.raw(runAhead());
+  /** a round of this style that was left; looked up again after each round */
+  const left = $derived(playing ? null : runAhead(settings.style));
   // an exercise that the style does not have gives way to its neighbour
   $effect.pre(() => { const k = kindIn(settings.style, s.kind); if (k !== s.kind && !playing) { s.kind = k; saveSettings(); } });
   $effect(() => { nav.round = !!playing; return () => (nav.round = false); });
+  // from the progress: a round that this style does not have brings its own style with it
+  // svelte-ignore state_referenced_locally
+  const wanted = drill?.kind ?? (aim && (aim === 'modulation' ? 'goal' : 'phrase'));
+  if (wanted && kindIn(settings.style, wanted) !== wanted) { settings.style = STYLES.find((x) => kindIn(x, wanted) === wanted)!; saveSettings(); }
   // svelte-ignore state_referenced_locally
   if (aim) {
     const kind = aim === 'modulation' ? 'goal' as const : 'phrase' as const, base = setupFor(kind, 'medium', styled($state.snapshot({ degrees: s, models: m, phrases: ph, mix })));
@@ -75,14 +80,12 @@
   });
   function start() { playing = { kind: s.kind, level, setup: setupFor(s.kind, level, styled($state.snapshot({ degrees: s, models: m, phrases: ph, mix }))) }; }
   function goOn() {
-    const run = readRun();
-    if (run) playing = { kind: run.kind, level: run.level, setup: run.setup, run };
-    else left = null;
+    const run = readRun(settings.style);
+    // what cannot be read is not offered again
+    if (!run) dropRun(settings.style);
+    playing = run && { kind: run.kind, level: run.level, setup: run.setup, run };
   }
-  function leave() {
-    playing = null;
-    left = runAhead();
-  }
+  function leave() { playing = null; }
 
   function toggleSequence(x: SequenceId) {
     const have = ph.models.includes(x);

@@ -803,6 +803,20 @@ const tests = {
     await p.getByRole('checkbox', { name: 'Ohne Verzierungen' }).check();
   },
 
+  async 'degrees: each style keeps its own round that was left'(p) {
+    const left = p.locator('.card.left');
+    const begin = async (kind) => { await button(p, kind).click(); await p.getByRole('button', { name: /Aufgaben starten/ }).click(); await p.locator('.card').getByText('Aufgabe 1 von').waitFor(); await p.getByText(/gehört|noch/).first().waitFor(); };
+    await style(p, 'classic'); await area(p, 'hearing');
+    await begin('Satzmodelle'); await to(p, 'hearing'); await left.waitFor();
+    // as it was stored when all styles shared one place
+    await p.evaluate(() => { for (const k of ['head', 'state', 'list']) { const a = `satzmodelle.round.v1.classic.${k}`; localStorage.setItem(`satzmodelle.round.v1.${k}`, localStorage.getItem(a)); localStorage.removeItem(a); } });
+    await p.reload(); await area(p, 'hearing'); await left.waitFor();
+    await style(p, 'baroque'); await p.locator('.kind', { hasText: 'Vivaldi' }).waitFor(); assert.equal(await left.count(), 0);
+    await begin('Folgen'); await to(p, 'hearing'); await left.getByText('Folgen').waitFor();
+    await style(p, 'classic'); await left.getByText('Satzmodelle').waitFor();
+    await button(p, 'Fortsetzen').click(); await p.getByText('Aufgabe 1 von').waitFor(); await p.locator('.model', { hasText: 'Prinner' }).waitFor();
+  },
+
   async 'degrees: a round goes on after the app was closed, with the plays that are left'(p) {
     await area(p, 'hearing');
     await button(p, 'Folgen').click();

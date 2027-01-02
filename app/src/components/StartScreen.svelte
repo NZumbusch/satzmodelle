@@ -7,13 +7,13 @@
   import { DEFAULT_FILTER } from '../lib/library';
   import { canResume, practice } from '../lib/practice.svelte';
   import { remaining, srsPlan } from '../lib/session';
-  import { styleOf } from '../lib/style';
+  import { kindIn, styleOf } from '../lib/style';
   import { areas, go, home, lib, settings, t } from '../lib/state.svelte';
   import { showBanner } from '../lib/updates.svelte';
 
-  const running = $derived(activity([], [], lib.dictations.filter((d) => !d.endedAt && lib.concerts.some((c) => c.id === d.concertId))));
+  const running = $derived(activity([], [], lib.dictations.filter((d) => !d.endedAt && lib.concerts.some((c) => c.id === d.concertId && styleOf(c) === settings.style))));
   const due = $derived(srsPlan(lib.models, lib.catMap, lib.attempts, DEFAULT_FILTER).due.length);
-  const last = $derived([...lib.rounds].sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1));
+  const last = $derived(lib.rounds.filter((r) => kindIn(settings.style, r.kind) === r.kind).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1));
   const written = $derived(new Set(lib.dictations.filter((d) => d.endedAt && !d.aborted).map((d) => d.concertId)));
   const pieces = $derived(lib.concerts.filter((c) => styleOf(c) === settings.style)), done = $derived(pieces.filter((c) => written.has(c.id)).length);
 
@@ -35,7 +35,7 @@
       <p class="muted">{t('empty.text')}</p>
     </section>
   {/if}
-  {#if canResume()}
+  {#if settings.style === 'baroque' && canResume()}
     {@const s = practice.session!}
     {@const n = remaining(s)}
     <section class="card resume">

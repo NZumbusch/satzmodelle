@@ -79,9 +79,10 @@ export class Round<Q, A> {
 
   get q(): Q | undefined { return this.list[this.at]; }
   get a(): A | undefined { return this.answers[this.at]; }
-  /** answered questions */
+  private get style() { return this.o.setup.style ?? 'baroque'; }
   /** the classical style is played on the piano */
-  get voice(): Voice | undefined { return this.o.setup.style === 'classic' ? 'piano' : undefined; }
+  get voice(): Voice | undefined { return this.style === 'classic' ? 'piano' : undefined; }
+  /** answered questions */
   get done() { return Math.min(this.list.length, this.at + (this.checked ? 1 : 0)); }
   get left() { return settings.plays && !this.checked ? Math.max(0, settings.plays - (this.plays[this.at] ?? 0)) : Infinity; }
 
@@ -93,7 +94,7 @@ export class Round<Q, A> {
     this.followed = [];
     this.id = crypto.randomUUID();
     this.startedAt = new Date().toISOString();
-    saveRun({ kind: this.o.kind, level: this.o.level, setup: this.o.setup, id: this.id, startedAt: this.startedAt }, list);
+    saveRun(this.style, { kind: this.o.kind, level: this.o.level, setup: this.o.setup, id: this.id, startedAt: this.startedAt }, list);
     this.open(0);
   }
   /** Goes on with a round that was left. An answered question is not asked again. */
@@ -155,7 +156,7 @@ export class Round<Q, A> {
   }
   /** Keeps what is needed to go on after an interruption. */
   keep(questions = false) {
-    if (this.at >= this.list.length) return dropRun();
-    saveRun({ answers: $state.snapshot(this.answers), plays: $state.snapshot(this.plays), back: this.back, followed: $state.snapshot(this.followed), at: this.at, checked: this.checked, of: this.list.length }, questions ? this.list : undefined);
+    if (this.at >= this.list.length) return dropRun(this.style);
+    saveRun(this.style, { answers: $state.snapshot(this.answers), plays: $state.snapshot(this.plays), back: this.back, followed: $state.snapshot(this.followed), at: this.at, checked: this.checked, of: this.list.length }, questions ? this.list : undefined);
   }
 }
